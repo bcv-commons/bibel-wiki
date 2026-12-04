@@ -66,6 +66,27 @@ export function StandardBottomBar() {
     }
   }, [pane, onReaderPage])
 
+  // Shown once: marked seen as it appears; it closes on any tap elsewhere
+  // (it sits over the text, and a tap meant for a verse must reach it) and
+  // by itself after a few seconds.
+  useEffect(() => {
+    if (!hint) return
+    try {
+      localStorage.setItem(HINT_KEY, "1")
+    } catch {
+      // no storage
+    }
+    const close = (e: PointerEvent) => {
+      if (!(e.target as Element)?.closest?.(".stories-hint")) setHint(false)
+    }
+    document.addEventListener("pointerdown", close, true)
+    const id = setTimeout(() => setHint(false), 8000)
+    return () => {
+      document.removeEventListener("pointerdown", close, true)
+      clearTimeout(id)
+    }
+  }, [hint])
+
   function hintSeen() {
     setHint(false)
     try {
