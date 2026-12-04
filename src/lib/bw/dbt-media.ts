@@ -298,6 +298,23 @@ async function getJsonOrNull<T>(url: string): Promise<T | null> {
 
 const chapterTimingCache = new Map<string, Promise<ChapterTiming | null>>()
 
+/** audio-sync's verse start times for one chapter (index 0 = verse 1), or
+ *  null when it has none. */
+async function loadAlignStarts(
+  canon: string,
+  iso: string,
+  editionId: string,
+  audioFileset: string,
+  bookCode: string,
+  chapter: number,
+): Promise<number[] | null> {
+  const nnn = String(chapter).padStart(3, "0")
+  const align = await getJsonOrNull<{ pos?: number[] }>(
+    pkfUrl(`/align/${canon}/${iso}/${editionId}/${bookCode}/${bookCode}_${nnn}_${audioFileset}_timing.json`),
+  )
+  return align?.pos?.length ? align.pos : null
+}
+
 /**
  * Verse timing for one chapter of an edition's audio fileset, from the
  * first source that has it (bibles' doc/dbt-timing.md): PKF's, when PKF
@@ -324,11 +341,8 @@ export function loadAudioChapterTiming(
     }
     if (edition && !editionHasTiming(edition, audioFileset, bookCode)) return null
 
-    const nnn = String(chapter).padStart(3, "0")
-    const align = await getJsonOrNull<{ pos?: number[] }>(
-      pkfUrl(`/align/${canon}/${iso}/${editionId}/${bookCode}/${bookCode}_${nnn}_${audioFileset}_timing.json`),
-    )
-    const fromAlign = align?.pos?.length ? timingFromStarts(align.pos.map((t, i) => [String(i + 1), t])) : null
+    const starts = await loadAlignStarts(canon, iso, editionId, audioFileset, bookCode, chapter)
+    const fromAlign = starts ? timingFromStarts(starts.map((t, i) => [String(i + 1), t])) : null
     if (fromAlign) return fromAlign
 
     const q = new URLSearchParams({ type: "timecode", fileset_id: audioFileset, book_id: bookCode, chapter_id: String(chapter) })
@@ -669,7 +683,13 @@ export async function resolveChapterAudioUrl(
       const chapterAudio = await fetchHelloaoChapterAudio(translationId, reader, bookCode, chapter)
       if (debug) console.log(`[readerdebug/audio] helloAO chapter fetch:`, chapterAudio)
       if (chapterAudio) {
-        return { url: chapterAudio.url, filesetId: preferred, source: "helloao", verseStarts: chapterAudio.verseStarts }
+        // helloAO no longer publishes its own timing (empty for every
+        // chapter as of 2026-12); audio-sync has aligned the same recording
+        // and files it under the edition id on the CDN.
+        const verseStarts = chapterAudio.verseStarts?.length
+          ? chapterAudio.verseStarts
+          : await loadAlignStarts(canon, iso, preferred, preferred, bookCode, chapter)
+        return { url: chapterAudio.url, filesetId: preferred, source: "helloao", verseStarts }
       }
     }
   }
