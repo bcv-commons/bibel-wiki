@@ -1,0 +1,1093 @@
+---
+import "../styles/global.css"
+import { ClientRouter } from "astro:transitions"
+import "../styles/sidebar.css"
+import MenuButton from "../components/nav/MenuButton.astro"
+import { AppSidebar } from "../components/nav/AppSidebar"
+import { StandardSidebar } from "../components/nav/StandardSidebar"
+import { BiblePickerSheet } from "../components/BiblePickerSheet"
+import { StandardBottomBar } from "../components/nav/StandardBottomBar"
+import LanguageButton from "../components/LanguageButton"
+import { loadAllTemplates, loadLocaleData } from "../lib/bw/template-utils"
+import type { SidebarTreeNode, BibleBookEntry } from "../components/nav/AppSidebar"
+import books from "../lib/bw/bible-books"
+
+interface Props {
+  title?: string
+  /** Landing pages hide the left navigation entirely (no sidebar / menu). */
+  landing?: boolean
+  /** Region hero photo credit (config/regions/<code>.toml `landing.heroCredit`),
+   *  appended to the footer's attribution line — a region landing page's only
+   *  extra provenance need, so it doesn't warrant its own footer variant. */
+  heroCredit?: { text: string; url: string }
+  /** Set by [iso]/[template]/[...path].astro. On mobile in Simple mode (UI
+   *  level 1) the site header docks to the bottom of the screen as an app
+   *  bar — appropriate while browsing stories, but it sits on top of actual
+   *  story content once you're reading one. "story" hides it there; plain
+   *  navigation (back out to the category grid) is a full page load, so it
+   *  reappears on its own, no client-side state to reset. */
+  pageType?: "story" | "category"
+  /** Raw CSS from a template's own theme.css (see getTemplateThemeCSS,
+   *  config'd per-template via index.toml's layout_theme — e.g. John's
+   *  dark theme). It just redeclares the same :root custom properties
+   *  (--bg, --text, --accent, ...) global.css already defines, and wins
+   *  the cascade purely by coming LATER in document order (same
+   *  specificity) — no class/attribute toggling needed. That's also why
+   *  this is injected right before </body>, not in <head>: Astro/Vite's
+   *  own bundled CSS is linked in <head>, so an override placed there can
+   *  just as easily lose the ordering race depending on build vs dev-server
+   *  output — end-of-body is the one position guaranteed to come after all
+   *  of it. Any themed element reading color via var(--x) — including ones
+   *  hierarchically above the template content, like the header — picks up
+   *  the override through ordinary CSS inheritance, unaffected by island
+   *  hydration boundaries. */
+  themeCSS?: string
+}
+
+const { title = "Bibel Wiki", landing = false, heroCredit, pageType, themeCSS } = Astro.props
+
+// Build story tree for the sidebar (Templates → Categories → Stories)
+const templates = loadAllTemplates()
+const storyTree: SidebarTreeNode[] = Object.entries(templates).map(([name, structure]) => {
+  const eng = loadLocaleData(name, "eng")
+  const spa = loadLocaleData(name, "spa")
+  return {
+    id: name,
+    label: { en: eng?.bookTitle ?? name, es: spa?.bookTitle ?? eng?.bookTitle ?? name },
+    children: structure.categories.map((cat) => ({
+      id: `${name}/${cat.id}`,
+      label: {
+        en: eng?.categories[cat.id]?.title ?? `Category ${cat.id}`,
+        es: spa?.categories[cat.id]?.title ?? eng?.categories[cat.id]?.title ?? `Categoría ${cat.id}`,
+      },
+      href: `/${name}/${cat.id}`,
+      children: cat.stories.map((s) => {
+        const storyKey = `${cat.id}.${s.id}`
+        return {
+          id: `${name}/${cat.id}/${s.id}`,
+          label: {
+            en: eng?.stories[storyKey]?.title ?? `Story ${s.id}`,
+            es: spa?.stories[storyKey]?.title ?? eng?.stories[storyKey]?.title ?? `Historia ${s.id}`,
+          },
+          href: `/${name}/${cat.id}/${s.id}`,
+        }
+      }),
+    })),
+  }
+})
+
+// Bible books for sidebar navigation (compact: code + names + chapter count)
+const esBookNames: Record<string, string> = {
+  GEN: "Génesis", EXO: "Éxodo", LEV: "Levítico", NUM: "Números", DEU: "Deuteronomio",
+  JOS: "Josué", JDG: "Jueces", RUT: "Rut", "1SA": "1 Samuel", "2SA": "2 Samuel",
+  "1KI": "1 Reyes", "2KI": "2 Reyes", "1CH": "1 Crónicas", "2CH": "2 Crónicas",
+  EZR: "Esdras", NEH: "Nehemías", EST: "Ester", JOB: "Job", PSA: "Salmos",
+  PRO: "Proverbios", ECC: "Eclesiastés", SNG: "Cantares", ISA: "Isaías", JER: "Jeremías",
+  LAM: "Lamentaciones", EZK: "Ezequiel", DAN: "Daniel", HOS: "Oseas", JOL: "Joel",
+  AMO: "Amós", OBA: "Abdías", JON: "Jonás", MIC: "Miqueas", NAM: "Nahúm",
+  HAB: "Habacuc", ZEP: "Sofonías", HAG: "Hageo", ZEC: "Zacarías", MAL: "Malaquías",
+  MAT: "Mateo", MRK: "Marcos", LUK: "Lucas", JHN: "Juan", ACT: "Hechos",
+  ROM: "Romanos", "1CO": "1 Corintios", "2CO": "2 Corintios", GAL: "Gálatas",
+  EPH: "Efesios", PHP: "Filipenses", COL: "Colosenses", "1TH": "1 Tesalonicenses",
+  "2TH": "2 Tesalonicenses", "1TI": "1 Timoteo", "2TI": "2 Timoteo", TIT: "Tito",
+  PHM: "Filemón", HEB: "Hebreos", JAS: "Santiago", "1PE": "1 Pedro", "2PE": "2 Pedro",
+  "1JN": "1 Juan", "2JN": "2 Juan", "3JN": "3 Juan", JUD: "Judas", REV: "Apocalipsis",
+}
+const bibleBooks: BibleBookEntry[] = books.map((b) => ({
+  code: b.code,
+  name: b.name,
+  nameEs: esBookNames[b.code] ?? b.name,
+  chapters: b.chapters,
+  ot: b.id <= 39,
+}))
+---
+
+<!doctype html>
+<html lang="en" data-page-type={pageType}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>{title}</title>
+    <!-- Link clicks swap the page without reloading it, so the audio player
+         (the persisted elements below) keeps playing across pages. "swap":
+         the same, without animation, where the browser has no View
+         Transitions. -->
+    <ClientRouter fallback="swap" />
+    <script is:inline>
+      // Runs once per visit; the router's page swaps replace <html>'s
+      // attributes, so the same work is done again after each swap (see the
+      // listener at the end of this script).
+      function applyHtmlState() {
+      // Template-locked subdomains (tgs./dbs./obs./john./test.<domain>) —
+      // detect from hostname before first paint, same reasoning as the
+      // UI-level script right below: CSS keyed off this attribute needs it
+      // present before hydration to avoid a flash of the full sidebar
+      // chrome. Kept in vanilla JS (not an import from template-lock-store)
+      // since is:inline scripts can't use module imports; mirrored exactly
+      // in that module for the hydrated store — see its own comment.
+      try {
+        var TEMPLATE_SUBDOMAINS = { tgs: "TGS", dbs: "DBS", obs: "OBS", john: "John", test: "test" };
+        var host = window.location.hostname;
+        var isLocalOrIp = host === "localhost" || /^[0-9.]+$/.test(host);
+        var parts = host.split(".");
+        var sub = !isLocalOrIp && parts.length >= 3 ? parts[0].toLowerCase() : null;
+        // ?templateLock=<sub> debug override — lets this be tested against
+        // localhost without /etc/hosts edits or a deployed preview; see
+        // template-lock-store.ts's fromQuery() (kept in sync with this).
+        var queryLock = new URLSearchParams(window.location.search).get("templateLock");
+        var querySub = queryLock ? queryLock.toLowerCase() : null;
+        var locked = (sub && TEMPLATE_SUBDOMAINS[sub]) || (querySub && TEMPLATE_SUBDOMAINS[querySub]);
+        if (locked) {
+          document.documentElement.dataset.templateLock = locked;
+        }
+      } catch (e) { /* no lock on failure — same permissive fallback as region detection */ }
+
+      // UI-level-locked subdomains (pwa.<domain>) — force a specific level
+      // (no template lock, same routes/content as the main app) with no way
+      // to reach another level. See ui-level-lock-store.ts's own comment for
+      // why the forced value also has to be WRITTEN to localStorage here,
+      // not just reflected in a data-* attribute: bibleAllowed() and
+      // ui-level-store.ts's load() both read localStorage directly, and
+      // this script runs before either of those ever does.
+      var uiLevelLock = null;
+      try {
+        var UI_LEVEL_LOCK_SUBDOMAINS = { pwa: "2" };
+        var lockSub = !isLocalOrIp && parts.length >= 3 ? parts[0].toLowerCase() : null;
+        var queryUiLock = new URLSearchParams(window.location.search).get("uiLevelLock");
+        var queryLockSub = queryUiLock ? queryUiLock.toLowerCase() : null;
+        uiLevelLock = (lockSub && UI_LEVEL_LOCK_SUBDOMAINS[lockSub]) || (queryLockSub && UI_LEVEL_LOCK_SUBDOMAINS[queryLockSub]) || null;
+        if (uiLevelLock) {
+          document.documentElement.dataset.uiLevelLock = uiLevelLock;
+          localStorage.setItem("bw-ui-level", uiLevelLock);
+        }
+      } catch (e) { /* no lock on failure — same permissive fallback as region detection */ }
+
+      // Set the UI level on <html> before first paint so the Simple-mode
+      // "no left navigation" CSS applies without a flash of the sidebar.
+      // A template-locked subdomain always FORCES level 1, ignoring
+      // whatever's saved in this origin's own localStorage — there is no
+      // "Standard"/"Study" mode to escalate to on a locked subdomain (the
+      // mode switcher itself is hidden — see the CSS below), so nothing
+      // should ever read a stale level 2/3 from a previous visit here. A
+      // ui-level-locked subdomain forces its own configured level the same
+      // way (uiLevelLock was already persisted to localStorage above, so
+      // this read picks it straight back up).
+      // A chapter address (/eng/b/gen/2) opens the Bible reader, which Simple
+      // mode doesn't have: raise a Simple (or new) visitor to Standard.
+      try {
+        if (!document.documentElement.dataset.templateLock && /^\/[a-z]{3}\/b(\/|$)/i.test(window.location.pathname)) {
+          var lvlNow = localStorage.getItem("bw-ui-level");
+          if (lvlNow !== "2" && lvlNow !== "3") localStorage.setItem("bw-ui-level", "2");
+        }
+      } catch (e) { /* stays at the saved level */ }
+
+      try {
+        if (document.documentElement.dataset.templateLock) {
+          document.documentElement.dataset.uiLevel = "1";
+        } else {
+          var lvl = localStorage.getItem("bw-ui-level") || "1";
+          document.documentElement.dataset.uiLevel = lvl;
+        }
+      } catch (e) { document.documentElement.dataset.uiLevel = "1"; }
+      }
+      applyHtmlState();
+      document.addEventListener("astro:after-swap", applyHtmlState);
+    </script>
+  </head>
+  <body class="min-h-screen">
+    {!landing && <MenuButton />}
+    {!landing && <AppSidebar client:only="react" storyTree={storyTree} bibleBooks={bibleBooks} />}
+    {!landing && <StandardSidebar client:only="react" />}
+    {!landing && <BiblePickerSheet client:only="react" />}
+    {!landing && <StandardBottomBar client:only="react" />}
+
+    <div class={`app-main min-h-screen flex flex-col${landing ? " app-main--landing" : ""}`}>
+    <header
+      class="site-header sticky top-0 z-10 border-b"
+      style="background:var(--header-bg, rgb(0,11,99));border-color:var(--border-strong, rgba(0,11,99,0.4))"
+    >
+      <div id="header-bar" class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <a href="/" id="header-title" class="text-white font-semibold tracking-tight text-lg" style="display:none"></a>
+        <div class="flex items-center gap-2">
+          <LanguageButton client:only="react" />
+          <div class="ui-level-wrapper" id="ui-level-wrapper">
+            <button class="ui-level-gear" id="ui-level-btn" type="button" aria-label="Interface level">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+              </svg>
+              <span class="ui-level-badge" id="ui-level-badge"></span>
+            </button>
+            <div class="ui-level-popover" id="ui-level-popover">
+              <button class="ui-level-option" data-level="1" type="button">
+                <span class="ui-level-dots"><span class="dot filled"></span><span class="dot"></span><span class="dot"></span></span>
+                <span class="ui-level-label" data-en="Simple" data-es="Básico"></span>
+              </button>
+              <button class="ui-level-option" data-level="2" type="button">
+                <span class="ui-level-dots"><span class="dot filled"></span><span class="dot filled"></span><span class="dot"></span></span>
+                <span class="ui-level-label" data-en="Standard" data-es="Estándar"></span>
+              </button>
+              <button class="ui-level-option" data-level="3" type="button" disabled title="Study mode is temporarily disabled">
+                <span class="ui-level-dots"><span class="dot filled"></span><span class="dot filled"></span><span class="dot filled"></span></span>
+                <span class="ui-level-label" data-en="Study" data-es="Estudiar"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 px-4 pb-6 sm:pb-10 max-w-5xl w-full mx-auto">
+      <slot />
+    </main>
+
+    <footer
+      class="text-xs px-4 py-3 border-t"
+      style="color:rgba(0,11,99,0.55);border-color:rgba(0,11,99,0.12);background:rgba(255,255,255,0.4)"
+    >
+      <div class="max-w-5xl mx-auto">
+        Data from scriptureearth.org · CC BY-NC-ND 4.0 for included languages (see config/licenses.json).
+        {heroCredit && (
+          <>
+            {" "}· <a href={heroCredit.url} target="_blank" rel="noopener noreferrer nofollow" style="color:inherit;text-decoration:underline">{heroCredit.text}</a>
+          </>
+        )}
+      </div>
+    </footer>
+    </div>
+
+    <!-- Focus panel (modal playing overlay) -->
+    <div class="focus-panel-backdrop" id="focus-backdrop" style="display:none" transition:persist="focus-backdrop"></div>
+    <div class="focus-panel" id="focus-panel" style="display:none" transition:persist="focus-panel">
+      <div class="focus-panel-content" id="focus-panel-content"></div>
+      <div class="focus-panel-controls" id="focus-panel-controls">
+        <button class="focus-panel-btn" id="focus-play-btn" aria-label="Play">
+          <svg id="fp-icon-play" width="48" height="48" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <svg id="fp-icon-pause" width="48" height="48" viewBox="0 0 24 24" fill="currentColor" style="display:none">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+        </button>
+        <button class="focus-panel-btn focus-panel-rate" id="focus-rate-btn" aria-label="Playback speed">1×</button>
+        <button class="focus-panel-btn focus-panel-stop" id="focus-stop-btn" aria-label="Stop" style="display:none">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M6 6h12v12H6z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Audio toast notification -->
+    <div class="audio-toast" id="audio-toast" style="display:none" transition:persist="audio-toast"></div>
+
+    <!-- Mini player (floating bottom-right) -->
+    <div class="listen-player" id="listen-player" style="display:none" transition:persist="listen-player">
+      <div class="listen-player-image" id="player-image"></div>
+      <div class="listen-player-overlay">
+        <div class="listen-player-content">
+          <button class="listen-player-btn" id="player-btn" aria-label="Play">
+            <svg id="player-icon-play" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+            <svg id="player-icon-pause" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:none">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <button class="listen-player-close" id="player-close" aria-label="Stop" style="display:none">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+        </svg>
+      </button>
+      <button class="listen-player-rate" id="player-rate" aria-label="Playback speed">1×</button>
+      <div class="listen-player-pulse" id="player-pulse" style="display:none"></div>
+    </div>
+
+    <!-- Confirm dialog (singleton — see src/lib/bw/confirm-dialog.ts) -->
+    <dialog class="confirm-dialog" id="confirm-dialog" transition:persist="confirm-dialog">
+      <p class="confirm-dialog-message" id="confirm-dialog-message"></p>
+      <div class="confirm-dialog-actions">
+        <button type="button" class="confirm-dialog-btn confirm-dialog-cancel" id="confirm-dialog-cancel"></button>
+        <button type="button" class="confirm-dialog-btn confirm-dialog-continue" id="confirm-dialog-continue"></button>
+      </div>
+    </dialog>
+
+    <script>
+      import { initIsoFromUrl } from "../stores/iso-store"
+      import { initLanguageFromUrl } from "../stores/language-store"
+      import { $uiLevel, requestUILevel, type UILevel } from "../stores/ui-level-store"
+      import { resetPane } from "../stores/branch-view-store"
+      import { navigate } from "astro:transitions/client"
+      import {
+        $audioPlayState,
+        $isPlaying,
+        $playerVisible,
+        $focusMode,
+        $pausedState,
+        $currentVerseIdx,
+        $currentVerseEntries,
+        $audioContext,
+        $audioPageStory,
+        $audioPageHref,
+        $audioKind,
+        $playbackRate,
+        setPlaybackRate,
+        nextPlaybackRate,
+        $playerCardInfo,
+        playVerse,
+        pausePlayback,
+        resumePlayback,
+        stopAll,
+        unlockAudio,
+        $audioToast,
+      } from "../stores/audio-store"
+      import {
+        $playerMediaKind,
+        getVideoElement,
+        isYouTubeVideoActive,
+        playScene,
+        pauseVideoPlayback,
+        resumeVideoPlayback,
+        stopVideo,
+      } from "../stores/video-store"
+      import { attachYouTubeHost } from "../lib/bw/youtube-player"
+      import { t } from "../lib/bw/ui-locales"
+
+      import { $selectedIso } from "../stores/iso-store"
+      import { $activeRegion, setRegion, resolveRegionCode, currentUiLang } from "../stores/region-store"
+      import { regionForIso } from "../lib/data/regions"
+      import { regionConfigByCode, uiLangForRegion } from "../lib/data/region-config"
+      import { $lockedTemplate, initTemplateLock } from "../stores/template-lock-store"
+      import { $lockedUiLevel, initUiLevelLock } from "../stores/ui-level-lock-store"
+
+      // This script runs once per visit. Page navigation swaps the page
+      // under it (see <ClientRouter /> above), so everything that reads the
+      // address or touches elements of the page is in initPage(), which runs
+      // now and again after every swap; listeners on window/document and
+      // store subscriptions are registered once, further down.
+      function renderBadge(level: UILevel) {
+        const badge = document.getElementById("ui-level-badge")
+        if (badge) badge.textContent = "●".repeat(level) + "○".repeat(3 - level)
+        document.querySelectorAll<HTMLButtonElement>("#ui-level-popover .ui-level-option").forEach((opt) => {
+          opt.classList.toggle("active", opt.dataset.level === String(level))
+        })
+        document.documentElement.dataset.uiLevel = String(level)
+      }
+
+      // Story landing pane (Simple mode): a plain div that can't self-hide like
+      // the React/Svelte islands, so toggle it from here on pane changes.
+      // Also drives `data-page-type` reactively while on the bible pane —
+      // reusing the SAME "Hide Simple-mode header" CSS rule the story/
+      // category template pages set statically (see the Props type/CSS
+      // block above) — but here it can't be a static Astro prop, since this
+      // single page shows both the story-landing pane AND the reader,
+      // toggled client-side; a static attribute would hide the header
+      // during story-landing too. The reader has its own ReaderTopBar, so
+      // the outer site-header (with its own LanguageButton etc.) is
+      // redundant exactly while — and only while — the bible pane is showing.
+      // Does nothing on pages without that pane.
+      function syncStoryLanding(pane: string) {
+        const storyLanding = document.getElementById("pane-story-landing")
+        if (!storyLanding) return
+        storyLanding.style.display = pane === "story" ? "" : "none"
+        if (pane === "story") {
+          document.documentElement.removeAttribute("data-page-type")
+        } else {
+          document.documentElement.setAttribute("data-page-type", "reader")
+        }
+      }
+
+      function updateIsoLinks(iso: string) {
+        document.querySelectorAll<HTMLAnchorElement>("[data-iso-link]").forEach((a) => {
+          a.href = `/${iso}/${a.dataset.isoLink}`
+        })
+      }
+
+      function initPage() {
+      initIsoFromUrl()
+      initLanguageFromUrl()
+      initTemplateLock()
+      initUiLevelLock()
+      // Stores outlive the page now: the pane starts from the page's own
+      // default again, as it did when every navigation reloaded the module.
+      resetPane()
+
+      // $activeRegion previously had no initializer anywhere in the app —
+      // every uiLangForRegion() read (header title, ReaderLoader, Reader.svelte,
+      // StandardBottomBar, ...) was silently seeing null and falling back to
+      // "en"/"Bibel Wiki" regardless of which region's language a visitor was
+      // actually reading. Explicit URL/subdomain signal wins (region landing
+      // pages, mx.demo.bibel.wiki); otherwise infer it from the ISO being read
+      // (regionForIso), which covers bare /<iso>/ reader URLs — the common
+      // case once a visitor has clicked through from a region's picker.
+      setRegion(resolveRegionCode() ?? regionForIso($selectedIso.get())?.id ?? null)
+
+      // UI level gear + popover
+      const levelBtn = document.getElementById("ui-level-btn")!
+      const levelPopover = document.getElementById("ui-level-popover")!
+      const levelOptions = levelPopover.querySelectorAll<HTMLButtonElement>(".ui-level-option")
+
+      renderBadge($uiLevel.get())
+
+      // Only en/es data-* attrs exist on .ui-level-label below, so this stays
+      // a binary fallback for that one legacy widget — not a general-purpose
+      // UI-language resolver (that's uiLangForRegion, used just below for
+      // the header title, which needs to reflect the REGION's own language,
+      // not whatever scripture the visitor happens to be reading).
+      const uiLang = $selectedIso.get() === "eng" ? "en" : "es"
+
+      // Header title: region TOML title if a region is active, otherwise "Bibel Wiki".
+      // Always rendered in the region's own uiLanguage (config/regions/<code>.toml),
+      // regardless of which language the visitor is currently reading in.
+      const headerTitleEl = document.getElementById("header-title")
+      if (headerTitleEl) {
+        const activeRegion = $activeRegion.get()
+        const cfg = activeRegion ? regionConfigByCode.get(activeRegion) : null
+        const regionLang = uiLangForRegion(activeRegion)
+        const title = cfg?.title?.[regionLang] ?? cfg?.title?.en ?? "Bibel Wiki"
+        headerTitleEl.textContent = title
+        headerTitleEl.style.display = ""
+      }
+      levelPopover.querySelectorAll<HTMLElement>(".ui-level-label").forEach((el) => {
+        el.textContent = el.dataset[uiLang] ?? el.dataset.en ?? ""
+      })
+
+      levelBtn.addEventListener("click", (e) => {
+        e.stopPropagation()
+        // Belt-and-suspenders alongside the CSS that hides .ui-level-wrapper
+        // outright on a locked subdomain (sidebar.css) — there is no other
+        // level to switch to there, so the popover must never open.
+        if ($lockedTemplate.get() || $lockedUiLevel.get()) return
+        const open = levelPopover.classList.toggle("open")
+        if (open) {
+          const close = (ev: Event) => {
+            if (!levelPopover.contains(ev.target as Node)) {
+              levelPopover.classList.remove("open")
+              document.removeEventListener("click", close)
+            }
+          }
+          setTimeout(() => document.addEventListener("click", close), 0)
+        }
+      })
+
+      levelOptions.forEach((opt) => {
+        opt.addEventListener("click", async () => {
+          const level = Number(opt.dataset.level) as UILevel
+          const regionLang = currentUiLang()
+          // $uiLevel.subscribe (below) re-renders the badge on an actual
+          // switch; nothing to do here if the visitor cancelled.
+          await requestUILevel(level, t(regionLang, "nav.confirmSimpleMode"), {
+            cancel: t(regionLang, "nav.cancel"),
+            continueAction: t(regionLang, "nav.continueAction"),
+          })
+          levelPopover.classList.remove("open")
+        })
+      })
+
+      syncStoryLanding($uiLevel.get() === 1 ? "story" : "bible")
+      updateIsoLinks($selectedIso.get())
+      }
+
+      initPage()
+      // After a swap, before the new page's islands start: they read the
+      // stores set here (pane, language, region).
+      document.addEventListener("astro:after-swap", initPage)
+
+      $uiLevel.subscribe((level: UILevel) => renderBadge(level))
+      window.addEventListener("pane-changed", ((e: CustomEvent) => {
+        syncStoryLanding(e.detail?.pane || "story")
+      }) as EventListener)
+      $selectedIso.subscribe(updateIsoLinks)
+
+      // iOS audio unlock on first interaction
+      const unlockEvents = ["touchstart", "click"] as const
+      function onFirstInteraction() {
+        unlockAudio()
+        for (const evt of unlockEvents) {
+          document.removeEventListener(evt, onFirstInteraction, true)
+        }
+      }
+      for (const evt of unlockEvents) {
+        document.addEventListener(evt, onFirstInteraction, true)
+      }
+
+      function initAudioUI() {
+        const focusBackdrop = document.getElementById("focus-backdrop")!
+        const focusPanel = document.getElementById("focus-panel")!
+        // A YouTube chapter video's iframe lives here for good, laid over
+        // whatever slot shows it (see youtube-player.ts).
+        attachYouTubeHost(focusPanel)
+        const focusPanelContent = document.getElementById("focus-panel-content")!
+        const focusPanelControls = document.getElementById("focus-panel-controls")!
+        const focusPlayBtn = document.getElementById("focus-play-btn")!
+        const focusStopBtn = document.getElementById("focus-stop-btn")!
+        const fpIconPlay = document.getElementById("fp-icon-play")!
+        const fpIconPause = document.getElementById("fp-icon-pause")!
+
+        const playerEl = document.getElementById("listen-player")!
+        const playerImage = document.getElementById("player-image")!
+        const playerBtn = document.getElementById("player-btn")!
+        const playerClose = document.getElementById("player-close")!
+        const playerPulse = document.getElementById("player-pulse")!
+        const playerIconPlay = document.getElementById("player-icon-play")!
+        const playerIconPause = document.getElementById("player-icon-pause")!
+
+        // Chapter-video templates (see video-store.ts): the same clone-based
+        // approach works for the surrounding text/layout, but the cloned
+        // <img> can't carry over a live, playing video — swap it for the
+        // ONE persistent <video> element (re-parented, not cloned, so
+        // playback continues uninterrupted) instead of Ken-Burns-animating
+        // a static image, which only exists to simulate motion real video
+        // already has.
+        function placeVideoInto(wrap: Element) {
+          wrap.innerHTML = ""
+          const video = getVideoElement()
+          video.className = "chapter-video w-full aspect-video object-cover"
+          wrap.appendChild(video)
+        }
+
+        function syncMiniPlayerVideo() {
+          // Only the mini-player's job — while focus mode is active the
+          // video belongs in focusPanelContent (see populateFocusPanel).
+          // $playerCardInfo changes on every playScene() call (including
+          // ones that happen while focused, e.g. auto-advancing to the next
+          // scene), so without this guard this would yank the video out of
+          // the focus panel and into the (hidden) mini-player every time.
+          if ($playerMediaKind.get() !== "video" || $focusMode.get()) return
+          if (isYouTubeVideoActive()) return
+          const video = getVideoElement()
+          video.className = "chapter-video"
+          if (video.parentElement !== playerImage) {
+            playerImage.innerHTML = ""
+            playerImage.appendChild(video)
+          }
+        }
+
+        function populateFocusPanel(idx: number) {
+          const el = document.getElementById(`verse-${idx}`)
+          focusPanelContent.innerHTML = ""
+          if (el) {
+            const clone = el.cloneNode(true) as HTMLElement
+            clone.removeAttribute("id")
+            clone.removeAttribute("data-verse-idx")
+            clone.removeAttribute("data-clickable")
+            clone.style.cursor = "default"
+            clone.classList.remove("verse-focus-active")
+            // The blue placeholder is hidden by default while just browsing
+            // (see .listen-verse-noimage-fallback--empty) — this IS the
+            // section actively playing/focused, so show it here regardless.
+            clone.querySelector(".listen-verse-noimage-fallback--empty")
+              ?.classList.remove("listen-verse-noimage-fallback--empty")
+            focusPanelContent.appendChild(clone)
+            // Pin the controls to a fixed corner (same spot the "playing"
+            // state already uses) whenever this section has no real photo
+            // — see the .listen-verse-noimage-fallback placeholder and the
+            // .focus-panel-controls.no-image CSS comment.
+            const hasImage = !clone.querySelector(".listen-verse-noimage-fallback")
+            focusPanelControls.classList.toggle("no-image", !hasImage)
+            if ($playerMediaKind.get() === "video") {
+              // A section without pictures (a heading, a text-only part)
+              // still needs somewhere to show the video.
+              let imagesWrap = clone.querySelector(".listen-verse-images")
+              if (!imagesWrap) {
+                imagesWrap = document.createElement("div")
+                imagesWrap.className = "listen-verse-images"
+                clone.prepend(imagesWrap)
+              }
+              placeVideoInto(imagesWrap)
+            } else {
+              applyKenBurnsToImages()
+            }
+          }
+          focusPanel.scrollTop = 0
+        }
+
+        let lastKenBurnsVariant = 0
+        function applyKenBurnsToImages() {
+          const images = focusPanelContent.querySelectorAll(".listen-verse-images img")
+          if (!images.length) return
+          const entries = $currentVerseEntries.get()
+          const idx = $currentVerseIdx.get()
+          const entry = entries[idx]
+          const span = entry ? entry.endTime - entry.startTime : NaN
+          const duration = Number.isFinite(span) ? Math.max(span, 5) : 10
+          const perImage = duration / images.length
+          images.forEach((img) => {
+            let variant = Math.floor(Math.random() * 4) + 1
+            if (variant === lastKenBurnsVariant) variant = (variant % 4) + 1
+            lastKenBurnsVariant = variant
+            img.classList.add(`ken-burns-${variant}`)
+            ;(img as HTMLElement).style.animation = `kenBurns${variant} ${perImage}s linear forwards`
+          })
+        }
+
+        function showFocusPanel(idx: number) {
+          populateFocusPanel(idx)
+          focusBackdrop.style.display = ""
+          focusPanel.style.display = ""
+        }
+
+        function hideFocusPanel() {
+          focusBackdrop.style.display = "none"
+          focusPanel.style.display = "none"
+          focusPanelContent.innerHTML = ""
+        }
+
+        function isOnAudioPage() {
+          const audioStory = $audioPageStory.get()
+          if (!audioStory) return false
+          const parts = window.location.pathname.split("/").filter(Boolean)
+          let pagePath: string
+          if (/^[a-z]{3}$/.test(parts[0] || "")) pagePath = parts.slice(1).join("/")
+          else pagePath = parts.join("/")
+          return pagePath === audioStory
+        }
+
+        function syncHighlight() {
+          document.querySelectorAll(".verse-focus-active").forEach((el) =>
+            el.classList.remove("verse-focus-active"),
+          )
+          const isActive = $audioPlayState.get() !== "idle" || !!$pausedState.get()
+          if (!isActive || !isOnAudioPage()) return
+          const entries = $currentVerseEntries.get()
+          const idx = $currentVerseIdx.get()
+          const sectionIdx = entries[idx]?.sectionIndex ?? idx
+          const card = document.getElementById(`verse-${sectionIdx}`)
+          if (card) card.classList.add("verse-focus-active")
+        }
+
+        function scrollToVerse(idx: number) {
+          const card = document.getElementById(`verse-${idx}`)
+          if (!card) return
+          const cardRect = card.getBoundingClientRect()
+          const viewportCenter = window.innerHeight / 2
+          const cardCenter = cardRect.top + cardRect.height / 2
+          const delta = cardCenter - viewportCenter
+          window.scrollBy({ top: delta, behavior: "smooth" })
+        }
+
+        $focusMode.subscribe((active: boolean) => {
+          if (active) {
+            document.body.classList.add("focus-mode")
+            playerEl.style.display = "none"
+            const idx = $currentVerseIdx.get()
+            requestAnimationFrame(() => scrollToVerse(idx))
+            showFocusPanel(idx)
+          } else {
+            document.body.classList.remove("focus-mode")
+            hideFocusPanel()
+            if ($playerVisible.get()) playerEl.style.display = ""
+            syncMiniPlayerVideo()
+          }
+          syncHighlight()
+        })
+
+        $playerVisible.subscribe((visible: boolean) => {
+          if ($focusMode.get()) { playerEl.style.display = "none" }
+          else { playerEl.style.display = visible ? "" : "none" }
+          if (!visible) playerImage.innerHTML = ""
+        })
+
+        $isPlaying.subscribe((playing: boolean) => {
+          fpIconPlay.style.display = playing ? "none" : ""
+          fpIconPause.style.display = playing ? "" : "none"
+          focusStopBtn.style.display = playing ? "none" : ""
+          focusPanelControls.classList.toggle("is-playing", playing)
+          playerIconPlay.style.display = playing ? "none" : ""
+          playerIconPause.style.display = playing ? "" : "none"
+          playerPulse.style.display = playing ? "" : "none"
+          playerClose.style.display = playing ? "none" : ""
+          document.body.classList.toggle("audio-paused", !playing)
+          syncHighlight()
+        })
+
+        $currentVerseIdx.subscribe((idx: number) => {
+          syncHighlight()
+          if ($audioPlayState.get() === "idle" && !$pausedState.get()) return
+          const entries = $currentVerseEntries.get()
+          const sectionIdx = entries[idx]?.sectionIndex ?? idx
+          if ($focusMode.get()) {
+            populateFocusPanel(sectionIdx)
+            scrollToVerse(sectionIdx)
+          }
+        })
+
+        $playerCardInfo.subscribe(({ title, imageUrl }) => {
+          if ($playerMediaKind.get() === "video" && !isYouTubeVideoActive()) {
+            syncMiniPlayerVideo()
+          } else if ($audioKind.get() === "reader") {
+            // Reader audio has no picture: the chapter's name.
+            const label = document.createElement("div")
+            label.className = "listen-player-label"
+            label.textContent = title
+            playerImage.replaceChildren(label)
+          } else if (imageUrl) {
+            playerImage.innerHTML = `<img src="${imageUrl}" alt="${title}">`
+          }
+        })
+
+        const toastEl = document.getElementById("audio-toast")!
+        let toastTimer: ReturnType<typeof setTimeout> | null = null
+        $audioToast.subscribe((key: string) => {
+          if (!key) { toastEl.style.display = "none"; return }
+          const langCode = window.location.pathname.split("/").filter(Boolean)[0] || "en"
+          toastEl.textContent = t(langCode, `audioPlayer.${key}`)
+          toastEl.style.display = "block"
+          if (toastTimer) clearTimeout(toastTimer)
+          toastTimer = setTimeout(() => $audioToast.set(""), 4000)
+        })
+
+        function togglePlayPause() {
+          const isVideo = $playerMediaKind.get() === "video"
+          if ($audioPlayState.get() === "idle") {
+            if ($pausedState.get()) (isVideo ? resumeVideoPlayback : resumePlayback)()
+            else if (isVideo) playScene($currentVerseIdx.get())
+            else playVerse($currentVerseIdx.get())
+          } else {
+            (isVideo ? pauseVideoPlayback : pausePlayback)()
+          }
+          unlockAudio()
+        }
+
+        function stopPlayback() {
+          if ($playerMediaKind.get() === "video") stopVideo()
+          else stopAll()
+        }
+
+        focusPlayBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePlayPause() })
+        focusStopBtn.addEventListener("click", (e) => { e.stopPropagation(); stopPlayback() })
+        focusBackdrop.addEventListener("click", () => $focusMode.set(false))
+
+        // On the story's own page (and for video, which never leaves its
+        // page) the mini player opens the focus panel; anywhere else it leads
+        // back to the story that is playing.
+        playerEl.addEventListener("click", () => {
+          if ($playerMediaKind.get() !== "video" && $audioKind.get() === "reader") {
+            // The reader's audio: to the chapter that is playing.
+            const href = $audioPageHref.get()
+            if (href && window.location.pathname !== href) navigate(href)
+            return
+          }
+          if ($playerMediaKind.get() === "video" || isOnAudioPage()) {
+            $focusMode.set(true)
+            return
+          }
+          const href = $audioPageHref.get()
+          if (href) navigate(href)
+        })
+        playerBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePlayPause() })
+
+        // Speed (audio only: the element's own setting, which keeps the pitch).
+        const rateBtns = [document.getElementById("player-rate")!, document.getElementById("focus-rate-btn")!]
+        const syncRateBtns = () => {
+          const isVideo = $playerMediaKind.get() === "video"
+          for (const b of rateBtns) {
+            b.textContent = `${$playbackRate.get()}×`
+            b.style.display = isVideo ? "none" : ""
+          }
+        }
+        $playbackRate.subscribe(syncRateBtns)
+        $playerMediaKind.subscribe(syncRateBtns)
+        for (const b of rateBtns) {
+          b.addEventListener("click", (e) => {
+            e.stopPropagation()
+            setPlaybackRate(nextPlaybackRate($playbackRate.get()))
+          })
+        }
+        playerClose.addEventListener("click", (e) => { e.stopPropagation(); stopPlayback() })
+
+        window.addEventListener("wheel", () => { if ($focusMode.get()) $focusMode.set(false) })
+        window.addEventListener("touchmove", () => { if ($focusMode.get()) $focusMode.set(false) })
+
+        window.addEventListener("focus-panel-refresh", ((e: CustomEvent) => {
+          if (!$focusMode.get()) return
+          const idx = e.detail?.idx ?? $currentVerseIdx.get()
+          document.body.classList.add("focus-mode")
+          playerEl.style.display = "none"
+          requestAnimationFrame(() => scrollToVerse(idx))
+          showFocusPanel(idx)
+        }) as EventListener)
+
+        // ---- Page navigation: the player and its audio outlive the page ----
+        document.addEventListener("astro:before-swap", () => {
+          // The focus panel shows a copy of a section of the page that is
+          // about to go; the mini player takes over.
+          if ($focusMode.get()) $focusMode.set(false)
+          // Video does not carry across pages (a YouTube player reloads when
+          // moved): stop it.
+          if ($playerMediaKind.get() === "video" && $playerVisible.get()) stopVideo()
+        })
+        document.addEventListener("astro:after-swap", () => {
+          // <body> is a new element after a swap: give it the classes again.
+          document.body.classList.remove("focus-mode")
+          document.body.classList.toggle("audio-paused", !$isPlaying.get())
+        })
+        document.addEventListener("astro:page-load", () => {
+          // Back on the page of the story that is playing: mark its section,
+          // now and once its sections have been drawn.
+          syncHighlight()
+          setTimeout(syncHighlight, 800)
+        })
+      }
+
+      if (!(window as any).__audioUIInitialized) {
+        ;(window as any).__audioUIInitialized = true
+        initAudioUI()
+      }
+    </script>
+    {themeCSS && <style set:html={themeCSS} />}
+  </body>
+</html>
+
+<style>
+  .header-link {
+    color: rgba(255, 255, 255, 0.8);
+    text-decoration: none;
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 0.3rem 0.5rem;
+    border-radius: 6px;
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .header-link:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+  .header-link-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    text-decoration: none;
+    font-size: 1.1rem;
+    transition: background 160ms ease;
+  }
+  .header-link-icon:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  /* UI level gear + popover */
+  .ui-level-wrapper {
+    position: relative;
+  }
+  .ui-level-gear {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    padding: 0.25rem;
+    border-radius: 6px;
+    transition: background 160ms ease, color 160ms ease;
+  }
+  .ui-level-gear:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+  .ui-level-badge {
+    font-size: 0.5rem;
+    letter-spacing: 0.05em;
+    line-height: 1;
+    color: rgba(255, 255, 255, 0.6);
+  }
+  .ui-level-popover {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: 0.4rem;
+    background: rgb(0, 9, 80);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 0.3rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    z-index: 100;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 4.5rem;
+  }
+  .ui-level-popover.open {
+    display: flex;
+  }
+  .ui-level-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: none;
+    border: none;
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    padding: 0.45rem 0.6rem;
+    border-radius: 6px;
+    font: inherit;
+    transition: background 160ms ease;
+    white-space: nowrap;
+  }
+  .ui-level-label {
+    font-size: 0.78rem;
+    font-weight: 500;
+  }
+  .ui-level-option:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .ui-level-option.active {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+  }
+  .ui-level-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+  .ui-level-option:disabled:hover {
+    background: none;
+  }
+  .ui-level-dots {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .ui-level-dots .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.5);
+    background: none;
+    transition: background 160ms ease, border-color 160ms ease;
+  }
+  .ui-level-dots .dot.filled {
+    background: rgba(255, 215, 0, 0.8);
+    border-color: rgba(255, 215, 0, 0.9);
+  }
+
+  /* ── Mobile: dock the header to the bottom as an app bar ── */
+  @media (max-width: 768px) {
+    .site-header {
+      position: fixed;
+      top: auto;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      border-bottom: none;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 40;
+    }
+    /* Gear menu opens upward out of the bottom bar */
+    .ui-level-popover {
+      top: auto;
+      bottom: 100%;
+      margin-top: 0;
+      margin-bottom: 0.4rem;
+    }
+  }
+
+  /* Simple mode (1): the header — docked to the bottom on mobile, a normal
+     top bar on desktop — has no place on template pages (story browsing
+     AND story content alike), so hide it at any viewport width whenever
+     data-page-type is set (level 2 already hides .site-header outright,
+     see sidebar.css). */
+  html[data-ui-level="1"][data-page-type] .site-header {
+    display: none !important;
+  }
+  @media (max-width: 768px) {
+    html[data-ui-level="1"][data-page-type] .app-main {
+      padding-bottom: 0 !important;
+    }
+  }
+
+  /* Template-locked subdomains (tgs./dbs./obs./john./test.<domain>) are
+     ALSO forced to ui-level=1 (see the inline script in <head>), so the
+     rule right above would otherwise hide .site-header here too — but a
+     locked subdomain has no other page to reach the language picker from
+     (there's no Standard/Study-mode header elsewhere to fall back to, and
+     "keep the language picker reachable" was a deliberate requirement for
+     this mode, unlike ordinary Simple mode). Placed after that rule so it
+     wins the cascade at equal specificity (source order, not !important
+     escalation). Only the language button remains — .ui-level-wrapper
+     (the mode gear/popover) is separately hidden below, since there is no
+     other level to switch to on a locked subdomain. */
+  html[data-template-lock][data-page-type] .site-header {
+    display: block !important;
+  }
+  html[data-template-lock] .ui-level-wrapper {
+    display: none !important;
+  }
+
+  /* UI-level-locked subdomains (pwa.<domain>) — forced to one level (see
+     the inline script in <head> and ui-level-lock-store.ts), with no other
+     level to switch to, so the mode gear/popover is hidden the same way.
+     Unlike template-lock this needs no other special-casing: the forced
+     level's own normal chrome (header/sidebar/bottom-bar) already behaves
+     correctly on its own — there's no content/template restriction here. */
+  html[data-ui-level-lock] .ui-level-wrapper {
+    display: none !important;
+  }
+  @media (max-width: 768px) {
+    /* Restore the bottom padding the level-1+pageType rule above zeroed
+       out — the header is visible again here, so content still needs to
+       clear it. Same --bottom-header-h value sidebar.css's general
+       mobile-docked-header rule uses. */
+    html[data-template-lock][data-page-type] .app-main {
+      padding-bottom: var(--bottom-header-h, calc(3.5rem + env(safe-area-inset-bottom))) !important;
+    }
+  }
+
+  /* Confirm dialog — same visual language as .lang-dialog (language-picker.css),
+     just centered and small since the content here is a short question, not
+     a scrollable list. */
+  .confirm-dialog {
+    margin: auto;
+    padding: 1.5rem;
+    border: none;
+    width: calc(100% - 2.5rem);
+    max-width: 22rem;
+    border-radius: 16px;
+    background: #fff;
+    color: rgb(0, 11, 99);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  }
+  .confirm-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .confirm-dialog-message {
+    margin: 0 0 1.25rem;
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+  .confirm-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+  }
+  .confirm-dialog-btn {
+    border: none;
+    border-radius: 999px;
+    padding: 0.5rem 1.1rem;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 160ms ease, opacity 160ms ease;
+  }
+  .confirm-dialog-cancel {
+    background: rgba(0, 11, 99, 0.08);
+    color: rgb(0, 11, 99);
+  }
+  .confirm-dialog-cancel:hover {
+    background: rgba(0, 11, 99, 0.14);
+  }
+  .confirm-dialog-continue {
+    background: rgb(0, 11, 99);
+    color: #fff;
+  }
+  .confirm-dialog-continue:hover {
+    opacity: 0.88;
+  }
+</style>

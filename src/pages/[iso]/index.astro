@@ -1,0 +1,53 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro"
+import ReaderMount from "../../components/ReaderMount.astro"
+import { SearchPlaceholder } from "../../components/SearchPlaceholder"
+import TemplateSelectorIsland from "../../components/TemplateSelectorIsland"
+import { regionForIso } from "../../lib/data/regions"
+import { displayName } from "../../lib/data/languageNames"
+import { getIsoPaths } from "../../lib/prerender"
+import { loadAllTemplates, loadLocaleData, loadAllLocaleData } from "../../lib/bw/template-utils"
+import "../../styles/search.css"
+
+export function getStaticPaths() {
+  return getIsoPaths()
+}
+
+const { iso } = Astro.params
+
+// Reader resolution (PKF / helloAO-full / DBT-helloao) is entirely
+// ReaderLoader's job now, via <ReaderMount> — same component /l/ uses for
+// every non-prerendered ISO. This page used to duplicate a direct-PKF/
+// helloAO-full attempt on top of that, with its own separate "no reader"
+// dead end; ReaderLoader's fallback chain already covers everything this
+// did, so there's only one reader-resolution path to maintain now.
+const region = regionForIso(iso)
+const title = `${displayName(iso)} — ${region?.displayName ?? ""}`.trim()
+
+// Stories landing (Simple mode): the template picker grid
+const templates = loadAllTemplates()
+const templateList = Object.values(templates).map((t) => {
+  const allLocales = loadAllLocaleData(t.name)
+  const localizedTitles: Record<string, string> = {}
+  for (const [iso3, locale] of Object.entries(allLocales)) {
+    if (locale.bookTitle) localizedTitles[iso3] = locale.bookTitle
+  }
+  return {
+    name: t.name,
+    image: t.image,
+    engTitle: loadLocaleData(t.name, "eng")?.bookTitle || t.name,
+    categoryCount: t.categories.length,
+    storyCount: t.categories.reduce((sum, c) => sum + c.stories.length, 0),
+    localizedTitles,
+    imageConfig: t.imageConfig,
+  }
+})
+---
+
+<BaseLayout title={title}>
+  <div id="pane-story-landing" class="max-w-4xl mx-auto" style="display:none">
+    <TemplateSelectorIsland client:only="react" templates={templateList} />
+  </div>
+  <SearchPlaceholder client:only="react" />
+  <ReaderMount iso={iso} />
+</BaseLayout>

@@ -1,0 +1,190 @@
+/* Regional landing page — full-width, no left nav. Group cards drill into a
+   grid of language tiles. */
+
+.region-landing {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+}
+
+.region-hero {
+  /* --accent is set on the parent .region-landing (see index.astro) so it's
+     also visible to sibling sections like .region-trade. */
+  text-align: center;
+  padding: 2.5rem 1rem 2rem;
+  border-bottom: 3px solid var(--accent);
+  margin-bottom: 1.5rem;
+}
+.region-hero h1 {
+  font-size: clamp(1.5rem, 4vw, 2.4rem);
+  font-weight: 800;
+  color: var(--accent);
+  margin: 0 0 0.5rem;
+  line-height: 1.15;
+}
+.region-hero p {
+  font-size: clamp(0.95rem, 2.2vw, 1.1rem);
+  color: rgba(0, 11, 99, 0.7);
+  margin: 0 auto;
+  max-width: 42rem;
+}
+/* Hero with a background image (landing.heroImage). Dark overlay keeps the
+   text readable; falls back to the plain text hero when no image is set. */
+.region-hero.has-image {
+  /* Accent colour underneath so a missing/slow image still looks intentional. */
+  background-color: var(--accent);
+  background-image: linear-gradient(rgba(0, 6, 40, 0.25), rgba(0, 6, 40, 0.35)), var(--hero-image);
+  background-size: cover;
+  background-position: center;
+  border-bottom: none;
+  border-radius: 14px;
+  padding: 3rem 1.25rem 2.75rem;
+}
+.region-hero.has-image h1 { color: #fff; }
+.region-hero.has-image p { color: rgba(255, 255, 255, 0.92); }
+.region-hero.has-image .region-all-btn {
+  background: #fff;
+  color: var(--accent);
+}
+
+.region-hero-actions {
+  margin-top: 1.25rem;
+}
+
+.region-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 0.55rem 1.1rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.region-all-btn:hover { opacity: 0.92; }
+
+/* Trade/bridge language callout — deliberately separate from .region-groups
+   so it never reads as "one of the region's languages"; it's the fallback
+   for a visitor whose own language has no resources yet. */
+.region-trade {
+  text-align: center;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px dashed rgba(0, 11, 99, 0.15);
+}
+.region-trade-label {
+  font-size: 0.82rem;
+  color: rgba(0, 11, 99, 0.6);
+  margin: 0 0 0.6rem;
+}
+.region-trade-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.region-trade-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--accent, #000b63);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent, #000b63);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.region-trade-chip:hover { background: rgba(0, 11, 99, 0.06); }
+.region-trade-chip .lang-tile-alt { font-weight: 400; opacity: 0.75; }
+
+/* Group cards grid */
+.region-groups {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+@media (min-width: 560px) {
+  .region-groups { grid-template-columns: 1fr 1fr; }
+}
+.region-groups.expanded-open { } /* hook for future state */
+
+.group-card {
+  border: 1px solid rgba(0, 11, 99, 0.12);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+/* An expanded group spans the full row so its language tiles get full width. */
+.group-card[open] { grid-column: 1 / -1; }
+.group-card > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  min-height: 44px;
+}
+.group-card > summary::-webkit-details-marker { display: none; }
+.group-card > summary::after {
+  content: "›";
+  font-size: 1.2rem;
+  color: rgba(0, 11, 99, 0.4);
+  transition: transform 0.15s ease;
+}
+.group-card[open] > summary::after { transform: rotate(90deg); }
+.group-card-title { font-weight: 700; color: rgb(0, 11, 99); flex: 1; }
+.group-card-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(0, 11, 99, 0.08);
+  color: rgb(0, 11, 99);
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+}
+
+/* Single-language group → a direct link card */
+.group-card--single {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  min-height: 44px;
+  text-decoration: none;
+  color: rgb(0, 11, 99);
+}
+.group-card--single:hover { background: rgba(0, 11, 99, 0.03); }
+.group-card--single .lang-tile-alt { font-size: 0.8rem; color: rgba(0, 11, 99, 0.55); }
+
+/* Language tiles inside an expanded group */
+.lang-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem 0.8rem;
+}
+.lang-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid rgba(0, 11, 99, 0.08);
+  border-radius: 8px;
+  background: rgba(0, 11, 99, 0.015);
+  text-decoration: none;
+  color: rgb(0, 11, 99);
+  min-height: 44px;
+}
+.lang-tile:hover { background: rgba(0, 11, 99, 0.06); }
+.lang-tile-name { font-weight: 600; font-size: 0.88rem; line-height: 1.2; }
+.lang-tile-alt { font-size: 0.74rem; color: rgba(0, 11, 99, 0.55); }
+.lang-tile-badges { font-size: 0.72rem; margin-top: 0.1rem; }
+.lang-tile-badges .study { color: #b8860b; font-weight: 700; }

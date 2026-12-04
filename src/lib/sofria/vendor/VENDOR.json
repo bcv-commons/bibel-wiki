@@ -1,0 +1,39 @@
+{
+  "repo": "bcv-commons/bibles",
+  "commit": "172f53bbf3d0c9a01857a2813253eb6a398cb4b4",
+  "fetchedAt": "2026-10-21",
+  "files": {
+    "render.js": {
+      "upstream": "tools/sofria-render/src/render.js",
+      "sha256": "36b24aea74a5f18d19dfda884a8cc0605d08d8d9de39ef89aa60f989070a585a"
+    },
+    "verses.js": {
+      "upstream": "tools/sofria-render/src/verses.js",
+      "sha256": "ca575e1783fce816e886e50af6e582d93678f1bb7cd6f613674fe8c7f2c12dec"
+    },
+    "index.js": {
+      "upstream": "tools/sofria-render/src/index.js",
+      "sha256": "9e4caf2cd0886ce8691b7a4bc725192c08ff1b42ff90e7a36260ad99d0c1aa93"
+    },
+    "sources/pkf.js": {
+      "upstream": "tools/sofria-render/src/sources/pkf.js",
+      "sha256": "e99cf53154cfb53c056533d9821abbfb475b188fab3953ae1f1f3e3c12549723"
+    },
+    "helloao/usj_to_sofria_native.mjs": {
+      "upstream": "tools/helloao-to-sofria/usj_to_sofria_native.mjs",
+      "sha256": "71fb250b548834f75225aa9482874fc1c34343dfb1a3df44011dd669219d3bad"
+    },
+    "verse-text/helloao_to_usj.mjs": {
+      "upstream": "tools/verse-text/js/helloao_to_usj.mjs",
+      "sha256": "480e859a7bae73f44637347975e4c4535595526696916175c2dcbf96143f24f5"
+    },
+    "verse-text/tokenize.js": {
+      "upstream": "tools/verse-text/js/tokenize.js",
+      "sha256": "667cf0ff0e68556391f3640ddaa644cdca6271258e24af42026720e84c44edf9"
+    },
+    "verse-text/text_fingerprint.mjs": {
+      "upstream": "tools/verse-text/js/text_fingerprint.mjs",
+      "sha256": "643822fff5adff7c4ee265b6afeba725626f7d3af1a698b84120725442033359"
+    }
+  }
+}

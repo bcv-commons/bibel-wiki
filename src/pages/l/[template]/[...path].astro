@@ -1,0 +1,140 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro"
+import StoryReaderIsland from "../../../components/StoryReaderIsland"
+import NavigationGridIsland from "../../../components/NavigationGridIsland"
+import {
+  loadAllTemplates,
+  loadLocaleData,
+  loadMarkdownContent,
+  loadSceneBodyText,
+  loadVideoManifest,
+  loadStoryYouTube,
+  loadAllLocaleData,
+  findMissingStoryIds,
+  extractStoryTestaments,
+  getTemplateThemeCSS,
+} from "../../../lib/bw/template-utils"
+
+export function getStaticPaths() {
+  const templates = loadAllTemplates()
+  const paths: any[] = []
+
+  for (const [name, structure] of Object.entries(templates)) {
+    const engLocale = loadLocaleData(name, "eng")
+    const allLocales = loadAllLocaleData(name)
+    const missingStoryIds = findMissingStoryIds(name)
+    const storyTestaments = extractStoryTestaments(name)
+    const themeCSS = getTemplateThemeCSS(name)
+
+    // Template index
+    paths.push({
+      params: { template: name, path: undefined },
+      props: {
+        pageType: "category" as const,
+        templateName: name,
+        structure,
+        categoryId: structure.categories[0]?.id,
+        engLocale,
+        allLocales,
+        missingStoryIds,
+        storyTestaments,
+        layoutTheme: structure.layoutTheme,
+        themeCSS,
+      },
+    })
+
+    for (const cat of structure.categories) {
+      paths.push({
+        params: { template: name, path: cat.id },
+        props: {
+          pageType: "category" as const,
+          templateName: name,
+          structure,
+          categoryId: cat.id,
+          engLocale,
+          allLocales,
+          missingStoryIds,
+          storyTestaments,
+          layoutTheme: structure.layoutTheme,
+          themeCSS,
+        },
+      })
+
+      for (const story of cat.stories) {
+        paths.push({
+          params: { template: name, path: `${cat.id}/${story.id}` },
+          props: {
+            pageType: "story" as const,
+            templateName: name,
+            categoryId: cat.id,
+            storyId: story.id,
+            engLocale,
+            markdownContent: loadMarkdownContent(name, cat.id, story.id) || "",
+            sceneBodies: (() => {
+              const byLang: Record<string, Record<string, string>> = {}
+              for (const iso of Object.keys(allLocales)) {
+                const bodies = loadSceneBodyText(name, iso, story.id)
+                if (Object.keys(bodies).length > 0) byLang[iso] = bodies
+              }
+              return Object.keys(byLang).length > 0 ? byLang : null
+            })(),
+            videoByLang: (() => {
+              const byLang = loadVideoManifest(name, story.id, Object.keys(allLocales), structure.videoConfig)
+              return Object.keys(byLang).length > 0 ? byLang : null
+            })(),
+            youtubeByLang: (() => {
+              const byLang = loadStoryYouTube(name, cat.id, story.id, Object.keys(allLocales))
+              return Object.keys(byLang).length > 0 ? byLang : null
+            })(),
+            allLocales,
+            layoutTheme: structure.layoutTheme,
+            imageConfig: structure.imageConfig,
+            themeCSS,
+            producedContent: structure.producedContent,
+          },
+        })
+      }
+    }
+  }
+
+  return paths
+}
+
+const props = Astro.props
+const pageTitle = props.engLocale?.bookTitle || props.templateName
+---
+
+<BaseLayout title={`${pageTitle} — Bibel Wiki`} pageType={props.pageType} themeCSS={props.themeCSS}>
+  {props.pageType === "category" ? (
+    <div class="max-w-4xl mx-auto p-4">
+      <NavigationGridIsland
+        client:load
+        templateName={props.templateName}
+        structure={props.structure}
+        engLocale={props.engLocale}
+        allLocales={props.allLocales}
+        defaultCategoryId={props.categoryId}
+        missingStoryIds={props.missingStoryIds}
+        storyTestaments={props.storyTestaments}
+        imageConfig={props.structure.imageConfig}
+      />
+    </div>
+  ) : (
+    <div class="max-w-3xl mx-auto p-4">
+      <StoryReaderIsland
+        client:only="react"
+        templateName={props.templateName}
+        categoryId={props.categoryId}
+        storyId={props.storyId}
+        engLocale={props.engLocale}
+        markdownContent={props.markdownContent}
+        sceneBodies={props.sceneBodies}
+        videoByLang={props.videoByLang}
+        youtubeByLang={props.youtubeByLang}
+        allLocales={props.allLocales}
+        imageConfig={props.imageConfig}
+        producedContent={props.producedContent}
+      />
+    </div>
+  )}
+</BaseLayout>

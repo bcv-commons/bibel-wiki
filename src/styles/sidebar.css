@@ -1,0 +1,740 @@
+/* Global hierarchical left navigation rail.
+   Namespaced `app-sidebar*` to avoid collision with browse's `.sidebar`. */
+
+:root {
+  --app-sidebar-width: 260px;
+}
+
+/* ── Layout wrapper (set on BaseLayout) ── */
+.app-shell { display: flex; align-items: flex-start; }
+
+/* ── The rail ── */
+.app-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--app-sidebar-width);
+  height: 100vh;
+  background: rgb(0, 11, 99);
+  color: #fff;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: transform 0.3s ease;
+  z-index: 1000;
+  padding-bottom: env(safe-area-inset-bottom);
+  display: flex;
+  flex-direction: column;
+}
+
+.app-sidebar-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  background: rgb(0, 9, 80);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.app-sidebar-heading {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.app-sidebar-close {
+  display: none; /* mobile only */
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.2rem;
+  opacity: 0.8;
+}
+.app-sidebar-close:hover { opacity: 1; }
+
+/* Share / bookmark-this-chapter — moved here from the reader topbar (see
+ * ReaderTopBar.svelte). Flat utility rows, same visual language as
+ * StandardSidebar's own menu, sitting above the hierarchical tree. */
+.app-sidebar-util {
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.app-sidebar-util li { margin: 0; }
+.app-sidebar-util button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  padding: 0.55rem 1rem;
+  transition: background-color 0.15s ease;
+}
+.app-sidebar-util button:hover { background: rgba(255, 255, 255, 0.08); }
+.app-sidebar-util button.active { background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 600; }
+
+.app-sidebar-nav { padding: 0.4rem 0; }
+.app-sidebar-roots,
+.app-sidebar-items { list-style: none; margin: 0; padding: 0; }
+
+/* Top-level rows (link or toggle button share styling) */
+.app-sidebar-root-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.55rem 1rem;
+  background: none;
+  border: none;
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.app-sidebar-root-row:hover { background: rgba(255, 255, 255, 0.08); }
+.app-sidebar-root-row.active { background: rgba(255, 255, 255, 0.14); font-weight: 600; }
+.app-sidebar-root-row.flash { animation: app-sidebar-flash 2.5s ease; }
+
+@keyframes app-sidebar-flash {
+  0%, 30% { background: rgba(255, 215, 0, 0.35); }
+  100% { background: transparent; }
+}
+
+.app-sidebar-icon { width: 1.2rem; text-align: center; flex-shrink: 0; }
+.app-sidebar-root-label { flex: 1; }
+
+.app-sidebar-arrow {
+  display: inline-block;
+  width: 0.8rem;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+  opacity: 0.7;
+  font-size: 0.9rem;
+}
+.app-sidebar-arrow.open { transform: rotate(90deg); }
+
+.app-sidebar-badge {
+  min-width: 1.3rem;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0 0.35rem;
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.18);
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+/* Answer item children */
+.app-sidebar-items { padding: 0.1rem 0 0.3rem; list-style: none; margin: 0; }
+.app-sidebar-item {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 1rem 0.4rem 2.4rem;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.82);
+  font: inherit;
+  font-size: 0.82rem;
+  text-decoration: none;
+  text-align: left;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.app-sidebar-item:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.app-sidebar-item-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── Bible chapter grid ── */
+.app-sidebar-bible-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 0.3rem 0.5rem 0.5rem 2.4rem;
+}
+.app-sidebar-bible-ch {
+  min-width: 2rem;
+  height: 1.6rem;
+  padding: 0 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  background: none;
+  color: rgba(255, 255, 255, 0.75);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.app-sidebar-bible-ch:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.app-sidebar-bible-ch.active {
+  background: rgba(255, 215, 0, 0.35);
+  color: #fff;
+  border-color: rgba(255, 215, 0, 0.5);
+}
+.app-sidebar-bible-ch.highlighted {
+  background: rgba(255, 215, 0, 0.25);
+  border-color: rgba(255, 215, 0, 0.45);
+  color: #fff;
+}
+.app-sidebar-bible-ch.highlighted:hover {
+  background: rgba(255, 215, 0, 0.4);
+}
+
+/* Yellow highlight badge on books with search hits */
+.app-sidebar-highlight-badge {
+  min-width: 1.1rem;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0 0.35rem;
+  border-radius: 0.7rem;
+  background: rgba(255, 215, 0, 0.4);
+  color: #fff;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+.app-sidebar-tree-row.has-highlights {
+  color: rgba(255, 235, 150, 1);
+}
+
+/* Clear answers button under Study branch */
+.app-sidebar-clear-btn {
+  display: block;
+  width: calc(100% - 2rem);
+  margin: 0.3rem 1rem 0.4rem;
+  padding: 0.35rem;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  background: none;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.app-sidebar-clear-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* ── Generic tree nodes (stories, Bible nav) ── */
+.app-sidebar-tree-children { list-style: none; margin: 0; padding: 0; }
+
+.app-sidebar-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.4rem 1rem;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.88);
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.app-sidebar-tree-row:hover { background: rgba(255, 255, 255, 0.08); }
+.app-sidebar-tree-row.active { background: rgba(255, 255, 255, 0.12); font-weight: 600; }
+
+.app-sidebar-tree-label { flex: 1; }
+
+.app-sidebar-tree-count {
+  font-size: 0.65rem;
+  font-weight: 700;
+  opacity: 0.5;
+  min-width: 1.1rem;
+  text-align: center;
+}
+
+.app-sidebar-tree-item {
+  display: block;
+  padding: 0.35rem 1rem;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.8rem;
+  text-decoration: none;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 0.15s ease;
+}
+.app-sidebar-tree-item:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.app-sidebar-tree-item.active { background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 600; }
+
+/* Backdrop (mobile) */
+.app-sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  border: none;
+  z-index: 999;
+}
+
+/* Mobile menu button */
+.app-menu-button-container { display: none; }
+/* The Bible reader's topbar has its own inline hamburger (ReaderTopBar) —
+ * hide the floating global one while it's on screen so there's only one. */
+body:has(.reader-topbar-menu-btn) .app-menu-button-container { display: none !important; }
+.app-menu-button {
+  position: fixed;
+  top: calc(0.6rem + env(safe-area-inset-top));
+  left: 0.6rem;
+  z-index: 998;
+  width: 42px;
+  height: 42px;
+  border: none;
+  border-radius: 8px;
+  background: rgb(0, 11, 99);
+  color: #fff;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* ── Desktop: persistent rail, content pushed right ── */
+@media (min-width: 769px) {
+  .app-sidebar { transform: translateX(0); }
+  .app-main { margin-left: var(--app-sidebar-width); }
+  .app-menu-button-container { display: none !important; }
+  /* Unlike the floating global button, the reader topbar's inline hamburger
+   * stays visible at every width (matches sab-pwa's Navbar, which always
+   * shows it) — it's part of the header row, not a mobile-only affordance. */
+}
+
+/* ── Landing pages: no left navigation, full-width content ── */
+.app-main--landing { margin-left: 0 !important; }
+
+/* Mobile: the header docks to the bottom (see BaseLayout). Clear the bottom-left
+   hamburger so the header title doesn't sit behind it. Reset when there's no
+   menu button (Simple level / landing). */
+@media (max-width: 768px) {
+  :root { --bottom-header-h: calc(3.5rem + env(safe-area-inset-bottom)); }
+  #header-bar { padding-left: 3.5rem; }
+  html[data-ui-level="1"] #header-bar,
+  .app-main--landing #header-bar { padding-left: 1rem; }
+  /* Free space at the page bottom so content clears the fixed bottom bar. */
+  .app-main { padding-bottom: var(--bottom-header-h); }
+
+  /* Standard level (2): its own bottom tab bar replaces the site header here
+     (see .standard-bottom-bar below) — the header itself stays hidden. */
+  html[data-ui-level="2"] .site-header { display: none !important; }
+}
+
+/* ── Simple UI level (1): no left navigation at all ── */
+html[data-ui-level="1"] .app-sidebar,
+html[data-ui-level="1"] .app-sidebar-backdrop,
+html[data-ui-level="1"] .app-menu-button-container,
+html[data-ui-level="1"] .reader-topbar-menu-btn {
+  display: none !important;
+}
+html[data-ui-level="1"] .app-main {
+  margin-left: 0 !important;
+}
+
+/* ── Standard UI level (2): the hierarchical AppSidebar (Study-only) stays
+   hidden, but this level has its own flat StandardSidebar drawer instead —
+   the topbar hamburger stays visible and opens that one (Reader.svelte's
+   openSidebar() picks the event by level). ── */
+html[data-ui-level="2"] .app-sidebar,
+html[data-ui-level="2"] .app-sidebar-backdrop,
+html[data-ui-level="2"] .app-menu-button-container {
+  display: none !important;
+}
+html[data-ui-level="2"] .app-main {
+  margin-left: 0 !important;
+}
+/* StandardSidebar (level 2) / AppSidebar (level 3) are each exclusive to
+   their own level — never show the other's drawer. */
+html[data-ui-level="1"] .standard-sidebar,
+html[data-ui-level="1"] .standard-sidebar-backdrop,
+html[data-ui-level="3"] .standard-sidebar,
+html[data-ui-level="3"] .standard-sidebar-backdrop {
+  display: none !important;
+}
+
+/* ── Standard-mode bottom tab bar (Bible / Search / Audio / Mode) ──
+   Modelled on sab-pwa's BottomNavigationBar. Shown at all viewport widths in
+   Standard mode (that mode has no left rail to fall back on at any width). */
+.standard-bottom-bar {
+  display: none;
+}
+html[data-ui-level="2"] .standard-bottom-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4rem;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #fff;
+  border-top: 1px solid rgba(0, 11, 99, 0.12);
+  z-index: 40;
+}
+html[data-ui-level="2"] .app-main {
+  padding-bottom: calc(4rem + env(safe-area-inset-bottom)) !important;
+}
+.standard-bottom-tab-wrapper {
+  position: relative;
+  display: flex;
+}
+.standard-bottom-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  flex: 1;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  color: rgba(0, 11, 99, 0.55);
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Firefox draws its own dotted inner focus ring on <button> independent of
+ * `border`/`outline` — needs its own explicit reset or it shows as a stray
+ * box around the label after a tap/click. */
+.standard-bottom-tab::-moz-focus-inner {
+  border: 0;
+  padding: 0;
+}
+.standard-bottom-tab:focus-visible {
+  outline: 2px solid rgba(0, 11, 99, 0.5);
+  outline-offset: -2px;
+}
+.standard-bottom-tab:hover { background: rgba(0, 11, 99, 0.04); }
+.standard-bottom-tab.active { color: rgb(0, 11, 99); }
+.standard-bottom-tab:disabled { opacity: 0.35; cursor: default; }
+.standard-bottom-tab:disabled:hover { background: none; }
+.standard-bottom-tab-icon { font-size: 1.3rem; line-height: 1; }
+.standard-bottom-tab-label { font-size: 0.68rem; font-weight: 600; }
+
+/* Mode (interface-level) popover — opens upward above the bottom bar. */
+.standard-level-popover {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: 0.4rem;
+  background: rgb(0, 9, 80);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  padding: 0.3rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 8rem;
+  z-index: 41;
+}
+.standard-level-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  transition: background 160ms ease;
+}
+.standard-level-option:hover { background: rgba(255, 255, 255, 0.1); }
+.standard-level-option.active { background: rgba(255, 255, 255, 0.15); color: #fff; }
+.standard-level-option:disabled { cursor: not-allowed; opacity: 0.4; }
+.standard-level-option:disabled:hover { background: none; }
+.standard-level-dots { letter-spacing: 0.1em; color: rgba(255, 215, 0, 0.9); font-size: 0.7rem; }
+
+/* ── StandardSidebar (level 2) — flat drawer modelled on sab-pwa's
+   Sidebar.svelte. Unlike AppSidebar it's a pure overlay at every width
+   (sab-pwa's own drawer never becomes a persistent desktop rail), so there's
+   no separate desktop rule — just off-canvas → open at all sizes. ── */
+.standard-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: min(20rem, 82vw);
+  height: 100vh;
+  background: rgb(0, 11, 99);
+  color: #fff;
+  overflow-y: auto;
+  transform: translateX(-100%);
+  transition: transform 0.3s ease;
+  z-index: 1000;
+  padding-bottom: env(safe-area-inset-bottom);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 2px 0 16px rgba(0, 0, 0, 0.3);
+}
+.standard-sidebar.open { transform: translateX(0); }
+
+.standard-sidebar-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  background: rgb(0, 9, 80);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.standard-sidebar-heading {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.standard-sidebar-close {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.2rem;
+  opacity: 0.8;
+}
+.standard-sidebar-close:hover { opacity: 1; }
+
+.standard-sidebar-menu {
+  padding: 0.2rem 0;
+  margin: 0;
+  list-style: none;
+}
+.standard-sidebar-menu li { margin: 0; }
+.standard-sidebar-menu button,
+.standard-sidebar-menu a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  padding: 0.7rem 1rem;
+  transition: background-color 0.15s ease;
+}
+.standard-sidebar-menu button:hover,
+.standard-sidebar-menu a:hover { background: rgba(255, 255, 255, 0.08); }
+.standard-sidebar-menu button.active { background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 600; }
+.standard-sidebar-icon { flex-shrink: 0; opacity: 0.85; }
+
+/* Divider between menu groups — matches sab-pwa's dy-divider spacing. */
+.standard-sidebar-divider {
+  height: 1px;
+  margin: 0.4rem 1rem;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* Bookmarks: expands inline under its own toggle (this app has no separate
+ * bookmarks page to route to). */
+.standard-sidebar-sublist {
+  margin: 0;
+  padding: 0 0 0.4rem;
+  list-style: none;
+}
+.standard-sidebar-sublist button {
+  padding: 0.45rem 1rem 0.45rem 2.6rem;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+.standard-sidebar-sublist button:hover { background: rgba(255, 255, 255, 0.06); }
+.standard-sidebar-empty {
+  padding: 0.45rem 1rem 0.45rem 2.6rem;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.45);
+  font-style: italic;
+}
+
+/* About: expands inline under its own toggle, same reasoning as Bookmarks. */
+.standard-sidebar-about {
+  padding: 0.2rem 1rem 0.7rem 2.6rem;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.5;
+}
+.standard-sidebar-about p { margin: 0 0 0.2rem; }
+.standard-sidebar-about-name { color: #fff; font-weight: 600; }
+.standard-sidebar-about-license { opacity: 0.7; }
+
+.standard-sidebar-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  border: none;
+  z-index: 999;
+}
+body.standard-sidebar-open { overflow: hidden; }
+
+/* ── Immersive audio playback (focus mode): hide the left navigation. ──
+   Returns when the mini player is shown (focus mode off) or audio is fully
+   stopped. While paused, focus mode persists, so the nav stays hidden. */
+body.focus-mode .app-sidebar,
+body.focus-mode .app-sidebar-backdrop,
+body.focus-mode .app-menu-button-container {
+  display: none !important;
+}
+/* Reclaim the freed-up width so the content fills the page. */
+body.focus-mode .app-main {
+  margin-left: 0 !important;
+}
+
+/* ── Mobile: off-screen rail + hamburger ── */
+@media (max-width: 768px) {
+  .app-sidebar { transform: translateX(-100%); box-shadow: 2px 0 16px rgba(0, 0, 0, 0.3); }
+  .app-sidebar.open { transform: translateX(0); }
+  .app-main { margin-left: 0; }
+  .app-menu-button-container { display: block; }
+  .app-sidebar-close { display: block; }
+  .app-sidebar-backdrop { display: block; }
+  body.app-sidebar-open { overflow: hidden; }
+  /* Hamburger sits in the left slot of the bottom bar. */
+  .app-menu-button {
+    top: auto;
+    bottom: calc(0.35rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* ── Branch content pane (right side) ── */
+.branch-content-pane {
+  margin-bottom: 1.5rem;
+  border: 1px solid rgba(0, 11, 99, 0.1);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.branch-content-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 1rem;
+  background: rgba(0, 11, 99, 0.04);
+  border-bottom: 1px solid rgba(0, 11, 99, 0.08);
+}
+.branch-content-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: rgb(0, 11, 99);
+}
+.branch-content-list {
+  overflow-y: auto;
+}
+
+.branch-content-item {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid rgba(0, 11, 99, 0.06);
+}
+.branch-content-item:last-child { border-bottom: none; }
+
+.branch-content-item-title {
+  margin: 0 0 0.15rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgb(0, 11, 99);
+}
+.branch-content-item-title.clickable {
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.branch-content-item-title.clickable:hover {
+  color: rgba(0, 11, 99, 0.65);
+}
+.branch-content-item-subtitle {
+  margin: 0 0 0.25rem;
+  font-size: 0.78rem;
+  color: rgba(0, 11, 99, 0.5);
+}
+.branch-content-item-text {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: rgb(0, 11, 99);
+}
+.branch-content-expand {
+  display: inline-block;
+  background: rgba(0, 11, 99, 0.07);
+  border: 1px solid rgba(0, 11, 99, 0.12);
+  border-radius: 3px;
+  padding: 0 0.3rem;
+  margin-left: 0.2rem;
+  color: rgba(0, 11, 99, 0.45);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  vertical-align: middle;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.branch-content-expand:hover {
+  background: rgba(0, 11, 99, 0.14);
+  border-color: rgba(0, 11, 99, 0.25);
+  color: rgb(0, 11, 99);
+}
+.branch-content-loading {
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: rgba(0, 11, 99, 0.4);
+}
+.branch-content-item-body {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  color: rgb(0, 11, 99);
+}
+.branch-content-item-body p {
+  margin: 0.5em 0;
+}
+.branch-content-item-body p:first-child {
+  margin-top: 0;
+}
+.branch-content-item.expanded {
+  background: rgba(0, 11, 99, 0.02);
+}

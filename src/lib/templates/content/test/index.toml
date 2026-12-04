@@ -1,0 +1,15 @@
+level = "collection"
+layout_theme = "theme.css"
+
+categories = [
+  "01",
+]
+
+[images]
+base_url = "https://cdn.bibel.wiki/img/gify"
+# Image references are "{chapter}/{frame}.jpg" (see export_final.py),
+# so no path_pattern is needed -- base_url + reference.
+
+[video]
+base_url = "https://cdn.bibel.wiki/video/gify"
+# One video per chapter, "{chapter}.mp4", no per-language subpath.

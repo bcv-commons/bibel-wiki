@@ -1,0 +1,5 @@
+{
+  "eng": { "preferredFileset": "ENGBSBHAY" },
+  "swe": { "preferredFileset": "SWESFV" },
+  "fra": { "preferredFileset": "FRNTLS" }
+}

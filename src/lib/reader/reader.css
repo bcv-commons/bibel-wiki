@@ -1,0 +1,530 @@
+/*
+ * Bible reader chrome: top bar, side arrows, popover, audio bar, format
+ * tabs, media strip, settings panel, parallel-view frame. Scripture itself is
+ * styled by the SAB sheets + ../sofria/sab-overlay.css (see sofria/styles.ts).
+ */
+
+/* Per-language attribution (app-config copyright, spec §6.7). */
+.reader-copyright {
+    margin-top: 1.5rem;
+    padding: 0.75rem 0.4rem 2rem;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: rgba(0, 11, 99, 0.55);
+    border-top: 1px solid rgba(0, 11, 99, 0.1);
+}
+.reader-copyright-license { font-weight: 600; }
+
+/* Footnote / xref / glossary popover — bottom-pinned card (SAB pattern).
+ * Always lands at the foot of the viewport so it never obscures the verse
+ * the user just tapped, and is reachable with the thumb on mobile. */
+.reader-note-popover {
+    position: fixed;
+    left: 50%;
+    bottom: 1.25rem;
+    transform: translateX(-50%);
+    z-index: 40;
+    width: min(720px, calc(100vw - 24px));
+    max-height: min(48vh, 360px);
+    overflow-y: auto;
+    padding: 12px 14px;
+    background: var(--FootnoteBackgroundColor, #fff);
+    color: var(--TextColor, #000B63);
+    border: 1px solid rgba(0, 11, 99, 0.18);
+    border-radius: 12px;
+    box-shadow:
+        0 24px 50px -16px rgba(0, 11, 99, 0.4),
+        0 6px 16px -6px rgba(0, 11, 99, 0.18);
+    font-size: 0.95em;
+    line-height: 1.5;
+}
+/* Stack above the audio bar when both are visible. */
+.reader-note-popover.above-audio { bottom: calc(96px + 1.25rem); }
+.reader-note-popover .close {
+    float: inline-end;
+    background: transparent; border: 0; font-size: 1.3em;
+    line-height: 1; cursor: pointer; color: inherit;
+    margin-inline-start: 6px;
+    padding: 0 6px;
+}
+.reader-note-popover .close:hover { color: rgb(0, 11, 99); }
+
+/* App-level top bar — look-alike of SE's action bar: hamburger (opens the
+ * left nav drawer) then separate Book/Chapter dropdown triggers on the
+ * left (sab-pwa's Navbar + BookSelector/ChapterSelector). Icon buttons on
+ * the right control search, share, audio quick-toggle, font size, bookmark,
+ * and settings. */
+.reader-topbar {
+    background: var(--TitlesColor, #000B63);
+    color: white;
+    border-radius: 0;
+    margin: 0 -0.5em 0.4em;
+    padding: 0;
+    user-select: none;
+}
+.reader-topbar-bar {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.35em 0.55em;
+    min-height: 38px;
+}
+.reader-topbar-start {
+    display: flex;
+    align-items: center;
+    gap: 0.2em;
+    min-width: 0;
+}
+.reader-topbar-center { overflow: hidden; }
+.reader-topbar-end {
+    display: flex;
+    align-items: center;
+    gap: 0.2em;
+    min-width: 0;
+    flex-shrink: 0;
+}
+.reader-topbar-menu-btn {
+    flex-shrink: 0;
+}
+.reader-topbar-select {
+    max-width: 40vw;
+    border: none;
+    background: none;
+    font: inherit;
+    /* Vernacular book name lives outside #container (delta.css's font scope):
+     * Reader.svelte sets --bible-vernacular-font from vernacular-font.ts. */
+    font-family: var(--bible-vernacular-font, system-ui), system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 0.95em;
+    color: inherit;
+    cursor: pointer;
+    padding: 0.15em 0.5em;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    min-width: 0;
+}
+.reader-topbar-select:hover { background: rgba(0, 0, 0, 0.06); }
+.reader-topbar-select-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.reader-topbar-select-chapter { max-width: 12vw; flex-shrink: 0; }
+.reader-topbar-title-caret { font-size: 0.7em; opacity: 0.55; flex-shrink: 0; }
+
+.reader-topbar .tb-icon {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 0.4em;
+    border-radius: 4px;
+    font-size: 1.05em;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.1s, transform 0.2s;
+}
+.reader-topbar .tb-icon:hover { background: rgba(255, 255, 255, 0.14); }
+.reader-topbar .tb-icon.active { background: rgba(255, 255, 255, 0.22); }
+.reader-topbar .tb-icon:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 1px;
+}
+
+/* Parallel-view-only control: switches the left panel between the original
+ * language and any modern translation. Reuses the app's global .lang-btn
+ * styling (same button the primary-language picker uses) — only shrunk to
+ * fit the reader top bar's compact height. Lives in the top bar only while
+ * parallel view is active. */
+.reader-topbar-lang-btn {
+    padding: 0.2em 0.5em;
+    max-width: 30vw;
+}
+
+/* Floating chapter-nav arrows — fixed to the viewport sides, vertically
+ * centred. Hidden on narrow screens; on mobile the user swipes the body. */
+.reader-side-nav {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 48px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(0, 11, 99, 0.15);
+    color: rgb(0, 11, 99);
+    border-radius: 999px;
+    font-size: 1.6em;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow:
+        0 8px 22px -10px rgba(0, 11, 99, 0.35),
+        0 2px 6px -2px rgba(0, 11, 99, 0.12);
+    transition: transform 160ms ease, opacity 160ms ease, background 160ms ease;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 35;
+}
+.reader-side-nav.left  { left: 14px; }
+.reader-side-nav.right { right: 14px; }
+.reader-side-nav.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+.reader-side-nav:hover,
+.reader-side-nav:focus-visible {
+    background: #fff;
+    transform: translateY(-50%) scale(1.05);
+    outline: none;
+}
+.reader-side-nav:active {
+    transform: translateY(-50%) scale(0.97);
+}
+@media (min-width: 768px) {
+    .reader-side-nav { display: inline-flex; }
+}
+
+/* Bottom-pinned audio bar — always reachable, never pushes the text down.
+ * Sits above the page footer; .reader-body adds matching bottom padding when
+ * the bar is on so the last verse doesn't hide behind it. */
+.reader-audio-bottom {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0));
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(0, 11, 99, 0.12);
+    box-shadow: 0 -10px 30px -12px rgba(0, 11, 99, 0.18);
+}
+.reader-audio-bottom :global(*) { color: rgb(0, 11, 99); }
+.reader-body.has-bottom-bar {
+    padding-bottom: 110px;
+}
+/* Standard UI level (2) has its own bottom tab bar (4rem tall, z-index 40 —
+ * see sidebar.css's .standard-bottom-bar) sitting at the very bottom of the
+ * viewport, above this bar's own z-index 30. Without this, the audio bar
+ * renders underneath it — invisible. Lift it to sit flush on top instead. */
+html[data-ui-level="2"] .reader-audio-bottom {
+    bottom: calc(4rem + env(safe-area-inset-bottom, 0));
+}
+
+/* Format-mode tabs: Text / Audio / Video. */
+.reader-format-tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid rgb(229 231 235);
+    margin-bottom: 0.6em;
+}
+.reader-format-tabs button {
+    background: transparent;
+    border: 0;
+    padding: 0.5em 1em;
+    cursor: pointer;
+    font-size: 0.9em;
+    color: inherit;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+}
+.reader-format-tabs button:hover { background: rgb(243 244 246); }
+.reader-format-tabs button.active {
+    border-bottom-color: var(--VerseNumberColor);
+    color: var(--VerseNumberColor);
+    font-weight: 600;
+}
+
+/* Per-chapter media strip (audio player + video thumbnails). */
+.reader-media {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75em;
+    margin-bottom: 1.2em;
+    padding-bottom: 1em;
+    border-bottom: 1px solid rgb(229 231 235);
+}
+/* Variant used when the audio bar is toggled inline via the top-bar ♪ icon.
+ * It appears above the scripture body without separating it from the rest
+ * of the view, so the user keeps reading while listening. */
+.reader-media-inline {
+    border-bottom: 0;
+    padding-bottom: 0;
+    margin-bottom: 0.7em;
+}
+.reader-audio {
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+    flex-wrap: wrap;
+}
+.reader-audio audio {
+    flex: 1 1 320px;
+    min-width: 280px;
+    max-width: 100%;
+    height: 38px;
+}
+.reader-audio-label {
+    font-size: 0.8em;
+    color: rgb(107 114 128);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+}
+.reader-audio-icon {
+    color: var(--VerseNumberColor);
+    font-size: 1.1em;
+}
+.reader-videos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 0.6em;
+}
+.reader-video-thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: 4px;
+    background-color: rgb(31 41 55);
+    background-size: cover;
+    background-position: center;
+    overflow: hidden;
+    cursor: pointer;
+    color: white;
+    padding: 0;
+    display: block;
+    text-align: start;
+}
+.reader-video-thumb:hover { filter: brightness(1.1); }
+.reader-video-thumb:focus-visible {
+    outline: 2px solid var(--VerseNumberColor);
+    outline-offset: 2px;
+}
+.reader-video-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5em;
+    text-shadow: 0 0 8px rgba(0, 0, 0, 0.75);
+    opacity: 0.92;
+}
+.reader-video-kind {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    font-size: 0.65em;
+    padding: 1px 6px;
+    border-radius: 2px;
+    background: rgba(0, 0, 0, 0.6);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.reader-video-title {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 4px 8px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0));
+    font-size: 0.8em;
+    line-height: 1.2;
+    text-align: start;
+}
+.reader-video-player {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3em;
+}
+.reader-video-player iframe,
+.reader-video-player video {
+    width: 100%;
+    max-width: 100%;
+    aspect-ratio: 16 / 9;
+    height: auto;
+    border-radius: 4px;
+    background: black;
+}
+.reader-video-player .reader-video-title {
+    position: static;
+    background: none;
+    color: rgb(75 85 99);
+    font-size: 0.85em;
+    padding: 0;
+}
+
+/* A verse-placed video's player, swapped in for its video block. */
+.reader-body .reader-inline-video-player {
+    display: block;
+    max-width: 480px;
+    margin: 0.8em auto;
+}
+
+/* Body gets a modest max-width for readable line length. */
+.reader-body {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0 0.5em;
+}
+
+/* Parallel view needs a bounded height (unlike the normal single-pane body,
+ * which just flows with the page) so its two panels can each scroll
+ * independently and stay in sync — see ParallelView.svelte / scrollSync.ts.
+ * The actual height is computed and set inline by ParallelView.svelte itself
+ * (measured against the real viewport + bottom-bar chrome, not guessed). */
+.reader-body-parallel {
+    max-width: 900px;
+    padding: 0;
+}
+
+/* Popover term label (shown for glossary popover entries). */
+.reader-note-popover .popover-term {
+    font-weight: 700;
+    color: var(--TitlesColor);
+    margin-bottom: 0.3em;
+    font-size: 1.05em;
+}
+
+/* Settings panel — absolute-positioned card under the toolbar. */
+.settings-panel {
+    position: relative;
+    z-index: 20;
+    max-width: 420px;
+    margin: 0 auto 0.8em;
+    padding: 0.9em 1em;
+    background: var(--FootnoteBackgroundColor, #F9FAFB);
+    border: 1px solid rgb(209 213 219);
+    border-radius: 6px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55em;
+    color: var(--TextColor);
+}
+.settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5em;
+    padding-bottom: 0.4em;
+    border-bottom: 1px solid rgb(229 231 235);
+    margin-bottom: 0.2em;
+}
+.settings-title { font-weight: 600; font-size: 0.95em; }
+.settings-close {
+    background: transparent; border: 0; font-size: 1.2em;
+    line-height: 1; cursor: pointer; color: inherit; padding: 0 0.25em;
+}
+.settings-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    flex-wrap: wrap;
+    font-size: 0.9em;
+}
+.settings-label { min-width: 5em; color: inherit; opacity: 0.85; }
+.settings-value { font-size: 0.85em; color: inherit; opacity: 0.75; min-width: 3em; text-align: end; }
+.settings-row input[type="range"] { flex: 1 1 160px; accent-color: var(--VerseNumberColor); }
+.toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    cursor: pointer;
+    font-size: 0.9em;
+}
+.toggle-label input[type="checkbox"] { accent-color: var(--VerseNumberColor); }
+
+/* Bespoke audio player matching SE's bar shape. */
+.audio-player {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.45em 0.65em;
+    background: var(--FootnoteBackgroundColor, #F3F4F6);
+    border: 1px solid rgb(229 231 235);
+    border-radius: 6px;
+    flex-wrap: wrap;
+    color: var(--TextColor);
+}
+.audio-player .ap-label {
+    font-size: 0.78em;
+    font-family: monospace;
+    opacity: 0.75;
+    padding-inline-end: 0.25em;
+}
+.audio-player .ap-controls { display: flex; gap: 0.25em; align-items: center; }
+.audio-player .ap-btn {
+    background: transparent;
+    border: 1px solid rgb(209 213 219);
+    border-radius: 4px;
+    min-width: 34px;
+    height: 32px;
+    cursor: pointer;
+    font-size: 0.75em;
+    color: inherit;
+    padding: 0 0.35em;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1em;
+}
+.audio-player .ap-btn:hover { background: rgba(0, 0, 0, 0.05); }
+.audio-player .ap-btn.ap-play {
+    min-width: 44px;
+    font-size: 0.95em;
+    font-weight: 700;
+    color: var(--VerseNumberColor);
+    border-color: var(--VerseNumberColor);
+}
+.audio-player .ap-btn.ap-rate { font-size: 0.8em; font-weight: 600; }
+.audio-player .ap-progress {
+    flex: 1 1 160px;
+    min-width: 120px;
+    height: 6px;
+    background: rgb(229 231 235);
+    border-radius: 3px;
+    cursor: pointer;
+    overflow: hidden;
+    position: relative;
+}
+.audio-player .ap-progress:focus-visible {
+    outline: 2px solid var(--VerseNumberColor);
+    outline-offset: 2px;
+}
+.audio-player .ap-fill {
+    height: 100%;
+    background: var(--VerseNumberColor);
+    transition: width 0.08s linear;
+}
+.audio-player .ap-time {
+    font-size: 0.75em;
+    font-family: monospace;
+    opacity: 0.7;
+    min-width: 82px;
+    text-align: end;
+}
+
+/* The bar is showing another chapter's audio than the one on screen. */
+.audio-player .ap-label-link {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    text-decoration: underline;
+    color: inherit;
+    font: inherit;
+}
+.audio-player .ap-btn.ap-here { font-size: 0.8em; white-space: nowrap; }
+.audio-player .ap-btn:disabled { opacity: 0.4; cursor: default; }

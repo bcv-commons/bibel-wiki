@@ -1,0 +1,93 @@
+---
+/**
+ * Shared reader-mounting partial — used by both src/pages/l/index.astro and
+ * src/pages/[iso]/index.astro, which previously each duplicated this same
+ * ReaderLoader + manual Svelte-mount dance independently (the [iso] route
+ * used to *also* have its own separate direct-PKF/helloAO-full logic on top
+ * of that, now folded away — see git history if that's ever needed again).
+ *
+ * ReaderLoader (client:only="react") resolves the language's text source
+ * (PKF / helloAO-full / DBT-flat — see Reader.svelte's own doc comments for
+ * what each means) and always renders a #reader-mount data-attribute div;
+ * Reader.svelte itself now covers every case (DbtChapterReader.tsx, the
+ * previous separate flat-text-only reader, has been retired), mounted
+ * manually below since Svelte components can't be client:only from an
+ * .astro file directly.
+ */
+import { ReaderLoader } from "./ReaderLoader"
+
+interface Props {
+  iso?: string
+}
+const { iso } = Astro.props as Props
+---
+
+<div id="reader-root"></div>
+<ReaderLoader client:only="react" iso={iso} />
+
+<script>
+  // ReaderLoader renders a #reader-mount div with data attributes.
+  // Once it appears, mount the Svelte Reader.
+  //
+  // This script runs once per visit, but the page under it is swapped on
+  // navigation (see <ClientRouter /> in BaseLayout): watchForMount() runs now
+  // and after every swap, and the reader is unmounted before each swap.
+
+  // Mounted manually (outside Astro's own client-directive lifecycle), so
+  // cleanup is our responsibility too: leaving a mounted instance behind
+  // when the page navigates away lets its pending $effects (e.g. the
+  // video/text fallback in Reader.svelte) flush after the component's
+  // owner is already gone, which Svelte reports as "effect_orphan".
+  let readerApp: object | null = null
+  let svelteUnmount: ((app: object) => void) | null = null
+  let observer: MutationObserver | null = null
+
+  async function mountReader(root: HTMLElement, mount: HTMLElement) {
+    const { mount: svelteMount, unmount } = await import("svelte")
+    const { default: Reader } = await import("../lib/reader/Reader.svelte")
+    // Navigated away while the reader's code was loading.
+    if (!root.isConnected) return
+    svelteUnmount = unmount
+
+    root.innerHTML = ""
+    readerApp = svelteMount(Reader, {
+      target: root,
+      props: {
+        iso: mount.dataset.iso!,
+      },
+    })
+  }
+
+  function watchForMount() {
+    observer?.disconnect()
+    observer = null
+    const root = document.getElementById("reader-root")
+    if (!root) return // not a page with a reader
+    const tryMount = () => {
+      const mount = document.getElementById("reader-mount")
+      if (!mount) return false
+      observer?.disconnect()
+      observer = null
+      mountReader(root, mount)
+      return true
+    }
+    if (tryMount()) return
+    observer = new MutationObserver(tryMount)
+    observer.observe(document.body, { childList: true, subtree: true })
+  }
+
+  // Synchronous cleanup — pagehide can fire right before the JS context is
+  // torn down, so this can't afford to wait on another dynamic import.
+  function unmountReader() {
+    observer?.disconnect()
+    observer = null
+    if (!readerApp || !svelteUnmount) return
+    svelteUnmount(readerApp)
+    readerApp = null
+  }
+
+  watchForMount()
+  document.addEventListener("astro:before-swap", unmountReader)
+  document.addEventListener("astro:after-swap", watchForMount)
+  window.addEventListener("pagehide", unmountReader)
+</script>
