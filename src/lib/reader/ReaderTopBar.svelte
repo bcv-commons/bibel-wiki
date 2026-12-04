@@ -28,6 +28,8 @@
         parallelViewActive?: boolean;
         /** This chapter sung on TheSinging.Bible, when it has it. */
         sungUrl?: string | null;
+        /** The picture story that tells this chapter, when there is one. */
+        storyUrl?: string | null;
     };
     let {
         bookLabel,
@@ -37,7 +39,8 @@
         onMenu,
         onParallelView,
         parallelViewActive = false,
-        sungUrl = null
+        sungUrl = null,
+        storyUrl = null
     }: Props = $props();
 
     import { t } from '../bw/ui-locales';
@@ -130,6 +133,20 @@
             </button>
             {#if primaryLangSelectorOpen}
                 <PrimaryLangSelector onClose={() => (primaryLangSelectorOpen = false)} />
+            {/if}
+            {#if storyUrl}
+                <a
+                    class="tb-icon reader-topbar-story-btn"
+                    href={storyUrl}
+                    aria-label={t(uiLang, 'nav.storyLink')}
+                    title={t(uiLang, 'nav.storyLink')}
+                >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <circle cx="8.5" cy="8.5" r="1.5" />
+                        <path d="M21 15l-5-5L5 21" />
+                    </svg>
+                </a>
             {/if}
             {#if sungUrl}
                 <a

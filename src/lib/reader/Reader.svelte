@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { chapterStoryPath, loadChapterStoryIndex, type ChapterStoryIndex } from '../bw/chapter-stories';
     import { onMount, onDestroy, tick } from 'svelte';
     const browser = typeof window !== "undefined";
     import {
@@ -104,6 +105,10 @@
     // with the pane has already rewritten it to /eng/ (no chapter is open
     // yet), and the chapter asked for would be lost.
     const initialUrlRef = browser ? parseBiblePath(window.location.pathname) : null;
+
+    // Chapter -> picture story, for the topbar's story icon.
+    let storyIndex = $state<ChapterStoryIndex | null>(null);
+    if (browser) loadChapterStoryIndex().then((idx) => (storyIndex = idx));
 
     // Listeners on window, removed again when the reader is taken off the
     // page (page navigation no longer reloads the document).
@@ -913,6 +918,7 @@
             onParallelView={toggleParallelView}
             parallelViewActive={$parallelViewStore}
             sungUrl={SINGING_BIBLE_LINK_ENABLED ? singingBibleUrl(iso, currentBook.bookCode, currentChapter) : null}
+            storyUrl={storyIndex && currentBook ? chapterStoryPath(storyIndex, iso, currentBook.bookCode, currentChapter) : null}
         />
 
         <!-- Floating side arrows: vertically centred on the viewport, hidden on

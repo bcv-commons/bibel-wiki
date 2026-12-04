@@ -7,15 +7,30 @@ export interface PaneState {
   pane: ActivePane
 }
 
-// Default landing pane depends on the UI level — Simple has no Bible pane so
-// it lands on the stories landing, while Standard/Study land on the Bible
-// reader.
+const LAST_TAB_KEY = "bw-last-tab"
+
+/** The pane a page opens on. A chapter address (/eng/b/gen/2) is the Bible.
+ *  Otherwise the tab the visitor last chose (Bible or Stories), Bible when
+ *  none; Simple mode (template-locked subdomains) has only stories. */
 function defaultPane(): PaneState {
-  if (typeof localStorage !== "undefined") {
-    const lvl = localStorage.getItem("bw-ui-level")
-    if (lvl === "2" || lvl === "3") return { pane: "bible" }
+  if (typeof window === "undefined") return { pane: "bible" }
+  if (/^\/[a-z]{3}\/b(\/|$)/i.test(window.location.pathname)) return { pane: "bible" }
+  try {
+    if (localStorage.getItem("bw-ui-level") === "1") return { pane: "story" }
+    if (localStorage.getItem(LAST_TAB_KEY) === "story") return { pane: "story" }
+  } catch {
+    // no storage: the default
   }
-  return { pane: "story" }
+  return { pane: "bible" }
+}
+
+/** Remember Bible or Stories as the tab to open next time. */
+export function rememberTab(tab: "bible" | "story") {
+  try {
+    localStorage.setItem(LAST_TAB_KEY, tab)
+  } catch {
+    // no storage
+  }
 }
 
 export const $activePane = atom<PaneState>(defaultPane())
@@ -42,12 +57,14 @@ export function initPaneListener() {
 }
 
 export function showBible() {
+  rememberTab("bible")
   const s = { pane: "bible" as const }
   $activePane.set(s)
   emitPaneChange(s)
 }
 
 export function showStory() {
+  rememberTab("story")
   const s = { pane: "story" as const }
   $activePane.set(s)
   emitPaneChange(s)

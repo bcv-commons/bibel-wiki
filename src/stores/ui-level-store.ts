@@ -6,11 +6,14 @@ export type UILevel = 1 | 2 | 3
 
 const STORAGE_KEY = "bw-ui-level"
 
+/** Standard (the Bible reader, with stories one tab away) unless something
+ *  else is saved; the head script in BaseLayout keeps Simple for the
+ *  template-locked subdomains only. */
 function load(): UILevel {
-  if (typeof localStorage === "undefined") return 1
+  if (typeof localStorage === "undefined") return 2
   const raw = localStorage.getItem(STORAGE_KEY)
   if (raw === "1" || raw === "2" || raw === "3") return Number(raw) as UILevel
-  return 1
+  return 2
 }
 
 /** Read the current level from localStorage (cross-island safe — each island

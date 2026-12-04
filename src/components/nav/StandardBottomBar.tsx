@@ -1,25 +1,25 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useStore } from "@nanostores/react"
-import { $activePane, showBible, showSearch } from "../../stores/branch-view-store"
+import { navigate } from "astro:transitions/client"
+import { $activePane, rememberTab, showBible, showSearch, showStory } from "../../stores/branch-view-store"
 import { currentUiLang } from "../../stores/region-store"
 import { $selectedIso } from "../../stores/iso-store"
 import { t } from "../../lib/bw/ui-locales"
-import { $uiLevel, requestUILevel, type UILevel } from "../../stores/ui-level-store"
 import { loadVernacularNav, vernacularLabel, type VernacularStrings } from "../../lib/bw/vernacular-ui"
+import { isReaderPath } from "../../lib/reader/bible-url"
+
+const HINT_KEY = "bw-stories-hint-seen"
 
 /**
- * Standard-mode bottom tab bar — modelled on sab-pwa's BottomNavigationBar
- * (icon + label columns, active-tab highlight). Reduced to the tabs that
- * apply here: Bible, Search (UI shell only for now), Audio (moved here from
- * the reader topbar's ♪ icon — see Reader.svelte's `toggle-inline-audio`
- * window event), and Mode (the interface-level switcher, which the header's
- * gear can no longer reach here since the header is hidden in this mode —
- * see setUILevel, the same store the header's gear already uses).
- * Settings was here too but got removed — it's reachable from
- * StandardSidebar's Settings/Text Appearance items, same reasoning as the
- * reader topbar's own icon trim.
- * Peripheral sab-pwa tabs (Bookmarks/Plans/About/Contents) are intentionally
- * omitted, not reproduced.
+ * The bottom tab bar (Standard mode, the default): Bible, Stories, Audio,
+ * Search — icon + label columns, modelled on sab-pwa's BottomNavigationBar.
+ * Stories is a tab of its own so visitors find the picture stories without
+ * a mode switch; on a story page it is the active tab. A one-time hint
+ * bubble points at it on the first visit.
+ *
+ * Bible and Stories are both the language's home page (/<iso>/), each a
+ * pane of it; from a story page they navigate there, with the chosen tab
+ * remembered (branch-view-store.ts) so the page opens on it.
  *
  * Visibility is CSS-gated to `html[data-ui-level="2"]` (sidebar.css); this
  * component always renders, so it's mounted once in BaseLayout like
@@ -27,12 +27,11 @@ import { loadVernacularNav, vernacularLabel, type VernacularStrings } from "../.
  */
 export function StandardBottomBar() {
   const [pane, setPane] = useState(() => $activePane.get().pane)
-  const [level, setLevel] = useState<UILevel>(() => $uiLevel.get())
-  const [levelOpen, setLevelOpen] = useState(false)
   const [audio, setAudio] = useState({ hasAudio: false, inline: false })
   const [vern, setVern] = useState<VernacularStrings | null>(null)
-  const popoverRef = useRef<HTMLDivElement>(null)
+  const [hint, setHint] = useState(false)
   const iso = useStore($selectedIso) || "eng"
+  const onReaderPage = typeof window !== "undefined" && isReaderPath(window.location.pathname)
 
   useEffect(() => {
     setVern(null)
@@ -49,106 +48,116 @@ export function StandardBottomBar() {
     }
     window.addEventListener("pane-changed", onPaneChanged)
     window.addEventListener("audio-bar-state-changed", onAudioState)
-    const unsubscribe = $uiLevel.subscribe(setLevel)
     return () => {
       window.removeEventListener("pane-changed", onPaneChanged)
       window.removeEventListener("audio-bar-state-changed", onAudioState)
-      unsubscribe()
     }
   }, [])
 
-  // Close the level popover on an outside click, same pattern as the header's.
+  // The hint, once: on the Bible, for a visitor who has never opened Stories.
   useEffect(() => {
-    if (!levelOpen) return
-    const onDocClick = (e: MouseEvent) => {
-      if (!popoverRef.current?.contains(e.target as Node)) setLevelOpen(false)
+    try {
+      if (!localStorage.getItem(HINT_KEY) && onReaderPage && pane === "bible") {
+        const id = setTimeout(() => setHint(true), 1500)
+        return () => clearTimeout(id)
+      }
+    } catch {
+      // no storage: no hint
     }
-    const id = setTimeout(() => document.addEventListener("click", onDocClick), 0)
-    return () => {
-      clearTimeout(id)
-      document.removeEventListener("click", onDocClick)
+  }, [pane, onReaderPage])
+
+  function hintSeen() {
+    setHint(false)
+    try {
+      localStorage.setItem(HINT_KEY, "1")
+    } catch {
+      // no storage
     }
-  }, [levelOpen])
+  }
 
   const uiLang = currentUiLang()
   const tr = (k: string) => vernacularLabel(vern, `nav.${k}`, t(uiLang, `nav.${k}`))
+
+  function openBible() {
+    if (onReaderPage) showBible()
+    else {
+      rememberTab("bible")
+      navigate(`/${iso}/`)
+    }
+  }
+
+  function openStories() {
+    hintSeen()
+    if (onReaderPage) {
+      showStory()
+      window.scrollTo(0, 0)
+    } else {
+      rememberTab("story")
+      navigate(`/${iso}/`)
+    }
+  }
 
   function toggleAudio() {
     if (!audio.hasAudio) return
     window.dispatchEvent(new CustomEvent("toggle-inline-audio"))
   }
 
-  function chooseLevel(n: UILevel) {
-    requestUILevel(n, t(uiLang, "nav.confirmSimpleMode"), {
-      cancel: t(uiLang, "nav.cancel"),
-      continueAction: t(uiLang, "nav.continueAction"),
-    })
-    setLevelOpen(false)
-  }
-
-  const LEVELS: { value: UILevel; key: string }[] = [
-    { value: 1, key: "levelSimple" },
-    { value: 2, key: "levelStandard" },
-    { value: 3, key: "levelStudy" },
-  ]
+  // On a story or category page, Stories is where the visitor is.
+  const active = onReaderPage ? pane : "story"
 
   return (
     <nav className="standard-bottom-bar" aria-label={tr("navigation")}>
       <button
         type="button"
-        className={`standard-bottom-tab ${pane === "bible" ? "active" : ""}`}
-        onClick={() => showBible()}
+        className={`standard-bottom-tab ${active === "bible" ? "active" : ""}`}
+        onClick={openBible}
       >
         <span className="standard-bottom-tab-icon" aria-hidden="true">📖</span>
         <span className="standard-bottom-tab-label">{tr("bible")}</span>
       </button>
+      <div className="standard-bottom-tab-wrapper">
+        <button
+          type="button"
+          className={`standard-bottom-tab ${active === "story" ? "active" : ""}`}
+          onClick={openStories}
+        >
+          <span className="standard-bottom-tab-icon" aria-hidden="true">🖼️</span>
+          <span className="standard-bottom-tab-label">{tr("stories")}</span>
+        </button>
+        {hint && (
+          <button type="button" className="stories-hint" onClick={openStories}>
+            {t(uiLang, "nav.storiesHint")}
+            <span
+              className="stories-hint-close"
+              role="button"
+              aria-label={t(uiLang, "nav.closeMenu")}
+              onClick={(e) => {
+                e.stopPropagation()
+                hintSeen()
+              }}
+            >
+              ×
+            </span>
+          </button>
+        )}
+      </div>
       <button
         type="button"
-        className={`standard-bottom-tab ${pane === "search" ? "active" : ""}`}
-        onClick={() => showSearch()}
-      >
-        <span className="standard-bottom-tab-icon" aria-hidden="true">🔍</span>
-        <span className="standard-bottom-tab-label">{tr("search")}</span>
-      </button>
-      <button
-        type="button"
-        className={`standard-bottom-tab ${audio.inline ? "active" : ""}`}
-        disabled={!audio.hasAudio}
+        className={`standard-bottom-tab ${audio.inline && active === "bible" ? "active" : ""}`}
+        disabled={!audio.hasAudio || active !== "bible"}
         onClick={toggleAudio}
       >
         <span className="standard-bottom-tab-icon" aria-hidden="true">♪</span>
         <span className="standard-bottom-tab-label">{t(uiLang, "reader.tabAudio")}</span>
       </button>
-      <div className="standard-bottom-tab-wrapper" ref={popoverRef}>
-        <button
-          type="button"
-          className={`standard-bottom-tab ${levelOpen ? "active" : ""}`}
-          aria-label={tr("interfaceLevel")}
-          onClick={() => setLevelOpen((v) => !v)}
-        >
-          <span className="standard-bottom-tab-icon" aria-hidden="true">⚙️</span>
-          <span className="standard-bottom-tab-label">{tr("level")}</span>
-        </button>
-        {levelOpen && (
-          <div className="standard-level-popover">
-            {LEVELS.map((l) => (
-              <button
-                key={l.value}
-                type="button"
-                className={`standard-level-option ${level === l.value ? "active" : ""}`}
-                disabled={l.value === 3}
-                title={l.value === 3 ? "Study mode is temporarily disabled" : undefined}
-                onClick={() => chooseLevel(l.value)}
-              >
-                <span className="standard-level-dots">
-                  {"●".repeat(l.value) + "○".repeat(3 - l.value)}
-                </span>
-                <span>{tr(l.key)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <button
+        type="button"
+        className={`standard-bottom-tab ${active === "search" ? "active" : ""}`}
+        onClick={() => (onReaderPage ? showSearch() : navigate(`/${iso}/`))}
+      >
+        <span className="standard-bottom-tab-icon" aria-hidden="true">🔍</span>
+        <span className="standard-bottom-tab-label">{tr("search")}</span>
+      </button>
     </nav>
   )
 }

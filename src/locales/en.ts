@@ -223,6 +223,8 @@ export const en = {
     nt: "New Testament",
     clearAnswers: "Clear answers",
     stories: "Stories",
+    storiesHint: "New: the Bible as picture stories with audio",
+    storyLink: "Listen to this as a story with pictures",
     bible: "Bible",
     studyTopic: "Study a topic",
     toggleMenu: "Toggle menu",

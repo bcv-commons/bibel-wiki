@@ -217,6 +217,8 @@ export const es = {
     nt: "Nuevo Testamento",
     clearAnswers: "Borrar respuestas",
     stories: "Historias",
+    storiesHint: "Nuevo: la Biblia en historias con imágenes y audio",
+    storyLink: "Escucha esto como historia con imágenes",
     bible: "Biblia",
     studyTopic: "Estudiar un tema",
     toggleMenu: "Abrir o cerrar el menú",

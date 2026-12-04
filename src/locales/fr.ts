@@ -225,6 +225,8 @@ export const fr = {
     nt: "Nouveau Testament",
     clearAnswers: "Effacer les réponses",
     stories: "Histoires",
+    storiesHint: "Nouveau : la Bible en histoires illustrées avec audio",
+    storyLink: "Écouter ceci comme une histoire illustrée",
     bible: "Bible",
     studyTopic: "Étudier un sujet",
     toggleMenu: "Ouvrir ou fermer le menu",
