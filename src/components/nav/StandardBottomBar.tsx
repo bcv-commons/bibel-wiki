@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react"
 import { useStore } from "@nanostores/react"
 import { navigate } from "astro:transitions/client"
-import { $activePane, rememberTab, showBible, showSearch, showStory } from "../../stores/branch-view-store"
+import {
+  $activePane,
+  clearStoriesReturn,
+  rememberTab,
+  showBible,
+  showSearch,
+  showStory,
+  storiesReturn,
+} from "../../stores/branch-view-store"
 import { currentUiLang } from "../../stores/region-store"
 import { $selectedIso } from "../../stores/iso-store"
 import { t } from "../../lib/bw/ui-locales"
@@ -16,6 +24,12 @@ const HINT_KEY = "bw-stories-hint-seen"
  * Stories is a tab of its own so visitors find the picture stories without
  * a mode switch; on a story page it is the active tab. A one-time hint
  * bubble points at it on the first visit.
+ *
+ * Stories is a full-screen mode: on its pages (the stories list on the
+ * language's home, collections, stories) the bar gives way to one Bible
+ * button in the top corner — "← John 3" when the visitor came from that
+ * chapter through the reader's story icon. `html[data-stories-mode]`
+ * (set here) lets CSS free the space the bar took.
  *
  * Bible and Stories are both the language's home page (/<iso>/), each a
  * pane of it; from a story page they navigate there, with the chosen tab
@@ -100,11 +114,12 @@ export function StandardBottomBar() {
   const tr = (k: string) => vernacularLabel(vern, `nav.${k}`, t(uiLang, `nav.${k}`))
 
   function openBible() {
-    if (onReaderPage) showBible()
-    else {
-      rememberTab("bible")
-      navigate(`/${iso}/`)
-    }
+    const back = storiesReturn()
+    clearStoriesReturn()
+    rememberTab("bible")
+    if (back && back.href !== window.location.pathname) navigate(back.href)
+    else if (onReaderPage) showBible()
+    else navigate(`/${iso}/`)
   }
 
   function openStories() {
@@ -125,6 +140,31 @@ export function StandardBottomBar() {
 
   // On a story or category page, Stories is where the visitor is.
   const active = onReaderPage ? pane : "story"
+  const pageType = typeof document !== "undefined" ? document.documentElement.dataset.pageType : undefined
+  const storiesMode = onReaderPage ? pane === "story" : pageType === "story" || pageType === "category"
+
+  useEffect(() => {
+    const html = document.documentElement
+    if (storiesMode) html.dataset.storiesMode = ""
+    else delete html.dataset.storiesMode
+  }, [storiesMode])
+
+  if (storiesMode) {
+    const back = storiesReturn()
+    return (
+      <button type="button" className="stories-bible-btn" onClick={openBible}>
+        {back ? (
+          <>
+            <span aria-hidden="true">←</span> {back.label}
+          </>
+        ) : (
+          <>
+            <span aria-hidden="true">📖</span> {tr("bible")}
+          </>
+        )}
+      </button>
+    )
+  }
 
   return (
     <nav className="standard-bottom-bar" aria-label={tr("navigation")}>

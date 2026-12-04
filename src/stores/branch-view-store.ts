@@ -24,6 +24,40 @@ function defaultPane(): PaneState {
   return { pane: "bible" }
 }
 
+const STORIES_RETURN_KEY = "bw-stories-return"
+
+export interface StoriesReturn {
+  href: string
+  label: string
+}
+
+/** The chapter a visitor left for a story (the reader's story icon): Stories'
+ *  Bible button then reads "← John 3" and goes back to it. Per tab. */
+export function rememberStoriesReturn(href: string, label: string) {
+  try {
+    sessionStorage.setItem(STORIES_RETURN_KEY, JSON.stringify({ href, label }))
+  } catch {
+    // no storage
+  }
+}
+
+export function storiesReturn(): StoriesReturn | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(STORIES_RETURN_KEY) ?? "null")
+    return v && typeof v.href === "string" && typeof v.label === "string" ? v : null
+  } catch {
+    return null
+  }
+}
+
+export function clearStoriesReturn() {
+  try {
+    sessionStorage.removeItem(STORIES_RETURN_KEY)
+  } catch {
+    // no storage
+  }
+}
+
 /** Remember Bible or Stories as the tab to open next time. */
 export function rememberTab(tab: "bible" | "story") {
   try {

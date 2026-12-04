@@ -44,6 +44,7 @@
     }: Props = $props();
 
     import { t } from '../bw/ui-locales';
+    import { rememberStoriesReturn } from '../../stores/branch-view-store';
     import { currentUiLang } from '../../stores/region-store';
     import { $parallelLeftLang as parallelLeftLangStore } from '../../stores/parallel-left-lang-store';
     import { $selectedLanguage as selectedLanguageStore } from '../../stores/language-store';
@@ -138,6 +139,7 @@
                 <a
                     class="tb-icon reader-topbar-story-btn"
                     href={storyUrl}
+                    onclick={() => rememberStoriesReturn(window.location.pathname, `${bookLabel} ${chapterLabel}`)}
                     aria-label={t(uiLang, 'nav.storyLink')}
                     title={t(uiLang, 'nav.storyLink')}
                 >

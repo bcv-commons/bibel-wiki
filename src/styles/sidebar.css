@@ -449,6 +449,49 @@ html[data-ui-level="2"] .app-main {
 .standard-bottom-tab-icon { font-size: 1.3rem; line-height: 1; }
 .standard-bottom-tab-label { font-size: 0.68rem; font-weight: 600; }
 
+/* Stories mode: no bottom bar, one Bible button in the top corner
+   (StandardBottomBar.tsx). */
+html[data-ui-level="2"][data-stories-mode] .app-main {
+  padding-bottom: env(safe-area-inset-bottom) !important;
+}
+html[data-stories-mode] { --bottom-header-h: env(safe-area-inset-bottom); }
+.stories-bible-btn {
+  display: none;
+}
+html[data-ui-level="2"] .stories-bible-btn {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 0.75rem);
+  right: 0.75rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.95rem;
+  border: none;
+  border-radius: 999px;
+  background: rgb(0, 11, 99);
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+}
+.stories-bible-btn:hover { background: rgb(0, 20, 140); }
+@media (min-width: 769px) {
+  /* In the site header's right end, which desktop keeps. */
+  html[data-ui-level="2"] .stories-bible-btn {
+    top: 0.55rem;
+    right: 1rem;
+    z-index: 60;
+    padding: 0.4rem 0.9rem;
+    background: #fff;
+    color: rgb(0, 11, 99);
+    box-shadow: none;
+  }
+  html[data-ui-level="2"] .stories-bible-btn:hover { background: #e8eaf6; }
+}
+
 /* One-time hint above the Stories tab (StandardBottomBar.tsx). */
 .stories-hint {
   position: absolute;
