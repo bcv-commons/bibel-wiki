@@ -9,15 +9,15 @@ import {
   type FilesetEntry,
   type CanonMedia,
 } from "./dbt-media"
-import { resolveTextSource, type ResolvedSource } from "./source-catalog"
+import { loadLanguageOverlap, resolveDefaultTextSource, type LanguageOverlap, type ResolvedSource } from "./default-text-source"
 import languagePreferences from "../../data/language-preferences.json"
 import openbibleAllow from "../../data/openbible-editions.json"
 import { loadTextRoutes, type TextRoute, type TextRoutes } from "./text-route"
 
 /**
  * THE single per-canon text-edition resolver — mirrors dbt-media.ts's
- * resolveChapterAudioUrl exactly (same inputs: language-preferences.json,
- * media.json, source-catalog.json), but for deciding which TEXT edition to
+ * resolveChapterAudioUrl (same inputs: language-preferences.json,
+ * media.json, the language's overlap.json), but for deciding which TEXT edition to
  * read, replacing what used to be three independently-hardcoded answers
  * (ReaderLoader.tsx, chapter-store.ts, book-list.ts — see
  * internal-docs/unified-text-pipeline.md for the full before/after).
@@ -80,32 +80,12 @@ function preferredTextFor(iso: string, canon: "nt" | "ot"): PreferredTextConfig 
   return (pref as Record<string, PreferredTextConfig>)[canon] ?? null
 }
 
-// ── verified-identical DBT<->helloAO twins (catalog/overlap.json) ───────────
+// ── verified-identical DBT<->helloAO twins (the language's overlap.json) ──
 
-export interface OverlapCluster {
-  ids: string[]
-  /** Present ONLY on an unverified "closest guess" singleton — see
-   *  doc/catalog-overlap.md. A cluster with no `likely` field is a real,
-   *  text-compared-identical group; one WITH it is not, and must never be
-   *  treated as a same-edition twin. */
-  likely?: string
-}
-export interface OverlapCatalog {
-  entries: Record<string, OverlapCluster[]>
-}
-
-let overlapPromise: Promise<OverlapCatalog | null> | null = null
-
-/** DBT's full cross-source comparison catalog (~170KB, all languages) —
- *  fetched lazily (only once a DBT text candidate is actually being ranked)
- *  and cached once per session. */
-function loadOverlapCatalog(): Promise<OverlapCatalog | null> {
-  if (overlapPromise) return overlapPromise
-  overlapPromise = fetch(pkfUrl("/catalog/overlap.json"))
-    .then((r) => (r.ok ? (r.json() as Promise<OverlapCatalog>) : null))
-    .catch(() => null)
-  return overlapPromise
-}
+export type { OverlapCluster } from "./default-text-source"
+/** The language's `catalog/<iso[0]>/<iso>/overlap.json` (bibles'
+ *  doc/catalog-overlap.md): clusters per "iso:canon", plus `priority`. */
+export type OverlapCatalog = LanguageOverlap
 
 /** A same-edition helloAO translation id, ONLY when catalog/overlap.json has
  *  a real, verified (no `likely`) cluster containing both `d:<baseId>` and
@@ -140,7 +120,9 @@ export interface TextEditionInputs {
    *  first — see dbt-media.ts's orderedByPreference. */
   filesets: FilesetEntry[]
   pkfAssets: PkfAssets | null
-  sourceCatalogSrc: ResolvedSource | null
+  /** The language's default source from its overlap.json's priority order
+   *  (default-text-source.ts). */
+  defaultSrc: ResolvedSource | null
   overlap: OverlapCatalog | null
   /** Only gathered when `preferred` is set AND absent from `filesets` —
    *  the "configured but not yet backfilled into media.json" case
@@ -181,7 +163,7 @@ export function rankTextEditions(inputs: TextEditionInputs): TextEdition[] {
     canonMedia,
     filesets,
     pkfAssets,
-    sourceCatalogSrc,
+    defaultSrc,
     overlap,
     preferredSidecarText,
     routes,
@@ -246,14 +228,14 @@ export function rankTextEditions(inputs: TextEditionInputs): TextEdition[] {
   const pairedEntry = filesets.find((f) => f.a?.length && !f.audioSource && f.t && !f.textSource)
   if (pairedEntry) addDbt(pairedEntry.id, "paired-dbt")
 
-  // 4. helloAO via source-catalog.json — dropped (not silently trusted) if
-  //    media.json's own h[] list exists and doesn't contain this id (catches
-  //    a stale/incorrect source-catalog entry, e.g. Indonesian OT's
-  //    "ind_ags", which media.json's own OT h[] doesn't include).
-  if (sourceCatalogSrc?.provider === "helloao" && sourceCatalogSrc.id) {
+  // 4. helloAO as the language's default source — dropped (not silently
+  //    trusted) if media.json's own h[] list exists and doesn't contain this
+  //    id (e.g. Indonesian OT's "ind_ags", which media.json's own OT h[]
+  //    doesn't include).
+  if (defaultSrc?.provider === "helloao" && defaultSrc.id) {
     const h = canonMedia?.h
-    if (!h || h.includes(sourceCatalogSrc.id)) {
-      add({ provider: "helloao", id: sourceCatalogSrc.id, canon, via: "source-catalog" })
+    if (!h || h.includes(defaultSrc.id)) {
+      add({ provider: "helloao", id: defaultSrc.id, canon, via: "default-source" })
     }
   }
 
@@ -267,12 +249,11 @@ export function rankTextEditions(inputs: TextEditionInputs): TextEdition[] {
     if (sourceId.startsWith("d:")) addDbt(sourceId.slice(2), "text-route-dbt")
   }
 
-  // 6. DBT via source-catalog.json — id used verbatim (source-catalog's own
-  //    resolution already accounts for languages whose real id isn't
-  //    derivable from media.json's base id at all, e.g. Norwegian's
-  //    "NORNBS").
-  if (sourceCatalogSrc?.provider === "dbt" && sourceCatalogSrc.id) {
-    add({ provider: "dbt", id: sourceCatalogSrc.id, canon, via: "source-catalog-dbt" })
+  // 6. DBT as the language's default source — id used verbatim (covers
+  //    languages whose real id isn't derivable from media.json's base id at
+  //    all, e.g. Norwegian's "NORNBS").
+  if (defaultSrc?.provider === "dbt" && defaultSrc.id) {
+    add({ provider: "dbt", id: defaultSrc.id, canon, via: "default-source-dbt" })
   }
 
   // 7. Remaining helloAO ids from media.json's own h[] (coverage
@@ -303,11 +284,11 @@ export function rankTextEditions(inputs: TextEditionInputs): TextEdition[] {
 
 async function gatherInputs(iso: string, canon: "nt" | "ot"): Promise<TextEditionInputs> {
   const preferred = preferredFilesetId(iso, canon)
-  const [media, pkfInfo, sourceCatalogSrc, overlap, routes] = await Promise.all([
+  const [media, pkfInfo, defaultSrc, overlap, routes] = await Promise.all([
     loadLanguageMedia(iso),
     loadPkfInfo(iso),
-    resolveTextSource(iso, canon),
-    loadOverlapCatalog(),
+    resolveDefaultTextSource(iso, canon),
+    loadLanguageOverlap(iso),
     loadTextRoutes(iso, canon),
   ])
   const canonMedia: CanonMedia | null = media?.canons?.[canon] ?? null
@@ -327,7 +308,7 @@ async function gatherInputs(iso: string, canon: "nt" | "ot"): Promise<TextEditio
     canonMedia,
     filesets,
     pkfAssets: pkfAssetsOf(iso, pkfInfo),
-    sourceCatalogSrc,
+    defaultSrc,
     overlap,
     preferredSidecarText,
     routes,
@@ -350,7 +331,7 @@ export function resolveTextEditions(iso: string, canon: "nt" | "ot"): Promise<Te
         preferredText: inputs.preferredText,
         preferred: inputs.preferred,
         hasPkf: !!inputs.pkfAssets,
-        sourceCatalogSrc: inputs.sourceCatalogSrc,
+        defaultSrc: inputs.defaultSrc,
         filesetIds: inputs.canonMedia?.filesets?.map((f) => f.id),
         ranked: ranked.map((e) => `${e.provider}:${e.id}(${e.via})`),
       })

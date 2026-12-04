@@ -10,7 +10,7 @@ build/
 data/pkf/
 data/BSB/
 data/.fetch-tmp/
-data/source-catalog.json
+data/text-isos.json
 
 # Public data copied from bibel-wiki (fetched, not committed)
 public/ALL-langs-data/
@@ -26,7 +26,6 @@ public/templates/test/*
 
 # Symlinks into data/ (resolved at runtime)
 public/pkf
-public/source-catalog.json
 
 # Test-template videos (2GB+, staying local until external hosting is set up)
 public/video/

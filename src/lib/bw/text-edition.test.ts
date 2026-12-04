@@ -3,7 +3,7 @@ import { rankTextEditions, type TextEditionInputs, type OverlapCatalog } from '.
 import type { CanonMedia } from './dbt-media'
 
 // Fixtures below are trimmed, real snapshots of live cdn.bibel.wiki/dbt/<iso>/
-// media.json, data/source-catalog.json, and cdn.bibel.wiki/catalog/overlap.json
+// media.json, the language's default source (overlap.json priority), and cdn.bibel.wiki/catalog/overlap.json
 // responses, confirmed 2026-09-17 — see internal-docs/unified-text-pipeline.md.
 
 function baseInputs(overrides: Partial<TextEditionInputs>): TextEditionInputs {
@@ -15,7 +15,7 @@ function baseInputs(overrides: Partial<TextEditionInputs>): TextEditionInputs {
     canonMedia: null,
     filesets: [],
     pkfAssets: null,
-    sourceCatalogSrc: null,
+    defaultSrc: null,
     overlap: null,
     preferredSidecarText: null,
     routes: {},
@@ -45,10 +45,10 @@ describe('rankTextEditions — eng (preferredFileset ENGBSBHAY, inline textSourc
     preferred: 'ENGBSBHAY',
     canonMedia,
     filesets: [canonMedia.filesets![1], canonMedia.filesets![0]], // preferred-first order
-    sourceCatalogSrc: { provider: 'helloao', id: 'eng_asv' },
+    defaultSrc: { provider: 'helloao', id: 'eng_asv' },
   })
 
-  it('resolves to BSB via the inline textSource, ahead of source-catalog\'s ASV', () => {
+  it('resolves to BSB via the inline textSource, ahead of the default source\'s ASV', () => {
     const ranked = rankTextEditions(inputs)
     expect(ranked[0]).toMatchObject({ provider: 'helloao', id: 'BSB', via: 'preferred-helloao' })
   })
@@ -62,7 +62,7 @@ describe('rankTextEditions — eng (preferredFileset ENGBSBHAY, inline textSourc
     expect(pairedIds).toEqual(['EN1ESVN'])
   })
 
-  it('still lists ASV (source-catalog) as a fallback candidate', () => {
+  it('still lists ASV (default source) as a fallback candidate', () => {
     const ranked = rankTextEditions(inputs)
     expect(ranked.some((e) => e.provider === 'helloao' && e.id === 'eng_asv')).toBe(true)
   })
@@ -92,7 +92,7 @@ describe('rankTextEditions — fra (DBT paired text upgraded to its verified hel
       preferred: 'FRNTLS',
       canonMedia: ntMedia,
       filesets: [ntMedia.filesets![2], ntMedia.filesets![0], ntMedia.filesets![1]],
-      sourceCatalogSrc: { provider: 'helloao', id: 'fra_lsg' },
+      defaultSrc: { provider: 'helloao', id: 'fra_lsg' },
       overlap,
     })
     const ranked = rankTextEditions(inputs)
@@ -115,7 +115,7 @@ describe('rankTextEditions — fra (DBT paired text upgraded to its verified hel
       preferred: 'FRNTLS',
       canonMedia: otMedia,
       filesets: [otMedia.filesets![1], otMedia.filesets![0]],
-      sourceCatalogSrc: { provider: 'helloao', id: 'fra_jnd' },
+      defaultSrc: { provider: 'helloao', id: 'fra_jnd' },
       overlap,
     })
     const ranked = rankTextEditions(inputs)
@@ -145,7 +145,7 @@ describe('rankTextEditions — spa (paired DBT text with NO verified twin — a 
       canon: 'nt',
       canonMedia: ntMedia,
       filesets: ntMedia.filesets!,
-      sourceCatalogSrc: { provider: 'helloao', id: 'spa_r09' },
+      defaultSrc: { provider: 'helloao', id: 'spa_r09' },
       overlap,
     })
     const ranked = rankTextEditions(inputs)
@@ -153,32 +153,32 @@ describe('rankTextEditions — spa (paired DBT text with NO verified twin — a 
     expect(ranked.some((e) => e.via === 'dbt-twin')).toBe(false)
   })
 
-  it('ot: no DBT text fileset at all -> falls straight to source-catalog helloAO', () => {
+  it('ot: no DBT text fileset at all -> falls straight to default-source helloAO', () => {
     const otMedia: CanonMedia = { media: 'a', filesets: [{ id: 'SPAPDT', media: 'a' }], h: ['spa_r09'] }
     const inputs = baseInputs({
       iso: 'spa',
       canon: 'ot',
       canonMedia: otMedia,
       filesets: otMedia.filesets!,
-      sourceCatalogSrc: { provider: 'helloao', id: 'spa_r09' },
+      defaultSrc: { provider: 'helloao', id: 'spa_r09' },
     })
     const ranked = rankTextEditions(inputs)
-    expect(ranked[0]).toMatchObject({ provider: 'helloao', id: 'spa_r09', via: 'source-catalog' })
+    expect(ranked[0]).toMatchObject({ provider: 'helloao', id: 'spa_r09', via: 'default-source' })
   })
 })
 
 describe('rankTextEditions — nor (no DBT text fileset id derivable from media.json base id at all)', () => {
-  it('resolves via source-catalog verbatim id NORNBS, not a lettered reconstruction', () => {
+  it('resolves via the default source\'s verbatim id NORNBS, not a lettered reconstruction', () => {
     const canonMedia: CanonMedia = { media: 'at', filesets: [{ id: 'NBS', media: 'at', a: ['NBSN2DA'] }] }
     const inputs = baseInputs({
       iso: 'nor',
       canon: 'nt',
       canonMedia,
       filesets: canonMedia.filesets!,
-      sourceCatalogSrc: { provider: 'dbt', id: 'NORNBS' },
+      defaultSrc: { provider: 'dbt', id: 'NORNBS' },
     })
     const ranked = rankTextEditions(inputs)
-    expect(ranked).toEqual([{ provider: 'dbt', id: 'NORNBS', canon: 'nt', via: 'source-catalog-dbt' }])
+    expect(ranked).toEqual([{ provider: 'dbt', id: 'NORNBS', canon: 'nt', via: 'default-source-dbt' }])
   })
 })
 
@@ -195,7 +195,7 @@ describe('rankTextEditions — ahr (DBT paired text, single-source cluster has n
       canon: 'nt',
       canonMedia,
       filesets: canonMedia.filesets!,
-      sourceCatalogSrc: { provider: 'dbt', id: 'AHRDPI' },
+      defaultSrc: { provider: 'dbt', id: 'AHRDPI' },
       overlap,
     })
     const ranked = rankTextEditions(inputs)
@@ -210,7 +210,7 @@ describe('rankTextEditions — ahr (DBT paired text, single-source cluster has n
   })
 })
 
-describe('rankTextEditions — ind (PKF for NT; OT drops a source-catalog id media.json h[] does not list)', () => {
+describe('rankTextEditions — ind (PKF for NT; OT drops a default-source id media.json h[] does not list)', () => {
   it('nt: PKF ranks first, ahead of every DBT/helloAO candidate', () => {
     const canonMedia: CanonMedia = {
       media: 'at',
@@ -232,13 +232,13 @@ describe('rankTextEditions — ind (PKF for NT; OT drops a source-catalog id med
         figureUrls: {},
         media: {},
       },
-      sourceCatalogSrc: { provider: 'pkf' },
+      defaultSrc: { provider: 'pkf' },
     })
     const ranked = rankTextEditions(inputs)
     expect(ranked[0]).toMatchObject({ provider: 'pkf', id: 'ind_C01', via: 'pkf' })
   })
 
-  it('ot: source-catalog\'s ind_ags is dropped because media.json\'s own OT h[] does not include it', () => {
+  it('ot: the default source\'s ind_ags is dropped because media.json\'s own OT h[] does not include it', () => {
     const canonMedia: CanonMedia = {
       media: 'at',
       filesets: [{ id: 'INDALA', media: 'at', a: ['INDALAO1DA'], t: 'INDALA' }],
@@ -249,7 +249,7 @@ describe('rankTextEditions — ind (PKF for NT; OT drops a source-catalog id med
       canon: 'ot',
       canonMedia,
       filesets: canonMedia.filesets!,
-      sourceCatalogSrc: { provider: 'helloao', id: 'ind_ags' },
+      defaultSrc: { provider: 'helloao', id: 'ind_ags' },
     })
     const ranked = rankTextEditions(inputs)
     expect(ranked.some((e) => e.id === 'ind_ags')).toBe(false)
@@ -294,7 +294,7 @@ describe('rankTextEditions — precedence + dedupe', () => {
       'o:MGJ': { route: 'sofria' as const, path: 'openbible/xxx/MGJ/' },
       'c:KswSKMB': { route: 'usj' as const, path: 'crosswire/ksw/KswSKMB/' },
     }
-    const ranked = rankTextEditions(baseInputs({ routes, sourceCatalogSrc: { provider: 'helloao', id: 'some_tid' } }))
+    const ranked = rankTextEditions(baseInputs({ routes, defaultSrc: { provider: 'helloao', id: 'some_tid' } }))
     expect(ranked.map((e) => e.id)).toEqual(['some_tid', 'o:BLL', 'c:ArmEastern', 'g:es-419_glt'])
     expect(ranked[1]).toMatchObject({ provider: 'published', path: 'audiobiblia/spa/BLL/' })
     const allowed = rankTextEditions(baseInputs({ routes, openbibleAllow: ['xxx/MGJ'] }))
@@ -319,7 +319,7 @@ describe('rankTextEditions — precedence + dedupe', () => {
       preferred: 'X',
       canonMedia,
       filesets: canonMedia.filesets!,
-      sourceCatalogSrc: { provider: 'dbt', id: 'XN' }, // same id "media-dbt"/"preferred-dbt" would also produce
+      defaultSrc: { provider: 'dbt', id: 'XN' }, // same id "media-dbt"/"preferred-dbt" would also produce
     })
     const ranked = rankTextEditions(inputs)
     const ids = ranked.filter((e) => e.provider === 'dbt' && e.id === 'XN')
