@@ -91,6 +91,9 @@ tradeLanguages = ["rus", "eng"]
 languages = [
   "abh", "auz", "dng", "isk", "kaa", "kaz", "kir", "paq",
   "sgh", "tgk", "tuk", "uig", "uzn", "wbl", "yah", "yai",
+  # Dari: added for the cas-video collection (cas.injil.tv), which has it,
+  # despite the Afghanistan exclusion noted at the top of this file.
+  "prs",
 ]
 
 # ── Groupings ────────────────────────────────────────────────────────────────
@@ -131,6 +134,10 @@ name = { en = "By country", ru = "По стране" }
   slug = "uzbekistan"
   name = { en = "Uzbekistan", ru = "Узбекистан" }
   languages = ["uzn", "kaa", "auz"]
+  [[grouping.group]]
+  slug = "afghanistan"
+  name = { en = "Afghanistan", ru = "Афганистан" }
+  languages = ["prs"]
 
 # --- By language family (COMMENTED OUT — reference data / future filter tab) ---
 #
@@ -146,7 +153,7 @@ name = { en = "By country", ru = "По стране" }
 #   [[grouping.group]]
 #   slug = "iranian"
 #   name = { en = "Iranian (incl. Pamir)" }
-#   languages = ["tgk", "sgh", "wbl", "isk", "yah", "yai"]
+#   languages = ["tgk", "sgh", "wbl", "isk", "yah", "yai", "prs"]
 #   [[grouping.group]]
 #   slug = "sinitic"
 #   name = { en = "Sinitic" }
