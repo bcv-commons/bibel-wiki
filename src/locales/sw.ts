@@ -152,6 +152,7 @@ export const sw = {
   },
 
   picker: {
+    suggested: "Zinazopendekezwa",
     recent: "Hivi karibuni",
     thisRegion: "Eneo hili",
     popular: "Maarufu",

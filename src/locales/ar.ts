@@ -149,6 +149,7 @@ export const ar = {
   },
 
   picker: {
+    suggested: "مقترحة",
     recent: "الأخيرة",
     thisRegion: "هذه المنطقة",
     popular: "الأكثر شيوعًا",

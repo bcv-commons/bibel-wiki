@@ -145,6 +145,7 @@ export const ru = {
   },
 
   picker: {
+    suggested: "Рекомендуемые",
     recent: "Недавние",
     thisRegion: "Этот регион",
     popular: "Популярные",

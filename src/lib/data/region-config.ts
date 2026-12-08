@@ -30,6 +30,11 @@ export interface RegionGrouping {
 export interface RegionConfig {
   code: string
   name: Localized
+  /** ISO 3166 countries this region covers, for a region that is not one
+   *  country (cas, arab). A two-letter `code` is its own country (mx → MX).
+   *  Used to suggest the region to visitors from there
+   *  (src/pages/suggested-languages.json.ts). */
+  countries?: string[]
   /** Header/site title for this region. Hidden when unset. */
   title?: Localized
   defaultLanguage: string

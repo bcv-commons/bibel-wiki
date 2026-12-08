@@ -90,3 +90,50 @@
   background: rgba(0, 11, 99, 0.06);
   border-color: rgba(0, 11, 99, 0.35);
 }
+
+/* "Suggested" row (SuggestedLanguages.svelte): the visitor's browser
+   languages and their country's main languages, above the region cards. */
+.home-suggested {
+  margin-bottom: 1.75rem;
+}
+.home-suggested-label {
+  margin: 0 0 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(0, 11, 99, 0.55);
+}
+.home-suggested-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.home-suggested-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 11, 99, 0.2);
+  background: #fff;
+  color: rgb(0, 11, 99);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.home-suggested-chip:hover,
+.home-suggested-chip:focus-visible {
+  background: rgba(0, 11, 99, 0.06);
+  border-color: rgba(0, 11, 99, 0.35);
+  outline: none;
+}
+.home-suggested-alt {
+  font-weight: 400;
+  font-size: 0.8rem;
+  color: rgba(0, 11, 99, 0.6);
+}
+.home-suggested-region {
+  border-style: dashed;
+}

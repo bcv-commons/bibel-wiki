@@ -152,6 +152,7 @@ export const es = {
   },
 
   picker: {
+    suggested: "Sugeridos",
     recent: "Recientes",
     thisRegion: "Esta región",
     popular: "Populares",

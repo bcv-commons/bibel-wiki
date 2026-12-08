@@ -72,6 +72,12 @@ export const languagesByIso = new Map<string, Language>(languages.map((l) => [l.
 // Reader.svelte being able to read most of them.
 const catalogedIsos = new Set<string>(textIsos as string[]);
 
+/** Can this language be read here: it has text from some source and is not
+ *  excluded for its license. */
+export function isAvailable(iso: string): boolean {
+    return !excludedIsos.has(iso) && (languagesByIso.has(iso) || catalogedIsos.has(iso));
+}
+
 // Build the region list from the per-region TOML configs (config/regions/*.toml).
 // Each config is a top-level region (country). License-excluded ISOs are dropped
 // from the displayed membership so they don't appear in the UI grid.

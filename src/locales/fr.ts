@@ -160,6 +160,7 @@ export const fr = {
   },
 
   picker: {
+    suggested: "Suggestions",
     recent: "Récents",
     thisRegion: "Cette région",
     popular: "Populaires",

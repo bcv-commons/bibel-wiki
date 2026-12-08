@@ -145,6 +145,7 @@ export const id = {
   },
 
   picker: {
+    suggested: "Disarankan",
     recent: "Terbaru",
     thisRegion: "Wilayah ini",
     popular: "Populer",

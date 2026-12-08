@@ -18,6 +18,7 @@ interface Props {
 const SECTION_KEY: Record<LanguageSection["id"], string> = {
   recent: "picker.recent",
   region: "picker.thisRegion",
+  suggested: "picker.suggested",
   pkf: "regionLanding.fullTextAudio",
   popular: "picker.popular",
   all: "picker.allLanguages",

@@ -29,7 +29,7 @@ interface RawSites {
   site?: RawSite[]
 }
 
-function templateFolders(): string[] {
+export function templateFolders(): string[] {
   if (!fs.existsSync(TEMPLATES_DIR)) return []
   return fs
     .readdirSync(TEMPLATES_DIR)
@@ -38,7 +38,7 @@ function templateFolders(): string[] {
 }
 
 /** A template's languages: its locales/<iso>.toml files. */
-function templateLanguages(template: string): string[] {
+export function templateLanguages(template: string): string[] {
   const dir = path.join(TEMPLATES_DIR, template, "locales")
   if (!fs.existsSync(dir)) return []
   return fs

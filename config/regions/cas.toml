@@ -71,6 +71,9 @@
 # multiple countries (Uyghur, Dungan) use each language's largest community.
 
 code = "cas"
+# The countries this region covers (ISO 3166): visitors from them are offered
+# this region among the suggested languages.
+countries = ["KZ", "KG", "TJ", "TM", "UZ"]
 name = { en = "Central Asia", ru = "Центральная Азия" }
 title = { en = "Your Central Asian Bible", ru = "Ваша Библия для Центральной Азии" }  # header title; hidden if unset
 defaultLanguage = "rus"   # primary language when entering with none chosen —

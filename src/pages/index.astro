@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro"
 import LanguageSearch from "../lib/components/LanguageSearch.svelte"
+import SuggestedLanguages from "../lib/components/SuggestedLanguages.svelte"
 import { regions } from "../lib/data/regions"
 import { regionConfigByCode } from "../lib/data/region-config"
 import { displayName, altName } from "../lib/data/languageNames"
@@ -62,6 +63,8 @@ allLanguages.sort((a, b) => a.name.localeCompare(b.name))
   <div class="mb-8">
     <LanguageSearch client:load languages={allLanguages} />
   </div>
+
+  <SuggestedLanguages client:load />
 
   <div class="home-entry-grid">
     <a href="/eng" class="home-entry-card" style="--accent:#000b63">

@@ -158,6 +158,7 @@ export const en = {
   },
 
   picker: {
+    suggested: "Suggested",
     recent: "Recent",
     thisRegion: "This region",
     popular: "Popular",

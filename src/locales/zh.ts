@@ -149,6 +149,7 @@ export const zh = {
   },
 
   picker: {
+    suggested: "推荐",
     recent: "最近使用",
     thisRegion: "本地区",
     popular: "热门",

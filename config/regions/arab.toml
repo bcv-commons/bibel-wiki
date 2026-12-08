@@ -164,6 +164,13 @@
 # anything.
 
 code = "arab"
+# Countries whose visitors are offered this region among the suggested
+# languages (ISO 3166): the Arab League states where Arabic is the main
+# language. The region itself is scoped by language, not by country (above).
+countries = [
+  "AE", "BH", "DZ", "EG", "IQ", "JO", "KW", "LB", "LY", "MA",
+  "MR", "OM", "PS", "QA", "SA", "SD", "SY", "TN", "YE",
+]
 name = { en = "Arab World", ar = "العالم العربي" }
 title = { en = "Your Arabic Bible", ar = "كتابك المقدس بالعربية" }  # header title; hidden if unset
 defaultLanguage = "arb"   # primary language when entering with none chosen —

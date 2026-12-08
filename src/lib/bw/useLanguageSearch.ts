@@ -5,12 +5,14 @@
  * (vernacular endonym + English exonym + ISO code). MiniSearch + virtualization
  * are deferred to a later phase; this is correct and fast enough for ~2176 rows.
  *
- * Empty query → tiered sections (Recent / .pkf / Popular / All).
+ * Empty query → tiered sections (Recent / this region / Suggested / .pkf /
+ * Popular / All).
  * Non-empty query → a single ranked flat list, `.pkf` weighted up on ties.
  */
 
 import { useEffect, useMemo, useState } from "react"
 import { currentLanguages } from "../data/site-resolve"
+import { loadSuggestions } from "./suggested-languages"
 import { useStore } from "@nanostores/react"
 import { buildPickerLanguages, type PickerLanguage } from "./language-list"
 import { PICKER_POPULAR_LANGUAGES } from "./popular-languages"
@@ -21,7 +23,7 @@ const RECENT_KEY = "bibel-wiki-recent-langs"
 const MAX_RECENTS = 5
 
 export interface LanguageSection {
-  id: "recent" | "region" | "pkf" | "popular" | "all"
+  id: "recent" | "region" | "suggested" | "pkf" | "popular" | "all"
   items: PickerLanguage[]
 }
 
@@ -83,6 +85,19 @@ export function useLanguageSearch() {
       const only = currentLanguages()
       setAll(only ? list.filter((l) => only.includes(l.iso)) : list)
       setLoading(false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  // The visitor's browser languages and their country's main languages
+  // (suggested-languages.ts).
+  const [suggested, setSuggested] = useState<string[]>([])
+  useEffect(() => {
+    let alive = true
+    loadSuggestions().then((s) => {
+      if (alive) setSuggested(s.languages.map((l) => l.iso))
     })
     return () => {
       alive = false
@@ -160,6 +175,12 @@ export function useLanguageSearch() {
       if (region.length) out.push({ id: "region", items: region })
     }
 
+    // Suggested for this visitor, minus what "Recent" already shows.
+    const suggestions = suggested
+      .map((c) => byIso.get(c))
+      .filter((l): l is PickerLanguage => !!l && !recents.includes(l))
+    if (suggestions.length) out.push({ id: "suggested", items: suggestions })
+
     const pkf = all.filter((l) => l.pkf)
     if (pkf.length) out.push({ id: "pkf", items: pkf })
 
@@ -169,7 +190,7 @@ export function useLanguageSearch() {
 
     out.push({ id: "all", items: all })
     return out
-  }, [all, byIso, query, loading, regionLangSet, filterLangSet])
+  }, [all, byIso, query, loading, regionLangSet, filterLangSet, suggested])
 
   return {
     query,
