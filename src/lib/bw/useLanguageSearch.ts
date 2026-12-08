@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useMemo, useState } from "react"
+import { currentLanguages } from "../data/site-resolve"
 import { useStore } from "@nanostores/react"
 import { buildPickerLanguages, type PickerLanguage } from "./language-list"
 import { PICKER_POPULAR_LANGUAGES } from "./popular-languages"
@@ -78,7 +79,9 @@ export function useLanguageSearch() {
     let alive = true
     buildPickerLanguages().then((list) => {
       if (!alive) return
-      setAll(list)
+      // A stories-only address offers only its template's languages.
+      const only = currentLanguages()
+      setAll(only ? list.filter((l) => only.includes(l.iso)) : list)
       setLoading(false)
     })
     return () => {

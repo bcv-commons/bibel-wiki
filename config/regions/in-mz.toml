@@ -1,5 +1,5 @@
 # Mizoram — one of India's states/union territories, its own standalone
-# regional entry point.   Subdomain: in-mz.demo.bibel.wiki   ·   Path: /r/in-mz
+# regional entry point.   Subdomain: in-mz.bibel.wiki   ·   Path: /r/in-mz
 #
 # Sibling file to config/regions/in.toml (the general India file, covering
 # all 99 resolved India-wide languages) — see that file for the full
@@ -92,4 +92,4 @@ filterBy = "all"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "eng"
 
 [seo]
-host = "in-mz.demo.bibel.wiki"
+host = "in-mz.bibel.wiki"

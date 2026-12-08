@@ -18,11 +18,11 @@ public/ALL-langs-compact.json
 public/ALL-langs-mini.json
 public/language-names-catalog.json
 public/templates/*
-# ...except the "test" template's video-scene timing JSON: small, text,
+# ...except the "cas-video" template's video-scene timing JSON: small, text,
 # and needed at build time + as a runtime fetch — see loadVideoManifest().
-!public/templates/test
-public/templates/test/*
-!public/templates/test/timing
+!public/templates/cas-video
+public/templates/cas-video/*
+!public/templates/cas-video/timing
 
 # Symlinks into data/ (resolved at runtime)
 public/pkf

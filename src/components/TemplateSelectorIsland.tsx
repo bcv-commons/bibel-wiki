@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react"
+import { currentAllowedTemplates, isTemplateAllowed } from "../lib/data/site-resolve"
 import { useStore } from "@nanostores/react"
 import { $selectedLanguage, $secondaryLanguages } from "../stores/language-store"
 import { buildLangHref } from "../lib/bw/url-utils"
@@ -28,15 +29,19 @@ export default function TemplateSelectorIsland({ templates }: Props) {
   const secondaryLangs = useStore($secondaryLanguages)
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => setHydrated(true), [])
+  // The templates this address shows (config/sites.toml); before hydration
+  // BaseLayout's head script hides the rest by their data-template.
+  const allowed = hydrated ? currentAllowedTemplates() : null
 
   const getTitle = (t: TemplateInfo) =>
     hydrated ? (t.localizedTitles[selectedLang] || t.engTitle) : t.engTitle
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      {templates.map((t) => (
+      {templates.filter((t) => !hydrated || !allowed || isTemplateAllowed(allowed, t.name)).map((t) => (
         <a
           key={t.name}
+          data-template={t.name}
           href={hydrated ? buildLangHref(selectedLang, `${t.name}/`, secondaryLangs) : `/${t.name}/`}
           className="group block rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 hover:shadow-lg transition-shadow"
         >

@@ -1,10 +1,12 @@
-import siteConfig from "../../site.config.json"
+import { loadSitesConfig } from "../lib/data/sites-build"
 import { loadAllTemplates, loadMarkdownContent } from "../lib/bw/template-utils"
 import { buildChapterStoryIndex, type StorySource } from "../lib/bw/chapter-stories"
 
 /** Chapter → story index for the reader (src/lib/bw/chapter-stories.ts). */
 export function GET() {
-  const order: string[] = siteConfig.templates
+  // The default templates first, then the others (shown on some addresses).
+  const { defaultTemplates, allTemplates } = loadSitesConfig()
+  const order = [...defaultTemplates, ...allTemplates.filter((t) => !defaultTemplates.includes(t))]
   const stories: StorySource[] = []
   for (const t of Object.values(loadAllTemplates())) {
     if (!order.includes(t.name)) continue

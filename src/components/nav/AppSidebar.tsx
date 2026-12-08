@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react"
+import { currentAllowedTemplates, isTemplateAllowed } from "../../lib/data/site-resolve"
 import { useStore } from "@nanostores/react"
 import { $selectedIso, initIsoFromUrl } from "../../stores/iso-store"
 import { $activePane, showBible, showStory } from "../../stores/branch-view-store"
@@ -87,7 +88,12 @@ function exclusiveOpen(prev: Set<string>, id: string, siblings: string[]): Set<s
   return next
 }
 
-export function AppSidebar({ iso: isoProp, storyTree, bibleBooks }: Props) {
+export function AppSidebar({ iso: isoProp, storyTree: allStories, bibleBooks }: Props) {
+  // Only the templates this address shows (config/sites.toml).
+  const allowedTemplates = currentAllowedTemplates()
+  const storyTree = allowedTemplates
+    ? allStories?.filter((n) => isTemplateAllowed(allowedTemplates, n.id))
+    : allStories
   const storeIso = useStore($selectedIso)
   const activePane = useStore($activePane)
 

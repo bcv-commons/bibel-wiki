@@ -1,5 +1,5 @@
 # Himachal Pradesh — one of India's states/union territories, its own standalone
-# regional entry point.   Subdomain: in-hp.demo.bibel.wiki   ·   Path: /r/in-hp
+# regional entry point.   Subdomain: in-hp.bibel.wiki   ·   Path: /r/in-hp
 #
 # Sibling file to config/regions/in.toml (the general India file, covering
 # all 99 resolved India-wide languages) — see that file for the full
@@ -74,7 +74,7 @@ name = { en = "Languages of Himachal Pradesh" }
 #
 # unlisted = true: kept off the main "/" homepage grid so India's 28 state
 # files don't crowd out every other region there — still fully reachable at
-# /r/in-hp/ and via the in-hp.demo.bibel.wiki redirect, same treatment
+# /r/in-hp/ and via the in-hp.bibel.wiki redirect, same treatment
 # za.toml uses for a different reason (thin content there; here it's
 # homepage real estate). config/regions/in.toml remains the one India card
 # shown on the homepage.
@@ -100,4 +100,4 @@ filterBy = "all"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "eng"
 
 [seo]
-host = "in-hp.demo.bibel.wiki"
+host = "in-hp.bibel.wiki"

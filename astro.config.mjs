@@ -3,11 +3,23 @@ import svelte from "@astrojs/svelte"
 import react from "@astrojs/react"
 import tailwind from "@astrojs/tailwind"
 import prerenderIsos from "./config/prerender-isos.json" with { type: "json" }
+import fs from "node:fs"
+import { loadSitesConfig, siteRedirects } from "./src/lib/data/sites-build.ts"
+
+/** Netlify host rules from config/sites.toml (src/lib/data/sites-build.ts). */
+const siteRules = {
+  name: "site-redirects",
+  hooks: {
+    "astro:build:done": ({ dir }) => {
+      fs.writeFileSync(new URL("_redirects", dir), siteRedirects(loadSitesConfig(), prerenderIsos))
+    },
+  },
+}
 
 const prerendered = new Set(prerenderIsos)
 export default defineConfig({
   output: "static",
-  integrations: [svelte(), react(), tailwind()],
+  integrations: [svelte(), react(), tailwind(), siteRules],
   vite: {
     optimizeDeps: {
       include: ["svelte-gestures", "proskomma-core", "fflate", "hls.js"],

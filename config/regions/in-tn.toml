@@ -1,5 +1,5 @@
 # Tamil Nadu — one of India's states/union territories, its own standalone
-# regional entry point.   Subdomain: in-tn.demo.bibel.wiki   ·   Path: /r/in-tn
+# regional entry point.   Subdomain: in-tn.bibel.wiki   ·   Path: /r/in-tn
 #
 # Sibling file to config/regions/in.toml (the general India file, covering
 # all 99 resolved India-wide languages) — see that file for the full
@@ -65,7 +65,7 @@ name = { en = "Languages of Tamil Nadu" }
 #
 # unlisted = true: kept off the main "/" homepage grid so India's 28 state
 # files don't crowd out every other region there — still fully reachable at
-# /r/in-tn/ and via the in-tn.demo.bibel.wiki redirect, same treatment
+# /r/in-tn/ and via the in-tn.bibel.wiki redirect, same treatment
 # za.toml uses for a different reason (thin content there; here it's
 # homepage real estate). config/regions/in.toml remains the one India card
 # shown on the homepage.
@@ -91,4 +91,4 @@ filterBy = "all"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "eng"
 
 [seo]
-host = "in-tn.demo.bibel.wiki"
+host = "in-tn.bibel.wiki"

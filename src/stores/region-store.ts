@@ -1,5 +1,6 @@
 import { atom } from "nanostores"
 import { regionConfigs, uiLangForRegion } from "../lib/data/region-config"
+import { currentSite } from "../lib/data/site-resolve"
 
 /**
  * Active region (country-level entry point).
@@ -50,6 +51,12 @@ export function isKnownRegion(code: string | null | undefined): code is string {
   return !!code && Object.prototype.hasOwnProperty.call(KNOWN_REGIONS, code)
 }
 
+/** The region of this address's entry in config/sites.toml. */
+function fromSite(): string | null {
+  const code = currentSite()?.region
+  return isKnownRegion(code) ? code : null
+}
+
 function fromSubdomain(): string | null {
   if (typeof window === "undefined") return null
   const host = window.location.hostname
@@ -74,7 +81,7 @@ function fromQuery(): string | null {
 /** Resolve the active region from explicit URL signals only:
  *  subdomain (production) → /r/<code> path → ?region= query (dev/debug). */
 export function resolveRegionCode(): string | null {
-  return fromSubdomain() ?? fromPath() ?? fromQuery()
+  return fromSite() ?? fromSubdomain() ?? fromPath() ?? fromQuery()
 }
 
 export function setRegion(code: string | null) {

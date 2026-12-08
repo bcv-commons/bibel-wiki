@@ -1,4 +1,4 @@
-# Zambia — regional entry point.   Subdomain: zm.demo.bibel.wiki   ·   Path: /r/zm
+# Zambia — regional entry point.   Subdomain: zm.bibel.wiki   ·   Path: /r/zm
 #
 # Single source of truth for the region (mirrors config/regions/mx.toml,
 # config/regions/id.toml, config/regions/ke.toml, config/regions/za.toml,
@@ -226,4 +226,4 @@ filterBy = "province"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "eng"
 
 [seo]
-host = "zm.demo.bibel.wiki"
+host = "zm.bibel.wiki"

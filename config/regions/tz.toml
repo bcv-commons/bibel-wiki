@@ -1,4 +1,4 @@
-# Tanzania — regional entry point.   Subdomain: tz.demo.bibel.wiki   ·   Path: /r/tz
+# Tanzania — regional entry point.   Subdomain: tz.bibel.wiki   ·   Path: /r/tz
 #
 # Single source of truth for the region (mirrors config/regions/ke.toml).
 # Drives the region landing page, the picker, and any sub-region subdomains.
@@ -139,4 +139,4 @@ filterBy = "zone"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "swh"
 
 [seo]
-host = "tz.demo.bibel.wiki"
+host = "tz.bibel.wiki"

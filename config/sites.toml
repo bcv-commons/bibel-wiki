@@ -1,0 +1,74 @@
+# What each web address of this site shows.
+#
+# One deploy serves several addresses (Netlify domain aliases). An address
+# listed here gets its entry; any other address (bibel.wiki itself,
+# www.bibel.wiki, the netlify.app address, localhost) gets [default].
+#
+# Entry fields:
+#   hosts        exact host names (lower case)
+#   region       a config/regions/<code>.toml: the address opens on that
+#                region's language page (/r/<code>/) and the interface
+#                follows the region (language, picker)
+#   templates    the story collections shown (folder names under
+#                src/data/content/templates/); the others are hidden and
+#                their pages send the visitor to the language's home page
+#   stories_only true: only stories, no Bible reader; needs exactly one
+#                template, which the address opens on after a language is
+#                chosen (other paths, the Bible's included, redirect to it)
+#   level        force an interface level (2 = the Bible reader with the
+#                Bible/Stories tabs) — the pwa. address
+#
+# Used when the site is built: the browser gets the entries (BaseLayout.astro)
+# and Netlify gets host rules generated from them (dist/_redirects, see
+# src/lib/data/sites-build.ts). To try an entry locally, open any page with
+# ?site=<host> (e.g. http://localhost:4321/?site=cas.injil.tv); ?site= with
+# nothing clears it.
+
+[default]
+templates = ["John", "TGS", "OBS", "DBS"]
+
+# Every region in config/regions/ gets an address of this form, with the
+# default templates, unless a [[site]] below lists that address itself.
+[regions]
+host = "{code}.bibel.wiki"
+
+# ── Central Asia ────────────────────────────────────────────────────────────
+
+[[site]]
+hosts = ["cas.bibel.wiki"]
+region = "cas"
+templates = ["John", "TGS", "OBS", "DBS", "cas-video"]
+
+[[site]]
+hosts = ["cas.injil.tv"]
+region = "cas"
+templates = ["cas-video"]
+stories_only = true
+
+# ── One story collection each ───────────────────────────────────────────────
+
+[[site]]
+hosts = ["tgs.bibel.wiki"]
+templates = ["TGS"]
+stories_only = true
+
+[[site]]
+hosts = ["dbs.bibel.wiki"]
+templates = ["DBS"]
+stories_only = true
+
+[[site]]
+hosts = ["obs.bibel.wiki"]
+templates = ["OBS"]
+stories_only = true
+
+[[site]]
+hosts = ["john.bibel.wiki"]
+templates = ["John"]
+stories_only = true
+
+# ── The Bible reader only, no level switch ──────────────────────────────────
+
+[[site]]
+hosts = ["pwa.bibel.wiki"]
+level = 2

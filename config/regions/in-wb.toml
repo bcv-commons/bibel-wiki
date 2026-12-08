@@ -1,5 +1,5 @@
 # West Bengal — one of India's states/union territories, its own standalone
-# regional entry point.   Subdomain: in-wb.demo.bibel.wiki   ·   Path: /r/in-wb
+# regional entry point.   Subdomain: in-wb.bibel.wiki   ·   Path: /r/in-wb
 #
 # Sibling file to config/regions/in.toml (the general India file, covering
 # all 99 resolved India-wide languages) — see that file for the full
@@ -64,7 +64,7 @@ name = { en = "Languages of West Bengal" }
 #
 # unlisted = true: kept off the main "/" homepage grid so India's 28 state
 # files don't crowd out every other region there — still fully reachable at
-# /r/in-wb/ and via the in-wb.demo.bibel.wiki redirect, same treatment
+# /r/in-wb/ and via the in-wb.bibel.wiki redirect, same treatment
 # za.toml uses for a different reason (thin content there; here it's
 # homepage real estate). config/regions/in.toml remains the one India card
 # shown on the homepage.
@@ -89,4 +89,4 @@ filterBy = "all"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "ben"
 
 [seo]
-host = "in-wb.demo.bibel.wiki"
+host = "in-wb.bibel.wiki"

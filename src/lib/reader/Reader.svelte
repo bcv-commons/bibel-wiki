@@ -1,5 +1,6 @@
 <script lang="ts">
     import { chapterStoryPath, loadChapterStoryIndex, type ChapterStoryIndex } from '../bw/chapter-stories';
+    import { currentAllowedTemplates } from '../data/site-resolve';
     import { onMount, onDestroy, tick } from 'svelte';
     const browser = typeof window !== "undefined";
     import {
@@ -918,7 +919,7 @@
             onParallelView={toggleParallelView}
             parallelViewActive={$parallelViewStore}
             sungUrl={SINGING_BIBLE_LINK_ENABLED ? singingBibleUrl(iso, currentBook.bookCode, currentChapter) : null}
-            storyUrl={storyIndex && currentBook ? chapterStoryPath(storyIndex, iso, currentBook.bookCode, currentChapter) : null}
+            storyUrl={storyIndex && currentBook ? chapterStoryPath(storyIndex, iso, currentBook.bookCode, currentChapter, currentAllowedTemplates()) : null}
         />
 
         <!-- Floating side arrows: vertically centred on the viewport, hidden on

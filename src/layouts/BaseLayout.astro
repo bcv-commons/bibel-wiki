@@ -9,6 +9,7 @@ import { BiblePickerSheet } from "../components/BiblePickerSheet"
 import { StandardBottomBar } from "../components/nav/StandardBottomBar"
 import LanguageButton from "../components/LanguageButton"
 import { loadAllTemplates, loadLocaleData } from "../lib/bw/template-utils"
+import { loadSitesConfig } from "../lib/data/sites-build"
 import type { SidebarTreeNode, BibleBookEntry } from "../components/nav/AppSidebar"
 import books from "../lib/bw/bible-books"
 
@@ -48,6 +49,7 @@ const { title = "Bibel Wiki", landing = false, heroCredit, pageType, themeCSS } 
 
 // Build story tree for the sidebar (Templates → Categories → Stories)
 const templates = loadAllTemplates()
+const sitesConfig = loadSitesConfig()
 const storyTree: SidebarTreeNode[] = Object.entries(templates).map(([name, structure]) => {
   const eng = loadLocaleData(name, "eng")
   const spa = loadLocaleData(name, "spa")
@@ -114,54 +116,80 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
          the same, without animation, where the browser has no View
          Transitions. -->
     <ClientRouter fallback="swap" />
+    <script is:inline set:html={`window.__BW_SITES=${JSON.stringify(sitesConfig)};`} />
     <script is:inline>
       // Runs once per visit; the router's page swaps replace <html>'s
       // attributes, so the same work is done again after each swap (see the
       // listener at the end of this script).
       function applyHtmlState() {
-      // Template-locked subdomains (tgs./dbs./obs./john./test.<domain>) —
-      // detect from hostname before first paint, same reasoning as the
-      // UI-level script right below: CSS keyed off this attribute needs it
-      // present before hydration to avoid a flash of the full sidebar
-      // chrome. Kept in vanilla JS (not an import from template-lock-store)
-      // since is:inline scripts can't use module imports; mirrored exactly
-      // in that module for the hydrated store — see its own comment.
+      // This address's entry in config/sites.toml (window.__BW_SITES, set
+      // just above): before first paint, so the CSS keyed off these
+      // attributes applies without a flash. Plain JavaScript, as no module
+      // has loaded yet; src/lib/data/site-resolve.ts does the same for the
+      // stores (pickSite, currentHost, siteRedirect) — keep them in step.
+      //  - stories_only → data-template-lock (Simple mode, one template)
+      //  - level → data-ui-level-lock, also written to localStorage, which
+      //    the reader and ui-level-store.ts read directly
+      //  - the templates it doesn't show are hidden (a style rule on
+      //    [data-template]) and their pages left for the language's home
+      var html = document.documentElement;
+      delete html.dataset.templateLock;
+      delete html.dataset.uiLevelLock;
       try {
-        var TEMPLATE_SUBDOMAINS = { tgs: "TGS", dbs: "DBS", obs: "OBS", john: "John", test: "test" };
+        var cfg = window.__BW_SITES;
         var host = window.location.hostname;
-        var isLocalOrIp = host === "localhost" || /^[0-9.]+$/.test(host);
-        var parts = host.split(".");
-        var sub = !isLocalOrIp && parts.length >= 3 ? parts[0].toLowerCase() : null;
-        // ?templateLock=<sub> debug override — lets this be tested against
-        // localhost without /etc/hosts edits or a deployed preview; see
-        // template-lock-store.ts's fromQuery() (kept in sync with this).
-        var queryLock = new URLSearchParams(window.location.search).get("templateLock");
-        var querySub = queryLock ? queryLock.toLowerCase() : null;
-        var locked = (sub && TEMPLATE_SUBDOMAINS[sub]) || (querySub && TEMPLATE_SUBDOMAINS[querySub]);
-        if (locked) {
-          document.documentElement.dataset.templateLock = locked;
+        try {
+          var q = new URLSearchParams(window.location.search).get("site");
+          if (q !== null) {
+            if (q) sessionStorage.setItem("bw-site", q.toLowerCase());
+            else sessionStorage.removeItem("bw-site");
+          }
+          host = sessionStorage.getItem("bw-site") || host;
+        } catch (e) { /* the real host */ }
+        host = host.toLowerCase();
+        var site = null;
+        for (var i = 0; cfg && i < cfg.sites.length; i++) {
+          if (cfg.sites[i].hosts.indexOf(host) >= 0) { site = cfg.sites[i]; break; }
         }
-      } catch (e) { /* no lock on failure — same permissive fallback as region detection */ }
-
-      // UI-level-locked subdomains (pwa.<domain>) — force a specific level
-      // (no template lock, same routes/content as the main app) with no way
-      // to reach another level. See ui-level-lock-store.ts's own comment for
-      // why the forced value also has to be WRITTEN to localStorage here,
-      // not just reflected in a data-* attribute: bibleAllowed() and
-      // ui-level-store.ts's load() both read localStorage directly, and
-      // this script runs before either of those ever does.
-      var uiLevelLock = null;
-      try {
-        var UI_LEVEL_LOCK_SUBDOMAINS = { pwa: "2" };
-        var lockSub = !isLocalOrIp && parts.length >= 3 ? parts[0].toLowerCase() : null;
-        var queryUiLock = new URLSearchParams(window.location.search).get("uiLevelLock");
-        var queryLockSub = queryUiLock ? queryUiLock.toLowerCase() : null;
-        uiLevelLock = (lockSub && UI_LEVEL_LOCK_SUBDOMAINS[lockSub]) || (queryLockSub && UI_LEVEL_LOCK_SUBDOMAINS[queryLockSub]) || null;
-        if (uiLevelLock) {
-          document.documentElement.dataset.uiLevelLock = uiLevelLock;
-          localStorage.setItem("bw-ui-level", uiLevelLock);
+        var allowed = site ? site.templates : cfg ? cfg.defaultTemplates : null;
+        var only = site && site.storiesOnly ? site.templates[0] : null;
+        if (only) html.dataset.templateLock = only;
+        if (site && site.level) {
+          html.dataset.uiLevelLock = String(site.level);
+          localStorage.setItem("bw-ui-level", String(site.level));
         }
-      } catch (e) { /* no lock on failure — same permissive fallback as region detection */ }
+        if (allowed) {
+          var lower = allowed.map(function (t) { return t.toLowerCase(); });
+          var path = window.location.pathname;
+          var m = /^\/([a-z]{3}|l)\/([^/]+)/.exec(path);
+          var known = m && m[2] !== "b" && cfg.allTemplates.some(function (t) { return t.toLowerCase() === m[2].toLowerCase(); });
+          var to = null;
+          var pathIso = /^\/([a-z]{3})(?:\/|$)/.exec(path);
+          if (pathIso && site && site.languages && site.languages.indexOf(pathIso[1]) < 0) {
+            to = "/";
+          } else if (known && lower.indexOf(m[2].toLowerCase()) < 0) {
+            var iso = m[1] === "l" ? null : m[1];
+            to = only ? (iso ? "/" + iso + "/" + only + "/" : "/l/" + only + "/") : (iso ? "/" + iso + "/" : "/");
+          } else if (only) {
+            var lang = /^\/([a-z]{3})(?:\/b(?:\/.*)?)?\/?$/.exec(path);
+            if (lang) to = "/" + lang[1] + "/" + only + "/";
+          }
+          if (to) window.location.replace(to + window.location.search);
+          var style = document.getElementById("bw-site-templates");
+          if (!style) {
+            style = document.createElement("style");
+            style.id = "bw-site-templates";
+            document.head.appendChild(style);
+          }
+          style.textContent = "[data-template]" + allowed.map(function (t) {
+            return ':not([data-template="' + t + '"])';
+          }).join("") + "{display:none!important}" + (site && site.languages
+            ? "[data-lang]" + site.languages.map(function (l) {
+                return ':not([data-lang="' + l + '"])';
+              }).join("") + "{display:none!important}"
+            : "");
+        }
+      } catch (e) { /* everything shown on failure */ }
 
       // Set the UI level on <html> before first paint so the Simple-mode
       // "no left navigation" CSS applies without a flash of the sidebar.

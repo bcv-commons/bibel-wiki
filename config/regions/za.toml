@@ -1,4 +1,4 @@
-# South Africa — regional entry point.   Subdomain: za.demo.bibel.wiki   ·   Path: /r/za
+# South Africa — regional entry point.   Subdomain: za.bibel.wiki   ·   Path: /r/za
 #
 # Single source of truth for the region (mirrors config/regions/mx.toml,
 # config/regions/id.toml, config/regions/ke.toml). Drives the region landing
@@ -167,7 +167,7 @@ name = { en = "By language family" }
 # unlisted = true: hidden from the "/" homepage grid + search until content
 # coverage improves (see the scope note at the top of this file — only 1 of
 # 12 languages currently resolves to real text). Still fully reachable at
-# /r/za/ and via the za.demo.bibel.wiki redirect. Remove once nso/tso (or
+# /r/za/ and via the za.bibel.wiki redirect. Remove once nso/tso (or
 # more) become resolvable, or whenever this is otherwise ready to promote.
 
 [landing]
@@ -192,4 +192,4 @@ filterBy = "family"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "eng"
 
 [seo]
-host = "za.demo.bibel.wiki"
+host = "za.bibel.wiki"

@@ -75,7 +75,7 @@ const title = rc.name[lang] ?? rc.code
         <p class="region-trade-label">{tr("tradeLanguageIntro")}</p>
         <div class="region-trade-row">
           {tradeLangs.map((tl) => (
-            <a class="region-trade-chip" href={tl.href}>
+            <a class="region-trade-chip" href={tl.href} data-lang={tl.iso}>
               {tl.name}
               {tl.alt && <span class="lang-tile-alt">{tl.alt}</span>}
             </a>
@@ -87,7 +87,7 @@ const title = rc.name[lang] ?? rc.code
     <section class="region-groups">
       {groups.map((g) =>
         g.tiles.length === 1 ? (
-          <a class="group-card group-card--single" href={g.tiles[0].href}>
+          <a class="group-card group-card--single" href={g.tiles[0].href} data-lang={g.tiles[0].iso}>
             <span class="group-card-title">{g.name}</span>
             <span class="lang-tile-alt">{g.tiles[0].name}</span>
           </a>
@@ -99,7 +99,7 @@ const title = rc.name[lang] ?? rc.code
             </summary>
             <div class="lang-tile-grid">
               {g.tiles.map((tl) => (
-                <a class="lang-tile" href={tl.href}>
+                <a class="lang-tile" href={tl.href} data-lang={tl.iso}>
                   <span class="lang-tile-name">{tl.name}</span>
                   {tl.alt && <span class="lang-tile-alt">{tl.alt}</span>}
                   {(tl.pkf || tl.study) && (
@@ -118,6 +118,20 @@ const title = rc.name[lang] ?? rc.code
   </div>
 
   <script is:inline data-astro-rerun>
+    // An address offering only some languages (config/sites.toml, e.g.
+    // cas.injil.tv): BaseLayout's head script hides the other tiles by
+    // their data-lang; drop the groups left empty and fix their counts.
+    document.querySelectorAll(".region-landing details.group-card").forEach((card) => {
+      const shown = [...card.querySelectorAll("[data-lang]")].filter((a) => getComputedStyle(a).display !== "none")
+      const count = card.querySelector(".group-card-count")
+      if (count) count.textContent = String(shown.length)
+      if (!shown.length) card.style.display = "none"
+    })
+    document.querySelectorAll(".region-trade").forEach((sec) => {
+      const shown = [...sec.querySelectorAll("[data-lang]")].filter((a) => getComputedStyle(a).display !== "none")
+      if (!shown.length) sec.style.display = "none"
+    })
+
     // Region landing: the "search all languages" button opens the header picker
     // (full 2000+ list, global search) — Option 2's escape hatch.
     document.getElementById("region-all-btn")?.addEventListener("click", () => {

@@ -1,4 +1,4 @@
-# Indonesia — regional entry point.   Subdomain: id.demo.bibel.wiki   ·   Path: /r/id
+# Indonesia — regional entry point.   Subdomain: id.bibel.wiki   ·   Path: /r/id
 #
 # Single source of truth for the region (mirrors config/regions/mx.toml).
 # Drives the region landing page, the picker, and any sub-region subdomains.
@@ -478,6 +478,6 @@ filterBy = "island"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "ind"
 
 [seo]
-host = "id.demo.bibel.wiki"
+host = "id.bibel.wiki"
 hreflang = "id-ID"
 canonical = "subdomain"

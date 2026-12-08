@@ -1,4 +1,4 @@
-# Central Asia — regional entry point.   Subdomain: cas.demo.bibel.wiki   ·   Path: /r/cas
+# Central Asia — regional entry point.   Subdomain: cas.bibel.wiki   ·   Path: /r/cas
 #
 # Single source of truth for the region (mirrors config/regions/mx.toml,
 # config/regions/id.toml, config/regions/ke.toml, config/regions/za.toml).
@@ -185,4 +185,4 @@ filterBy = "country"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "rus"
 
 [seo]
-host = "cas.demo.bibel.wiki"
+host = "cas.bibel.wiki"

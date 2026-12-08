@@ -533,7 +533,7 @@ export function loadTimingData(
  * the client picks the selected reading language's video when present,
  * else falls back to whichever language IS available (see video-store.ts).
  * Public, not src/, because these are large binaries served by URL, same
- * as images/srt — see public/templates/test/{video,timing}/<iso>/<NN>.*.
+ * as images/srt — see public/templates/cas-video/{video,timing}/<iso>/<NN>.*.
  */
 export function loadVideoManifest(
   templateName: string,

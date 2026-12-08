@@ -4,9 +4,11 @@
  * templates' own `[[ref:JHN 3:16]]` markers (chapter-stories.json.ts), and
  * fetched once by the reader.
  */
+import { isTemplateAllowed } from "../data/site-resolve"
 
-/** `/<iso>/<template>/<category>/<story>/` without the language. */
-export type ChapterStoryIndex = Record<string, string>
+/** Chapter key "JHN 3" → the stories telling it, as
+ *  `<template>/<category>/<story>/`, best first, one per template. */
+export type ChapterStoryIndex = Record<string, string[]>
 
 export interface StorySource {
   template: string
@@ -28,23 +30,32 @@ export function chapterCounts(markdown: string): Map<string, number> {
 }
 
 /**
- * Pure: chapter key → story path. Templates are tried in the given order
- * (the site's own order); within one, the story citing the chapter most
- * often wins (ties: the first).
+ * Pure: chapter key → story paths, one per template: in each template the
+ * story citing the chapter most often (ties: the first). Templates in the
+ * given order (the default's first); the reader shows the first one the
+ * address allows (config/sites.toml).
  */
 export function buildChapterStoryIndex(templateOrder: string[], stories: StorySource[]): ChapterStoryIndex {
-  const best = new Map<string, { rank: number; count: number; path: string }>()
+  const best = new Map<string, Map<string, { count: number; path: string }>>()
   for (const s of stories) {
-    const rank = templateOrder.indexOf(s.template)
-    if (rank < 0) continue
+    if (!templateOrder.includes(s.template)) continue
     for (const [key, count] of chapterCounts(s.markdown)) {
-      const cur = best.get(key)
-      if (!cur || rank < cur.rank || (rank === cur.rank && count > cur.count)) {
-        best.set(key, { rank, count, path: `${s.template}/${s.category}/${s.story}/` })
+      const perTemplate = best.get(key) ?? new Map()
+      best.set(key, perTemplate)
+      const cur = perTemplate.get(s.template)
+      if (!cur || count > cur.count) {
+        perTemplate.set(s.template, { count, path: `${s.template}/${s.category}/${s.story}/` })
       }
     }
   }
-  return Object.fromEntries([...best].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, v.path]))
+  return Object.fromEntries(
+    [...best]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, perTemplate]) => [
+        key,
+        templateOrder.filter((t) => perTemplate.has(t)).map((t) => perTemplate.get(t)!.path),
+      ]),
+  )
 }
 
 let indexPromise: Promise<ChapterStoryIndex> | null = null
@@ -57,8 +68,16 @@ export function loadChapterStoryIndex(): Promise<ChapterStoryIndex> {
   return indexPromise
 }
 
-/** The story address for a chapter in a language, or null. */
-export function chapterStoryPath(index: ChapterStoryIndex, iso: string, bookCode: string, chapter: number): string | null {
-  const path = index[`${bookCode.toUpperCase()} ${chapter}`]
+/** The story address for a chapter in a language, from the templates
+ *  `allowed` (all when null), or null. */
+export function chapterStoryPath(
+  index: ChapterStoryIndex,
+  iso: string,
+  bookCode: string,
+  chapter: number,
+  allowed: string[] | null = null,
+): string | null {
+  const paths = index[`${bookCode.toUpperCase()} ${chapter}`] ?? []
+  const path = paths.find((p) => !allowed || isTemplateAllowed(allowed, p.split("/")[0]))
   return path ? `/${iso}/${path}` : null
 }

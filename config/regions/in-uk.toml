@@ -1,5 +1,5 @@
 # Uttarakhand — one of India's states/union territories, its own standalone
-# regional entry point.   Subdomain: in-uk.demo.bibel.wiki   ·   Path: /r/in-uk
+# regional entry point.   Subdomain: in-uk.bibel.wiki   ·   Path: /r/in-uk
 #
 # Sibling file to config/regions/in.toml (the general India file, covering
 # all 99 resolved India-wide languages) — see that file for the full
@@ -64,7 +64,7 @@ name = { en = "Languages of Uttarakhand" }
 #
 # unlisted = true: kept off the main "/" homepage grid so India's 28 state
 # files don't crowd out every other region there — still fully reachable at
-# /r/in-uk/ and via the in-uk.demo.bibel.wiki redirect, same treatment
+# /r/in-uk/ and via the in-uk.bibel.wiki redirect, same treatment
 # za.toml uses for a different reason (thin content there; here it's
 # homepage real estate). config/regions/in.toml remains the one India card
 # shown on the homepage.
@@ -90,4 +90,4 @@ filterBy = "all"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "eng"
 
 [seo]
-host = "in-uk.demo.bibel.wiki"
+host = "in-uk.bibel.wiki"

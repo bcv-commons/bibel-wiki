@@ -1,4 +1,4 @@
-# Arab World — regional entry point.   Subdomain: arab.demo.bibel.wiki   ·   Path: /r/arab
+# Arab World — regional entry point.   Subdomain: arab.bibel.wiki   ·   Path: /r/arab
 #
 # Single source of truth for the region (mirrors config/regions/mx.toml,
 # config/regions/id.toml, config/regions/ke.toml, config/regions/za.toml,
@@ -257,4 +257,4 @@ filterBy = "region"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "arb"
 
 [seo]
-host = "arab.demo.bibel.wiki"
+host = "arab.bibel.wiki"

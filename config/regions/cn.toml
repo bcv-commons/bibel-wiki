@@ -1,4 +1,4 @@
-# China — regional entry point.   Subdomain: cn.demo.bibel.wiki   ·   Path: /r/cn
+# China — regional entry point.   Subdomain: cn.bibel.wiki   ·   Path: /r/cn
 #
 # Single source of truth for the region (mirrors config/regions/mx.toml,
 # config/regions/id.toml, config/regions/ke.toml, config/regions/za.toml,
@@ -348,4 +348,4 @@ filterBy = "family"   # which grouping powers the picker filter chips
 defaultStudyLanguage = "eng"
 
 [seo]
-host = "cn.demo.bibel.wiki"
+host = "cn.bibel.wiki"
