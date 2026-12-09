@@ -9,7 +9,8 @@
         type SwipeCustomEvent,
         type PinchCustomEvent
     } from 'svelte-gestures';
-    import { chapterCount, type Catalog, type CatalogDoc } from './catalog';
+    import { chapterCount, chapterNumbers, nearestChapter, type Catalog, type CatalogDoc } from './catalog';
+    import { draftFor, draftNames, fetchDraftChapter, type DraftStatus } from '../bw/drafts';
     import { loadReaderCatalog } from './readerCatalog';
     import { loadDocSet, isLoaded } from './store';
     import { renderChapterHtml, injectPlacementVideos, verseLabelIncludes, verseLabelStart, chapterVerses, type ChapterVerse, type RenderResult } from '../sofria';
@@ -83,6 +84,10 @@
     // Set when the address named a chapter this language's Bible doesn't
     // have; cleared on the next chapter change.
     let urlRefMissing = $state<string | null>(null);
+    // A draft text (config/drafts.toml): shown on grey under a warning,
+    // with the chapter's own status.
+    const draft = $derived(draftFor(iso));
+    let draftStatus = $state<DraftStatus | null>(null);
 
     // Per-language config from the CDN contract: attribution, text direction,
     // and the default landing reference. Fetched once per language.
@@ -238,7 +243,7 @@
         // chapter this Bible doesn't have falls through to the usual start.
         const urlRef = initialUrlRef;
         const urlDoc = urlRef?.iso === iso ? catalog?.documents.find((d) => d.bookCode === urlRef.book) : null;
-        if (urlRef && urlDoc && urlRef.chapter <= chapterCount(urlDoc)) {
+        if (urlRef && urlDoc && chapterNumbers(urlDoc).includes(urlRef.chapter)) {
             openBookChapter(urlDoc, urlRef.chapter);
         } else if (catalog) {
             let want = loadLastPosition();
@@ -251,7 +256,7 @@
             const doc = resolved ? catalog.documents.find((d) => d.bookCode === resolved.book) : null;
             if (doc && resolved) await openBookChapter(doc, resolved.chapter);
         }
-        if (urlRef?.iso === iso && !(urlDoc && urlRef.chapter <= chapterCount(urlDoc))) {
+        if (urlRef?.iso === iso && !(urlDoc && chapterNumbers(urlDoc).includes(urlRef.chapter))) {
             urlRefMissing = `${urlRef.book} ${urlRef.chapter}`;
         }
     });
@@ -292,6 +297,9 @@
     }
 
     async function openBookChapter(book: CatalogDoc, ch: number) {
+        // A book that hasn't this chapter (a draft's may start at 20) opens
+        // at the next one it has.
+        ch = nearestChapter(book, ch);
         // Remember where the user was in the chapter they're leaving.
         saveScroll();
         if (currentBook) urlRefMissing = null;
@@ -307,6 +315,7 @@
         try {
             const [res] = await Promise.all([loadChapterDoc(iso, book.bookCode, ch), appCfgReady]);
             rendered = res ? renderChapter(res.doc, book.bookCode, ch) : null;
+            draftStatus = draft ? ((await fetchDraftChapter(draft, book.bookCode, ch))?.status ?? null) : null;
             chapterText = res
                 ? { book: book.bookCode, chapter: ch, verses: chapterVerses(res.doc), hint: getChapterSource(iso, book.bookCode, ch)?.id ?? null }
                 : null;
@@ -491,7 +500,7 @@
     }
 
     let chapterList = $derived(
-        currentBook ? Array.from({ length: chapterCount(currentBook) }, (_, i) => i + 1) : []
+        currentBook ? chapterNumbers(currentBook) : []
     );
 
     /** Format-mode tabs (Tier 2): Text is the default; Video appears only
@@ -511,12 +520,14 @@
             mode = 'text';
     });
     function prevChapter() {
-        if (!currentBook || currentChapter <= 1) return;
-        openBookChapter(currentBook, currentChapter - 1);
+        const prev = chapterList[chapterList.indexOf(currentChapter) - 1];
+        if (!currentBook || prev == null) return;
+        openBookChapter(currentBook, prev);
     }
     function nextChapter() {
-        if (!currentBook || currentChapter >= chapterList.length) return;
-        openBookChapter(currentBook, currentChapter + 1);
+        const next = chapterList[chapterList.indexOf(currentChapter) + 1];
+        if (!currentBook || next == null) return;
+        openBookChapter(currentBook, next);
     }
 
     /* ---- swipe + pinch on the chapter body --------------------------------
@@ -607,7 +618,7 @@
         const text = chapterText;
         if (!browser || !book) return;
         let alive = true;
-        loadChapterAnnotations(iso, book, chapter, prefs)
+        loadChapterAnnotations(draft?.language ?? iso, book, chapter, prefs)
             .then(async (data) => {
                 if (!alive) return;
                 // At the verses first, then on the words when they can be.
@@ -1016,7 +1027,7 @@
         <button
             type="button"
             class="reader-side-nav left"
-            class:visible={currentChapter > 1}
+            class:visible={chapterList.indexOf(currentChapter) > 0}
             onclick={prevChapter}
             aria-label={tr('prevChapter')}
         >
@@ -1025,7 +1036,7 @@
         <button
             type="button"
             class="reader-side-nav right"
-            class:visible={currentChapter < chapterList.length}
+            class:visible={chapterList.indexOf(currentChapter) < chapterList.length - 1}
             onclick={nextChapter}
             aria-label={tr('nextChapter')}
         >
@@ -1064,9 +1075,31 @@
         <!-- id="container" + data-iso scope the CDN styles/delta.css (fonts + colour
              variables). delta.css keys its palette on data-color-theme; only the
              Normal one is used. -->
+        {#if draft}
+            <div class="reader-draft-warning" role="note" lang={uiLang}>
+                <strong>{tr('draftTitle')}</strong>
+                <span>{tr('draftWarning')}</span>
+                {#if draftStatus?.partial}
+                    <span>{tr('draftPartial')}: {draftStatus.partial}</span>
+                {/if}
+                {#if draftStatus?.fields.length}
+                    <details lang={draft.bcp47}>
+                        <summary>{draftNames(draft).v}</summary>
+                        <dl>
+                            {#each draftStatus.fields as f}
+                                <dt>{f.label}</dt>
+                                <dd>{f.value}</dd>
+                            {/each}
+                        </dl>
+                    </details>
+                {/if}
+            </div>
+        {/if}
+
         <div
             id="container"
             class="reader-root"
+            class:reader-draft={!!draft}
             data-iso={iso}
             data-color-theme="Normal"
             dir={textDir}

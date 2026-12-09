@@ -47,6 +47,11 @@
     import { $parallelLeftLang as parallelLeftLangStore } from '../../stores/parallel-left-lang-store';
     import { $selectedLanguage as selectedLanguageStore } from '../../stores/language-store';
     import { displayName } from '../data/languageNames';
+    import { draftFor } from '../bw/drafts';
+
+    /** The code on the language button: a draft entry shows its language's
+     *  (dan-x-tanakh → dan). */
+    const shortCode = (code: string) => draftFor(code)?.language ?? code;
     import ParallelLeftLangSelector from './ParallelLeftLangSelector.svelte';
     import PrimaryLangSelector from './PrimaryLangSelector.svelte';
     import ViewMenu from './ViewMenu.svelte';
@@ -110,7 +115,7 @@
                 >
                     <div class="lang-icon-wrap">
                         <span class="lang-icon">&#127760;</span>
-                        <span class="lang-code">{$parallelLeftLangStore === 'original' ? 'heb/grc' : $parallelLeftLangStore}</span>
+                        <span class="lang-code">{$parallelLeftLangStore === 'original' ? 'heb/grc' : shortCode($parallelLeftLangStore)}</span>
                     </div>
                     <span class="lang-name">{leftLangLabel}</span>
                 </button>
@@ -127,7 +132,7 @@
             >
                 <div class="lang-icon-wrap">
                     <span class="lang-icon">&#127760;</span>
-                    <span class="lang-code">{$selectedLanguageStore}</span>
+                    <span class="lang-code">{shortCode($selectedLanguageStore)}</span>
                 </div>
                 <span class="lang-name">{displayName($selectedLanguageStore)}</span>
             </button>

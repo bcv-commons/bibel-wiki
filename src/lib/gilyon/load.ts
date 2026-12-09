@@ -45,7 +45,9 @@ interface ManifestFile {
 
 interface Manifest {
     sourceLanguage?: string;
-    languages?: Record<string, { dir?: string }>;
+    /** A wording's language; `translation.status` "machine" when the whole
+     *  wording is a machine translation. */
+    languages?: Record<string, { dir?: string; translation?: { status?: string } }>;
     files: ManifestFile[];
 }
 
@@ -204,7 +206,9 @@ export async function loadChapterAnnotations(
                     })
                 )
             ).flat());
-            return { c, items };
+            // A wording that is a machine translation as a whole.
+            const machine = !!bodyLang && manifest.languages?.[bodyLang]?.translation?.status === 'machine';
+            return { c, items: machine ? items.map((i) => (i.html ? { ...i, machine: true } : i)) : items };
         })
     );
 

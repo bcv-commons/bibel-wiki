@@ -9,6 +9,8 @@ import { loadDbtUsxSofria } from "./dbt-usx"
 import { fetchPublishedChapter } from "./published-text"
 import { getTestament } from "./bible-utils"
 import { resolveTextEditions, type TextEdition } from "./text-edition"
+import { draftChapterToUsj, draftFor, fetchDraftChapter } from "./drafts"
+import { usjChapterToSofriaNative } from "../sofria/vendor/helloao/usj_to_sofria_native.mjs"
 
 /**
  * THE single chapter-text fetch — every pane (main reader, story templates,
@@ -114,6 +116,12 @@ async function fetchDocFor(iso: string, edition: TextEdition, book: string, chap
     }
     case "published": {
       return edition.path ? fetchPublishedChapter(edition.path, book, chapter) : null
+    }
+    case "draft": {
+      const draft = draftFor(iso)
+      const parsed = draft ? await fetchDraftChapter(draft, book, chapter) : null
+      if (!draft || !parsed) return null
+      return usjChapterToSofriaNative(draftChapterToUsj(book, chapter, parsed), { lang: draft.language, abbr: draft.code })
     }
   }
 }

@@ -2,6 +2,7 @@ import raw from './language-names.json';
 import allLangsRaw from '../../../public/ALL-langs-compact.json';
 import catalogRaw from '../../../public/language-names-catalog.json';
 import { firstNamedEntry, nameFromCatalog, type LanguageNameCatalog } from '../bw/language-name-catalog';
+import { draftFor, draftNames } from '../bw/drafts';
 
 export type LanguageNameEntry = {
     /** English name (from ALL-langs-compact.json). */
@@ -48,6 +49,9 @@ for (const cats of Object.values(allLangsCanons)) {
 /** `.d`/`.s` (script/text-direction) lookup only — see the module comment
  *  above for why this doesn't also drive display names anymore. */
 export function nameFor(iso: string): LanguageNameEntry | undefined {
+    // A draft is written as its language is (script, direction).
+    const draft = draftFor(iso);
+    if (draft) return { ...firstNamedEntry(draft.language, [names, allLangsNames]), ...draftNames(draft) };
     return firstNamedEntry(iso, [names, allLangsNames]);
 }
 
@@ -56,7 +60,8 @@ export function nameFor(iso: string): LanguageNameEntry | undefined {
  * as last resort.
  */
 export function displayName(iso: string): string {
-    const e = nameFromCatalog(nameCatalog, iso);
+    const draft = draftFor(iso);
+    const e = draft ? draftNames(draft) : nameFromCatalog(nameCatalog, iso);
     return e?.v ?? e?.n ?? iso;
 }
 
@@ -65,7 +70,8 @@ export function displayName(iso: string): string {
  * Returns undefined when only one of n/v is available.
  */
 export function altName(iso: string): string | undefined {
-    const e = nameFromCatalog(nameCatalog, iso);
+    const draft = draftFor(iso);
+    const e = draft ? draftNames(draft) : nameFromCatalog(nameCatalog, iso);
     if (!e) return undefined;
     return e.v !== e.n ? e.n : undefined;
 }

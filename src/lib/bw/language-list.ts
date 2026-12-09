@@ -26,6 +26,7 @@ import { isStudyLanguage } from "./study-languages"
 import { pkfUrl } from "./pkf-url"
 import { loadMediaIndex } from "./dbt-media"
 import { nameFromCatalog, type LanguageNameCatalog } from "./language-name-catalog"
+import { draftEditions, draftNames } from "./drafts"
 
 export interface PickerLanguage {
   iso: string
@@ -272,6 +273,14 @@ export async function buildPickerLanguages(): Promise<PickerLanguage[]> {
     }
   } catch (e) {
     console.warn("Failed to load CDN media index:", e)
+  }
+
+  // 6. Draft texts (config/drafts.toml): each an entry of its own, beside
+  // the language's published Bible when there is one.
+  for (const d of draftEditions()) {
+    const { n, v } = draftNames(d)
+    const ot = Object.keys(d.books).length > 0
+    byIso.set(d.code, { iso: d.code, name: n, vernacular: v, pkf: false, study: false, category: "draft", codex: ot ? "o" : "" })
   }
 
   cache = [...byIso.values()].sort((a, b) => (a.name || a.iso).localeCompare(b.name || b.iso))

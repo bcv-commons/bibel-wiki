@@ -1,0 +1,27 @@
+# Draft Bible texts shown in the reader (the Tanakh drafts of
+# https://github.com/global-tanakh, one repository per language).
+#
+# Each draft is its own entry in the language picker, beside the language's
+# published Bible when it has one. Its text is shown on a light grey
+# background under a warning that it is a draft (src/lib/bw/drafts.ts).
+#
+# Only the repositories are listed here. Which books and chapters each one
+# has, its language and its names are read from the repository itself by
+# scripts/update-drafts.mjs (run before every build, or: pnpm update-drafts),
+# which writes src/data/draft-editions.json. To add a language, add its
+# repository below.
+#
+# Fields:
+#   repo     owner/name on GitHub
+#   branch   "main" (the working text, default) or "approved"
+#   code     the entry's code in addresses (/dan-x-tanakh/b/gen/20);
+#            default: <repository name>-x-tanakh
+
+[[draft]]
+repo = "global-tanakh/gsw-be"
+
+[[draft]]
+repo = "global-tanakh/dan"
+
+[[draft]]
+repo = "global-tanakh/pfl"

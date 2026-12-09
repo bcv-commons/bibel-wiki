@@ -40,7 +40,7 @@ export default function LanguageButton() {
     const parts = window.location.pathname.split("/").filter(Boolean)
     let rest: string
     if (parts[0] === "l") rest = parts.slice(1).join("/")
-    else if (parts.length >= 1 && /^[a-z]{3}$/.test(parts[0])) rest = parts.slice(1).join("/")
+    else if (parts.length >= 1 && /^[a-z]{3}(?:-[a-z0-9]+)*$/.test(parts[0])) rest = parts.slice(1).join("/")
     else rest = parts.join("/")
     // On a template-locked subdomain, the bare "/" root is served via a
     // Netlify REWRITE (not a redirect) of /l/<Template>/'s content — so

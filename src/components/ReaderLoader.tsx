@@ -12,7 +12,7 @@ function getIsoFromUrl(): string {
   const params = new URLSearchParams(window.location.search)
   if (params.has("lang")) return params.get("lang")!
   const segs = window.location.pathname.split("/").filter(Boolean)
-  if (segs.length >= 1 && /^[a-z]{3}$/.test(segs[0])) return segs[0]
+  if (segs.length >= 1 && /^[a-z]{3}(?:-[a-z0-9]+)*$/.test(segs[0])) return segs[0]
   return "eng"
 }
 

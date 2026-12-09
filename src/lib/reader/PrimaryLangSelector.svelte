@@ -123,7 +123,7 @@
         let restPath: string;
         if (parts[0] === 'l') {
             restPath = parts.slice(1).join('/');
-        } else if (parts.length >= 1 && /^[a-z]{3}$/.test(parts[0])) {
+        } else if (parts.length >= 1 && /^[a-z]{3}(?:-[a-z0-9]+)*$/.test(parts[0])) {
             restPath = parts.slice(1).join('/');
         } else {
             restPath = parts.join('/');

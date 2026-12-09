@@ -528,3 +528,48 @@ html[data-ui-level="2"] .reader-audio-bottom {
 }
 .audio-player .ap-btn.ap-here { font-size: 0.8em; white-space: nowrap; }
 .audio-player .ap-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* A draft text (config/drafts.toml): all of it on light grey, under a
+   warning that says so. */
+.reader-root.reader-draft {
+    background: #ececec;
+    border-radius: 0.5rem;
+}
+.reader-draft-warning {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.5rem;
+    align-items: baseline;
+    margin: 0.5rem 0 0.75rem;
+    padding: 0.6rem 0.85rem;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: #5c3b00;
+    background: #fff3cd;
+    border: 1px solid #e6c766;
+    border-inline-start-width: 5px;
+    border-radius: 0.5rem;
+}
+.reader-draft-warning strong {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.reader-draft-warning details {
+    flex-basis: 100%;
+    font-size: 0.85rem;
+}
+.reader-draft-warning summary {
+    cursor: pointer;
+}
+.reader-draft-warning dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.1rem 0.75rem;
+    margin: 0.35rem 0 0;
+}
+.reader-draft-warning dt {
+    font-weight: 600;
+}
+.reader-draft-warning dd {
+    margin: 0;
+}

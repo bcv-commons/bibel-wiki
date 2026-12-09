@@ -148,7 +148,7 @@ const title = rc.name[lang] ?? rc.code
     import { prefetchPkfText } from "../../../lib/reader/prefetch"
 
     function isoFromHref(href: string): string | null {
-      const m = href.match(/^\/([a-z]{3})\/?$/)
+      const m = href.match(/^\/([a-z]{3}(?:-[a-z0-9]+)*)\/?$/)
       return m ? m[1] : null
     }
 

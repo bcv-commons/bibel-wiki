@@ -14,7 +14,7 @@ const LAST_TAB_KEY = "bw-last-tab"
  *  none; Simple mode (template-locked subdomains) has only stories. */
 function defaultPane(): PaneState {
   if (typeof window === "undefined") return { pane: "bible" }
-  if (/^\/[a-z]{3}\/b(\/|$)/i.test(window.location.pathname)) return { pane: "bible" }
+  if (/^\/[a-z]{3}(?:-[a-z0-9]+)*\/b(\/|$)/i.test(window.location.pathname)) return { pane: "bible" }
   try {
     if (localStorage.getItem("bw-ui-level") === "1") return { pane: "story" }
     if (localStorage.getItem(LAST_TAB_KEY) === "story") return { pane: "story" }

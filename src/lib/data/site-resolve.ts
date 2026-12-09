@@ -55,16 +55,16 @@ export function siteRedirect(config: SitesConfig, site: SiteEntry | null, pathna
   const allowed = allowedTemplatesFor(config, site)
   const known = (t: string) => config.allTemplates.some((a) => a.toLowerCase() === t.toLowerCase())
   const only = site?.storiesOnly ? site.templates[0] : null
-  const m = /^\/([a-z]{3}|l)\/([^/]+)/.exec(pathname)
+  const m = /^\/([a-z]{3}(?:-[a-z0-9]+)*|l)\/([^/]+)/.exec(pathname)
   if (m && m[2] !== "b" && known(m[2]) && !isTemplateAllowed(allowed, m[2])) {
     const iso = m[1] === "l" ? null : m[1]
     if (only) return iso ? `/${iso}/${only}/` : `/l/${only}/`
     return iso ? `/${iso}/` : "/"
   }
-  const iso = /^\/([a-z]{3})(?:\/|$)/.exec(pathname)?.[1]
+  const iso = /^\/([a-z]{3}(?:-[a-z0-9]+)*)(?:\/|$)/.exec(pathname)?.[1]
   if (iso && site?.languages && !site.languages.includes(iso)) return "/"
   if (only) {
-    const lang = /^\/([a-z]{3})(?:\/b(?:\/.*)?)?\/?$/.exec(pathname)
+    const lang = /^\/([a-z]{3}(?:-[a-z0-9]+)*)(?:\/b(?:\/.*)?)?\/?$/.exec(pathname)
     if (lang) return `/${lang[1]}/${only}/`
   }
   return null

@@ -339,6 +339,8 @@ export function sourcesHtml(view: GilyonView): string {
         .map(
             (c) =>
                 `<li><strong>${esc(title(c, view))}</strong>${c.license ? ` · ${esc(c.license)}` : ''}${
+                    view.data.items.some((i) => i.collection === c.key && i.machine) ? ` · ${esc(view.ctx.labels.machine)}` : ''
+                }${
                     c.attribution ? `<br>${esc(c.attribution)}` : ''
                 }</li>`
         )

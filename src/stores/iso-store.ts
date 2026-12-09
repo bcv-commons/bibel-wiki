@@ -12,7 +12,7 @@ export function setIso(iso: string) {
 export function initIsoFromUrl() {
   if (typeof window === "undefined") return
   const segs = window.location.pathname.split("/").filter(Boolean)
-  if (segs.length >= 1 && segs[0].length === 3) {
+  if (segs.length >= 1 && /^[a-z]{3}(?:-[a-z0-9]+)*$/.test(segs[0])) {
     setIso(segs[0])
   } else {
     const saved = localStorage.getItem(STORAGE_KEY)

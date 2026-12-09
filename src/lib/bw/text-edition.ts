@@ -13,6 +13,8 @@ import { loadLanguageOverlap, resolveDefaultTextSource, type LanguageOverlap, ty
 import languagePreferences from "../../data/language-preferences.json"
 import openbibleAllow from "../../data/openbible-editions.json"
 import { loadTextRoutes, type TextRoute, type TextRoutes } from "./text-route"
+import { draftFor } from "./drafts"
+import { getTestament as getTestamentOf } from "./bible-utils"
 
 /**
  * THE single per-canon text-edition resolver — mirrors dbt-media.ts's
@@ -38,7 +40,8 @@ import { loadTextRoutes, type TextRoute, type TextRoutes } from "./text-route"
  * mocking five modules (see text-edition.test.ts).
  */
 
-export type TextProvider = "pkf" | "helloao" | "dbt" | "published"
+/** "draft": a draft text of its own picker entry (drafts.ts). */
+export type TextProvider = "pkf" | "helloao" | "dbt" | "published" | "draft"
 
 export interface TextEdition {
   provider: TextProvider
@@ -323,6 +326,14 @@ export function resolveTextEditions(iso: string, canon: "nt" | "ot"): Promise<Te
   const key = `${iso}:${canon}`
   const cached = editionsCache.get(key)
   if (cached) return cached
+  // A draft entry has its one text and nothing else to look up.
+  const draft = draftFor(iso)
+  if (draft) {
+    const has = Object.keys(draft.books).some((b) => getTestamentOf(b) === canon)
+    const only = Promise.resolve<TextEdition[]>(has ? [{ provider: "draft", id: draft.repo, canon, via: "draft" }] : [])
+    editionsCache.set(key, only)
+    return only
+  }
   const debug = typeof window !== "undefined" && window.location.search.includes("readerdebug")
   const p = gatherInputs(iso, canon).then((inputs) => {
     const ranked = rankTextEditions(inputs)

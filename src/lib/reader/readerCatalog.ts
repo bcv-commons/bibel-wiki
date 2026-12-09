@@ -18,6 +18,7 @@ import { loadBookList } from "../bw/book-list"
 import { loadPublishedMeta } from "../bw/published-text"
 import { getTestament } from "../bw/bible-utils"
 import staticBooks from "../bw/bible-books"
+import { draftFor } from "../bw/drafts"
 
 const BOOK_ORDER = new Map(staticBooks.map((b, i) => [b.code, i]))
 
@@ -25,6 +26,23 @@ async function loadCanonDocs(iso: string, canon: "nt" | "ot"): Promise<CatalogDo
   const editions = await resolveTextEditions(iso, canon)
   for (const edition of editions) {
     try {
+      if (edition.provider === "draft") {
+        // Exactly the chapters drafted so far (a book may start at 20).
+        const draft = draftFor(iso)
+        const docs = Object.entries(draft?.books ?? {})
+          .filter(([code]) => getTestament(code) === canon)
+          .map(([code, b]): CatalogDoc => ({
+            id: `${iso}/${code}`,
+            bookCode: code,
+            h: b.name,
+            toc: b.name,
+            toc2: b.name,
+            toc3: null,
+            versesByChapters: Object.fromEntries(b.chapters.map((c) => [String(c), {}])),
+          }))
+        if (docs.length) return docs
+        continue
+      }
       if (edition.provider === "pkf" && edition.pkf) {
         const catalog = await loadPkfCatalog(iso)
         const docs = (catalog?.documents ?? []).filter((d) => getTestament(d.bookCode) === canon)

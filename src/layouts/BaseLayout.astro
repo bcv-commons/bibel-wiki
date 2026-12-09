@@ -161,17 +161,17 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
         if (allowed) {
           var lower = allowed.map(function (t) { return t.toLowerCase(); });
           var path = window.location.pathname;
-          var m = /^\/([a-z]{3}|l)\/([^/]+)/.exec(path);
+          var m = /^\/([a-z]{3}(?:-[a-z0-9]+)*|l)\/([^/]+)/.exec(path);
           var known = m && m[2] !== "b" && cfg.allTemplates.some(function (t) { return t.toLowerCase() === m[2].toLowerCase(); });
           var to = null;
-          var pathIso = /^\/([a-z]{3})(?:\/|$)/.exec(path);
+          var pathIso = /^\/([a-z]{3}(?:-[a-z0-9]+)*)(?:\/|$)/.exec(path);
           if (pathIso && site && site.languages && site.languages.indexOf(pathIso[1]) < 0) {
             to = "/";
           } else if (known && lower.indexOf(m[2].toLowerCase()) < 0) {
             var iso = m[1] === "l" ? null : m[1];
             to = only ? (iso ? "/" + iso + "/" + only + "/" : "/l/" + only + "/") : (iso ? "/" + iso + "/" : "/");
           } else if (only) {
-            var lang = /^\/([a-z]{3})(?:\/b(?:\/.*)?)?\/?$/.exec(path);
+            var lang = /^\/([a-z]{3}(?:-[a-z0-9]+)*)(?:\/b(?:\/.*)?)?\/?$/.exec(path);
             if (lang) to = "/" + lang[1] + "/" + only + "/";
           }
           if (to) window.location.replace(to + window.location.search);
@@ -672,7 +672,7 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
           if (!audioStory) return false
           const parts = window.location.pathname.split("/").filter(Boolean)
           let pagePath: string
-          if (/^[a-z]{3}$/.test(parts[0] || "")) pagePath = parts.slice(1).join("/")
+          if (/^[a-z]{3}(?:-[a-z0-9]+)*$/.test(parts[0] || "")) pagePath = parts.slice(1).join("/")
           else pagePath = parts.join("/")
           return pagePath === audioStory
         }

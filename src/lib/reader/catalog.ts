@@ -21,6 +21,23 @@ export async function fetchCatalog(url: string): Promise<Catalog> {
     return (await res.json()) as Catalog;
 }
 
+/** The chapters a book has, ascending. Most books have 1 to their last; a
+ *  draft may have only some (20 to 50). */
+export function chapterNumbers(doc: CatalogDoc): number[] {
+    return Object.keys(doc.versesByChapters ?? {})
+        .map((n) => parseInt(n, 10))
+        .filter((n) => Number.isFinite(n))
+        .sort((a, b) => a - b);
+}
+
+/** The chapter to open when `want` is asked for: itself when the book has
+ *  it, else the next one it has, else its last. */
+export function nearestChapter(doc: CatalogDoc, want: number): number {
+    const all = chapterNumbers(doc);
+    if (!all.length || all.includes(want)) return want;
+    return all.find((n) => n > want) ?? all[all.length - 1];
+}
+
 export function chapterCount(doc: CatalogDoc): number {
     const vbc = doc.versesByChapters;
     if (!vbc) return 0;

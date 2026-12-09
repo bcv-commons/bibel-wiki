@@ -4,6 +4,7 @@ import { setIso } from "./iso-store"
 import { isStudyLanguage } from "../lib/bw/study-languages"
 import { loadLanguageMedia, type CanonMedia } from "../lib/bw/dbt-media"
 import { nameFromCatalog, type LanguageNameCatalog } from "../lib/bw/language-name-catalog"
+import { draftEditions, draftNames } from "../lib/bw/drafts"
 import { pkfUrl } from "../lib/bw/pkf-url"
 
 // Always initialize with defaults to match server-rendered HTML.
@@ -85,7 +86,7 @@ export function clearSecondaryLanguages() {
 function isOnGenericRoute() {
   const parts = window.location.pathname.split("/").filter(Boolean)
   // /l/... routes or bare /OBS/... routes (no lang prefix)
-  return parts[0] === "l" || !(parts.length >= 1 && /^[a-z]{3}$/.test(parts[0]))
+  return parts[0] === "l" || !(parts.length >= 1 && /^[a-z]{3}(?:-[a-z0-9]+)*$/.test(parts[0]))
 }
 
 function updateUrlParams() {
@@ -140,7 +141,7 @@ export function initLanguageFromUrl() {
   const pathParts = window.location.pathname.split("/").filter(Boolean)
   if (pathParts.length >= 1) {
     const [maybeLang] = pathParts
-    if (/^[a-z]{3}$/.test(maybeLang) && maybeLang !== "l") {
+    if (/^[a-z]{3}(?:-[a-z0-9]+)*$/.test(maybeLang) && maybeLang !== "l") {
       $selectedLanguage.set(maybeLang)
       const stored = readSecondaryLangsFromStorage()
       if (stored.length > 0) $secondaryLanguages.set(stored)
@@ -222,6 +223,8 @@ export async function loadLanguageNames() {
       const e = nameFromCatalog(catalog, iso)
       if (e) names[iso] = e
     }
+    // Draft texts: entries of their own (drafts.ts).
+    for (const d of draftEditions()) names[d.code] = draftNames(d)
     $languageNames.set(names)
   } catch (e) {
     console.warn("Failed to load language names:", e)
