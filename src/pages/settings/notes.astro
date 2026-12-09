@@ -1,0 +1,10 @@
+---
+// The visitor's own choice of notes in the Bible text (Gilyon): Custom in
+// the reader's settings menu (src/lib/components/NotesSettings.svelte).
+import BaseLayout from "../../layouts/BaseLayout.astro"
+import NotesSettings from "../../lib/components/NotesSettings.svelte"
+---
+
+<BaseLayout title="Notes · Bibel Wiki">
+  <NotesSettings client:only="svelte" />
+</BaseLayout>

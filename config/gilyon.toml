@@ -2,42 +2,52 @@
 #
 # Gilyon collections annotate the Hebrew/Greek text: study notes, cross-
 # references, the people and places in a verse. When the reader shows a
-# chapter that a collection covers, its annotations are placed at their
-# verses (src/lib/gilyon/). The collections are found through the catalogue,
-# never listed here: a new collection shows up without a change to this site.
+# chapter that a collection covers, its annotations are placed in the text
+# (src/lib/gilyon/). The collections are found through the catalogue, never
+# listed here: a new collection shows up without a change to this site.
 #
-# This file holds only the defaults. A visitor's own choices (once the reader
-# has switches for them) are kept in their browser and win over these; see
-# src/lib/gilyon/prefs.ts.
+# Visitors choose in the reader's View menu: Text only, one of the presets
+# below, Custom (their own choice of kinds and collections, on
+# /settings/notes), or the parallel view, which shows no notes.
+# Their choice is kept in their browser (src/lib/gilyon/prefs.ts).
 
 # The Gilyon catalogue. Its publishers' lists name every collection, the
 # books it covers and its languages.
 catalogue = "https://gilyon.org/collections/index.json"
 
-[defaults]
-# Show annotations at all.
-enabled = true
+# The preset shown until a visitor picks something else ("off" turns notes
+# off for everyone who hasn't chosen).
+preset = "reading"
 
-# Collections whose wording is in another language than the Bible text shown
-# (English notes beside a Spanish Bible). Collections with no wording of
-# their own (names of people and places only) count as every language.
-other_languages = false
+# Each annotation is one kind:
+#   intro        about the chapter or a section ("The Lord appoints Joshua")
+#   note         study notes and word notes on a verse
+#   translation  translation notes: help for Bible translators
+#                (category gilyon:note/translation)
+#   crossref     references to other passages
+#   entity       the people, places and groups a verse names
+#   speech       who is speaking (a quotation's speaker)
+#
+# A preset lists the kinds it shows. Collections are shown in the language of
+# the Bible on screen (collections with no wording, names only, count as
+# every language); also_languages adds collections in other languages, by
+# two-letter code (English notes beside a Spanish Bible). Presets are offered
+# in this order; add or change them freely.
 
-# Which kinds of annotation are shown. Each annotation is one kind:
-#   intro     about the chapter or a section ("The Lord appoints Joshua")
-#   note      study, translation and word notes on a verse
-#   crossref  references to other passages
-#   entity    the people, places and groups a verse names
-#   speech    who is speaking (a quotation's speaker)
-[defaults.kinds]
-intro = true
-note = true
-crossref = true
-entity = false
-speech = false
+[presets.reading]
+kinds = ["intro", "crossref"]
 
-# Per-collection defaults, by the collection's key (the last part of its
-# address: https://gilyon.org/collections/eng_tn → eng_tn). A collection not
-# listed here is shown.
-[defaults.collections]
+[presets.study]
+kinds = ["intro", "crossref", "note", "entity", "speech"]
+
+[presets.translator]
+kinds = ["intro", "crossref", "note", "translation"]
+# Translation notes are mostly in English; a translator reads them beside
+# the Bible in their own language.
+also_languages = ["en"]
+
+# Collections shown or not in every preset, by the collection's key (the
+# last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).
+# A collection not listed is shown. Custom can still turn one on.
+[collections]
 # eng_tsk = false

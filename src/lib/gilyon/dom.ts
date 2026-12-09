@@ -140,7 +140,7 @@ function itemHtml(item: GilyonItem, view: GilyonView, at: string | null): string
     }
     if (item.kind === 'speech') {
         parts.push(`<span class="gil-label">${esc(ctx.labels.speaker)}: ${esc(item.label ?? '')}</span>`);
-    } else if (item.words.length && (item.kind === 'note' || item.kind === 'crossref')) {
+    } else if (item.words.length && (item.kind === 'note' || item.kind === 'translation' || item.kind === 'crossref')) {
         parts.push(
             `<span class="gil-words" lang="${esc(item.wordsLang ?? '')}" dir="rtl">${esc(item.words.join(' '))}</span>`
         );

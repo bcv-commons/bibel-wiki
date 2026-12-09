@@ -11,7 +11,7 @@
  */
 
 import { GILYON_CATALOGUE, type GilyonPrefs } from './config';
-import { hasContent, toItems, type GilyonItem, type RawAnnotationFile, type RawBodyFile } from './model';
+import { hasContent, toItems, type GilyonItem, type RawAnnotationFile, type RawBodyFile, forTranslators } from './model';
 import { parseRef } from './refs';
 
 /** One collection, as the catalogue describes it. */
@@ -173,7 +173,10 @@ export async function loadChapterAnnotations(
     const chosen = available.filter(
         (c) =>
             prefs.collections[c.key] !== false &&
-            (prefs.otherLanguages || !c.languages.length || (!!lang && c.languages.includes(lang)))
+            (prefs.otherLanguages ||
+                !c.languages.length ||
+                (!!lang && c.languages.includes(lang)) ||
+                c.languages.some((l) => prefs.alsoLanguages?.includes(l)))
     );
 
     const perCollection = await Promise.all(
@@ -189,7 +192,7 @@ export async function loadChapterAnnotations(
                 bodyLangs[0] ||
                 null;
             const files = manifest.files.filter((f) => coversChapter(f, book, chapter));
-            const items = (
+            const items = forTranslators((
                 await Promise.all(
                     files.map(async (f) => {
                         const body = bodyLang ? f.bodies?.[bodyLang] : undefined;
@@ -200,7 +203,7 @@ export async function loadChapterAnnotations(
                         return file ? toItems(c.key, file, bodies, bodyLang ?? lang) : [];
                     })
                 )
-            ).flat();
+            ).flat());
             return { c, items };
         })
     );

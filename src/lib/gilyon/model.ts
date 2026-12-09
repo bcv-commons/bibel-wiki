@@ -1,13 +1,10 @@
 /**
  * Gilyon files (https://gilyon.org/0.1/) and the items the reader shows.
  *
- * An annotation targets words of the Hebrew or Greek text. The reader shows
- * translations, and placing an annotation on a translation's words needs a
- * word alignment, so for now every annotation is placed at its verse (the
- * selector's reference, which every selector carries, or its fallback). The
- * words, the anchoring and the selector type are kept on the item, so a later
- * step can place it on the aligned words where an alignment exists
- * (../reader/wordAlignment.ts).
+ * An annotation targets words of the Hebrew or Greek text. Each item is
+ * placed at its verse (the selector's reference, which every selector
+ * carries, or its fallback); its source word ids are kept, so anchor.ts can
+ * place it on the translation's words where an alignment exists.
  */
 
 import type { GilyonKind } from './config';
@@ -112,6 +109,7 @@ export interface GilyonItem {
 export function kindOf(a: RawAnnotation): GilyonKind {
     const cats = a.category ?? [];
     if (cats.includes('gilyon:note/introduction')) return 'intro';
+    if (cats.includes('gilyon:note/translation')) return 'translation';
     if (a.motivation === 'identifying' || cats.some((c) => c.startsWith('gilyon:entity/'))) return 'entity';
     if (cats.some((c) => c.startsWith('gilyon:discourse/')) || a.links?.some((l) => l.rel === 'speaker'))
         return 'speech';
@@ -201,6 +199,15 @@ export function toItems(
         });
     }
     return items;
+}
+
+/** A collection of translation notes is for translators throughout: its
+ *  introductions (often in a file of their own, for the book) are
+ *  translation notes too, switched with them. `items`: all of one
+ *  collection's items for the chapter. */
+export function forTranslators(items: GilyonItem[]): GilyonItem[] {
+    if (!items.some((i) => i.kind === 'translation')) return items;
+    return items.map((i) => (i.kind === 'intro' || i.kind === 'note' ? { ...i, kind: 'translation' as const } : i));
 }
 
 /** Items worth showing: one with nothing to show (no wording, no

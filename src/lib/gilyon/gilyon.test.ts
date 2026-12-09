@@ -76,8 +76,27 @@ describe('toItems', () => {
     });
 
     it('kindOf', () => {
-        expect(kindOf({ id: 'x', motivation: 'commenting', category: ['gilyon:note/translation'], target: { selector: { type: 'Passage' } } })).toBe('note');
+        expect(kindOf({ id: 'x', motivation: 'commenting', category: ['gilyon:note/study'], target: { selector: { type: 'Passage' } } })).toBe('note');
         expect(kindOf({ id: 'x', motivation: 'commenting', category: ['gilyon:note/introduction'], target: { selector: { type: 'Passage' } } })).toBe('intro');
+    });
+});
+
+describe('presets', async () => {
+    const { prefsFor } = await import('./prefs');
+    const { GILYON_PRESETS, GILYON_CHOICES, GILYON_DEFAULT_CHOICE } = await import('./config');
+
+    it('offers Off, the presets and Custom; translation notes only for translators', () => {
+        expect(GILYON_CHOICES).toEqual(['off', 'reading', 'study', 'translator', 'custom']);
+        expect(GILYON_DEFAULT_CHOICE).toBe('reading');
+        expect(GILYON_PRESETS.reading.kinds.translation).toBe(false);
+        expect(GILYON_PRESETS.study.kinds.translation).toBe(false);
+        expect(GILYON_PRESETS.translator.kinds.translation).toBe(true);
+        expect(prefsFor('off').enabled).toBe(false);
+        expect(prefsFor('custom', { kinds: { translation: true } }).kinds.translation).toBe(true);
+    });
+
+    it('sorts translation notes into their own kind', () => {
+        expect(kindOf({ id: 'x', category: ['gilyon:note/translation'], target: { selector: { type: 'Words' } } })).toBe('translation');
     });
 });
 
@@ -139,5 +158,23 @@ describe('placeItem (alignment → words)', async () => {
 
     it('a verse the alignment has no key for stays where it is', () => {
         expect(placeItem({ ...item({ words: ['o060010020011'] }), verse: 2 }, byKey, 'JOS')).toBeNull();
+    });
+});
+
+describe('translation notes', () => {
+    it('a collection of translation notes has translation introductions too', async () => {
+        const { forTranslators } = await import('./model');
+        const file = {
+            gilyon: '0.1',
+            id: 'tn',
+            annotations: [
+                { id: 'a', category: ['gilyon:note/introduction'], target: { selector: { type: 'Passage', ref: 'JOS 1' } } },
+                { id: 'b', category: ['gilyon:note/translation'], target: { selector: { type: 'Passage', ref: 'JOS 1:1' } } }
+            ]
+        } as RawAnnotationFile;
+        expect(toItems('eng_tn', file, null, 'en').map((i) => i.kind)).toEqual(['intro', 'translation']);
+        expect(forTranslators(toItems('eng_tn', file, null, 'en')).map((i) => i.kind)).toEqual(['translation', 'translation']);
+        // A book introduction alone stays one, until the chapter's notes join it.
+        expect(forTranslators(toItems('eng_tn', { ...file, annotations: [file.annotations[0]] }, null, 'en'))[0].kind).toBe('intro');
     });
 });

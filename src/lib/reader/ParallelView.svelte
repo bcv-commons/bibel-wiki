@@ -23,20 +23,7 @@
     import { t } from '../bw/ui-locales';
     import { currentUiLang } from '../../stores/region-store';
     import { $parallelLeftLang as parallelLeftLangStore } from '../../stores/parallel-left-lang-store';
-    import { verseLabelIncludes, type ChapterVerse } from '../sofria';
-    import type { ChapterAnnotations } from '../gilyon/load';
-    import type { GilyonItem } from '../gilyon/model';
-    import { anchorAnnotations, itemKey, originalWordKeys } from '../gilyon/anchor';
-    import {
-        groupsHtml,
-        chapterNotesHtml,
-        sourcesHtml,
-        openGilyonRef,
-        MARK_ICON,
-        type GilyonContext,
-        type GilyonView
-    } from '../gilyon/dom';
-    import { tick } from 'svelte';
+    import type { ChapterVerse } from '../sofria';
     import { nameFor } from '../data/languageNames';
     import {
         getChapterAlignment,
@@ -68,12 +55,8 @@
         bookCode: string;
         chapter: number;
         iso: string;
-        /** The chapter's Gilyon annotations as loaded (not yet placed on any
-         *  text), and how to show them (Reader.svelte). */
-        gilyon?: ChapterAnnotations | null;
-        gilyonContext?: GilyonContext;
     };
-    let { bookCode, chapter, iso, gilyon = null, gilyonContext }: Props = $props();
+    let { bookCode, chapter, iso }: Props = $props();
 
     let originalWords = $state<ShoreshWord[] | null>(null);
     let originalError = $state(false);
@@ -129,200 +112,8 @@
         });
     }
 
-    // ---- Gilyon annotations (src/lib/gilyon/) ----------------------------
-    // As in the reader: a marker at the end of a verse with notes opens them
-    // under the verse; while open, the words they are on are underlined, in
-    // the reading language (right) and in the left panel too: the Hebrew/
-    // Greek words themselves, or a translation's words by its own alignment.
-    // Tapping a note points out its words, tapping a word its note.
-    let gilTarget = $state<ChapterAnnotations | null>(null);
-    let gilLeft = $state<Map<string, NonNullable<GilyonItem['placed']>>>(new Map());
-    let gilOriginal = $state<Map<string, Set<string>>>(new Map());
-    let gilOpen = $state<Set<string>>(new Set());
-    let gilFocus = $state<Set<string>>(new Set());
-
-    $effect(() => {
-        const raw = gilyon;
-        const tv = targetVerses;
-        const lv = leftVerses;
-        const left = $parallelLeftLangStore;
-        const book = bookCode;
-        const ch = chapter;
-        const lang = iso;
-        gilOpen = new Set();
-        gilFocus = new Set();
-        gilLeft = new Map();
-        gilOriginal = new Map();
-        if (!raw || raw.book !== book || raw.chapter !== ch || !raw.items.length) {
-            gilTarget = null;
-            return;
-        }
-        gilTarget = raw;
-        let alive = true;
-        (async () => {
-            if (tv) {
-                const placed = await anchorAnnotations(raw, lang, tv, getChapterSource(book, ch, lang)?.id ?? null);
-                if (alive) gilTarget = placed;
-            }
-            if (left === 'original') {
-                const keys = await originalWordKeys(raw);
-                if (alive) gilOriginal = keys;
-            } else if (lv) {
-                const placed = await anchorAnnotations(raw, left, lv, getChapterSource(book, ch, left)?.id ?? null);
-                if (alive)
-                    gilLeft = new Map(placed.items.filter((i) => i.placed?.positions.length).map((i) => [itemKey(i), i.placed!]));
-            }
-        })().catch(() => {});
-        return () => {
-            alive = false;
-        };
-    });
-
-    /** The last verse (label) of a panel that includes a verse number. */
-    function labelFor(verses: ChapterVerse[] | null, verse: number): string | null {
-        return verses?.filter((v) => verseLabelIncludes(v.label, verse)).at(-1)?.label ?? null;
-    }
-
-    /** The reading language's notes per verse label, and the rest (the
-     *  chapter as a whole, or a verse not on screen). */
-    let gilGroups = $derived.by(() => {
-        const byLabel = new Map<string, GilyonItem[]>();
-        const chapterLevel: GilyonItem[] = [];
-        if (!gilTarget || !targetVerses) return { byLabel, chapterLevel };
-        for (const item of gilTarget.items) {
-            const label =
-                item.chapter === gilTarget.chapter && item.verse != null ? labelFor(targetVerses, item.verse) : null;
-            if (!label) {
-                chapterLevel.push(item);
-                continue;
-            }
-            const list = byLabel.get(label) ?? [];
-            list.push(item);
-            byLabel.set(label, list);
-        }
-        return { byLabel, chapterLevel };
-    });
-
-    /** Per verse label, per token position: the notes on that word. */
-    function wordMarks(
-        verses: ChapterVerse[] | null,
-        placed: Iterable<[string, NonNullable<GilyonItem['placed']>]>
-    ): Map<string, Map<number, string[]>> {
-        const out = new Map<string, Map<number, string[]>>();
-        for (const [key, p] of placed) {
-            const label = labelFor(verses, p.verse);
-            if (!label) continue;
-            const m = out.get(label) ?? new Map<number, string[]>();
-            for (const pos of p.positions) m.set(pos, [...(m.get(pos) ?? []), key]);
-            out.set(label, m);
-        }
-        return out;
-    }
-    let gilTargetMarks = $derived(
-        wordMarks(
-            targetVerses,
-            (gilTarget?.items ?? []).filter((i) => i.placed?.positions.length).map((i) => [itemKey(i), i.placed!] as const)
-        )
-    );
-    let gilLeftMarks = $derived(wordMarks(leftVerses, gilLeft));
-
-    /** The notes of the open verses. */
-    let gilActive = $derived(
-        new Set([...gilOpen].flatMap((label) => (gilGroups.byLabel.get(label) ?? []).map(itemKey)))
-    );
-
-    function tokenNotes(marks: Map<string, Map<number, string[]>>, label: string, tok: DisplayToken): string[] | null {
-        const m = marks.get(label);
-        if (!m || !tok.positions) return null;
-        const keys = [...new Set(tok.positions.flatMap((p) => m.get(p) ?? []))];
-        return keys.length ? keys : null;
-    }
-    function originalNotes(word: ShoreshWord): string[] | null {
-        if (!gilOriginal.size) return null;
-        const ordinal = originalOrdinalMap?.get(word.id);
-        if (ordinal === undefined) return null;
-        const at = `${verseOfWordId(word.id)}:${ordinal}`;
-        const keys = [...gilOriginal].filter(([, s]) => s.has(at)).map(([k]) => k);
-        return keys.length ? keys : null;
-    }
-    const gilOn = (keys: string[] | null) => !!keys && keys.some((k) => gilActive.has(k));
-    const gilFocused = (keys: string[] | null) => !!keys && keys.some((k) => gilFocus.has(k));
-
-    /** The reading language's words a note is on, shown at its start. */
-    function gilWordsOf(item: GilyonItem): string | undefined {
-        const p = item.placed;
-        if (!p?.positions.length) return undefined;
-        const v = targetVerses?.find((x) => x.label === labelFor(targetVerses, p.verse));
-        if (!v) return undefined;
-        const want = new Set(p.positions);
-        const out: string[] = [];
-        let gap = false;
-        for (const piece of tokensForVerse(v.text, new Map())) {
-            if (!piece.positions?.length) continue;
-            if (piece.positions.some((i) => want.has(i))) {
-                if (gap && out.length) out.push('…');
-                out.push(piece.text);
-                gap = false;
-            } else gap = true;
-        }
-        return out.join(' ');
-    }
-
-    let gilView = $derived<GilyonView | null>(
-        gilTarget && gilyonContext ? { data: gilTarget, ctx: gilyonContext, id: itemKey, words: gilWordsOf } : null
-    );
-
-    function toggleGil(label: string) {
-        const next = new Set(gilOpen);
-        if (next.has(label)) next.delete(label);
-        else next.add(label);
-        gilOpen = next;
-        gilFocus = new Set();
-    }
-
-    async function pointOut(keys: string[], at: 'words' | 'entry') {
-        gilFocus = new Set(keys);
-        await tick();
-        const root = rootEl;
-        if (!root) return;
-        // The notes are {@html}: their focus is set here, not by Svelte.
-        root.querySelectorAll<HTMLElement>('.gil-panel [data-gil-item], .gil-chapter [data-gil-item]').forEach((el) =>
-            el.classList.toggle('gil-focus', (el.dataset.gilItem ?? '').split(' ').some((k) => gilFocus.has(k)))
-        );
-        const el =
-            at === 'entry'
-                ? root.querySelector('.gil-panel .gil-focus')
-                : (targetEl?.querySelector('.gil-w.gil-focus') ?? originalEl?.querySelector('.gil-w.gil-focus'));
-        el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-
-    function onGilClick(e: MouseEvent) {
-        const target = e.target as HTMLElement;
-        const link = target.closest<HTMLElement>('a.gil-ref[data-gil-ref]');
-        if (link) {
-            e.preventDefault();
-            if (gilyonContext) openGilyonRef(link.dataset.gilRef ?? '', gilyonContext);
-            return;
-        }
-        if (target.closest('a')) return;
-        const entry = target.closest<HTMLElement>('[data-gil-item]');
-        if (entry) pointOut((entry.dataset.gilItem ?? '').split(' ').filter(Boolean), 'words');
-    }
-
-    function onTokenClick(tok: DisplayToken, notes: string[] | null, e: MouseEvent) {
-        if (gilOn(notes)) pointOut(notes!.filter((k) => gilActive.has(k)), 'entry');
-        if (tok.wordIds) handleTokenClick(tok.wordIds[0], e);
-    }
-
-    let leftTokenVerses = $derived(
-        isOriginal ? null : tokenizedVerses(leftVerses, leftAlignment ?? (gilLeft.size ? new Map() : null))
-    );
-    // With notes to show, the text is split into words even where no
-    // alignment for the parallel view was found, so the markers have their
-    // place and placed words can be underlined.
-    let targetTokenVerses = $derived(
-        tokenizedVerses(targetVerses, rightAlignment ?? (gilTarget?.items.length ? new Map() : null))
-    );
+    let leftTokenVerses = $derived(isOriginal ? null : tokenizedVerses(leftVerses, leftAlignment));
+    let targetTokenVerses = $derived(tokenizedVerses(targetVerses, rightAlignment));
 
     // Whether a given panel's alignment has an entry at this exact ordinal
     // — purely mechanical, straight off the raw `compact` string, precisely
@@ -609,11 +400,8 @@
             {#each originalGroups as group (group.verse)}
                 <p class="parallel-verse" data-verse={group.verse}>
                     <span class="v">{group.verse}</span>
-                    {#each group.words as word (word.id)}{@const notes = originalNotes(word)}<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions --><span
+                    {#each group.words as word (word.id)}<span
                             class="parallel-word"
-                            class:gil-w={!!notes}
-                            class:gil-on={gilOn(notes)}
-                            class:gil-focus={gilFocused(notes)}
                             class:parallel-word-hover={originalWordColor(word) === 'yellow'}
                             data-word-id={word.id}
                             data-strongs={word.strongsCode ?? ''}
@@ -624,9 +412,7 @@
                                         ? [sourceKey(bookId, chapter, verseOfWordId(word.id), ordinal)]
                                         : null;
                             }}
-                            onmouseleave={() => (hoveredKeys = null)}
-                            onclick={() => gilOn(notes) && pointOut(notes!.filter((k) => gilActive.has(k)), 'entry')}
-                            >{word.text}</span
+                            onmouseleave={() => (hoveredKeys = null)}>{word.text}</span
                         >{' '}{/each}
                 </p>
             {/each}
@@ -634,16 +420,13 @@
             {#each leftTokenVerses as v (v.label)}
                 <p class="parallel-verse" data-verse={v.num}>
                     <span class="v">{v.label}</span>
-                    {#each v.tokens as tok, i (i)}{@const notes = tokenNotes(gilLeftMarks, v.label, tok)}{#if tok.wordIds || notes}<span
+                    {#each v.tokens as tok, i (i)}{#if tok.wordIds}<span
                                 class="parallel-token"
-                                class:gil-w={!!notes}
-                                class:gil-on={gilOn(notes)}
-                                class:gil-focus={gilFocused(notes)}
                                 class:parallel-word-hover={tokenColor(tok) === 'yellow'}
                                 class:parallel-word-hover-blue={tokenColor(tok) === 'blue'}
                                 onmouseenter={() => (hoveredKeys = tok.wordIds)}
                                 onmouseleave={() => (hoveredKeys = null)}
-                                onclick={(e) => onTokenClick(tok, notes, e)}>{tok.text}</span
+                                onclick={(e) => handleTokenClick(tok.wordIds![0], e)}>{tok.text}</span
                             >{:else}{tok.text}{/if}{/each}
                 </p>
             {/each}
@@ -654,10 +437,6 @@
         {/if}
     </section>
     <section class="parallel-panel parallel-panel-target" bind:this={targetEl}>
-        {#if gilView && !loading && gilGroups.chapterLevel.length}
-            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-            <details class="gil-chapter" onclick={onGilClick}>{@html chapterNotesHtml(gilGroups.chapterLevel, gilView)}</details>
-        {/if}
         {#if loading}
             <div class="text-sm text-base-content/60">{tr('loadingChapter')}</div>
         {:else if !targetVerses || targetVerses.length === 0}
@@ -666,39 +445,20 @@
             {#each targetTokenVerses as v (v.label)}
                 <p class="parallel-verse" data-verse={v.num}>
                     <span class="v">{v.label}</span>
-                    {#each v.tokens as tok, i (i)}{@const notes = tokenNotes(gilTargetMarks, v.label, tok)}{#if tok.wordIds || notes}<span
+                    {#each v.tokens as tok, i (i)}{#if tok.wordIds}<span
                                 class="parallel-token"
-                                class:gil-w={!!notes}
-                                class:gil-on={gilOn(notes)}
-                                class:gil-focus={gilFocused(notes)}
                                 class:parallel-word-hover={tokenColor(tok) === 'yellow'}
                                 class:parallel-word-hover-blue={tokenColor(tok) === 'blue'}
                                 onmouseenter={() => (hoveredKeys = tok.wordIds)}
                                 onmouseleave={() => (hoveredKeys = null)}
-                                onclick={(e) => onTokenClick(tok, notes, e)}>{tok.text}</span
-                            >{:else}{tok.text}{/if}{/each}{#if gilGroups.byLabel.has(v.label)}<button
-                            type="button"
-                            class="gil-mark"
-                            aria-expanded={gilOpen.has(v.label)}
-                            aria-label="{gilyonContext?.labels.verseNotes ?? ''} {v.label}"
-                            onclick={() => toggleGil(v.label)}>{@html MARK_ICON}</button
-                        >{/if}
+                                onclick={(e) => handleTokenClick(tok.wordIds![0], e)}>{tok.text}</span
+                            >{:else}{tok.text}{/if}{/each}
                 </p>
-                {#if gilView && gilOpen.has(v.label) && gilGroups.byLabel.has(v.label)}
-                    <!-- svelte-ignore a11y_click_events_have_key_events -->
-                    <!-- svelte-ignore a11y_no_static_element_interactions -->
-                    <div class="gil-panel" onclick={onGilClick}>
-                        {@html groupsHtml(gilGroups.byLabel.get(v.label)!, gilView, false)}
-                    </div>
-                {/if}
             {/each}
         {:else}
             {#each targetVerses as v (v.label)}
                 <p class="parallel-verse" data-verse={v.num}><span class="v">{v.label}</span> {v.text}</p>
             {/each}
-        {/if}
-        {#if gilView && !loading}
-            <details class="gil-sources">{@html sourcesHtml(gilView)}</details>
         {/if}
         {#if alignmentLayers.length}
             <p class="parallel-credit">
