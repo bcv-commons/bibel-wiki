@@ -95,6 +95,12 @@ export const zh = {
   },
 
   reader: {
+    gilyonChapterNotes: "本章注释",
+    gilyonVerseNotes: "注释，第",
+    gilyonSources: "注释来源",
+    gilyonSpeaker: "说话者",
+    gilyonNames: "人物和地点",
+    gilyonMachine: "机器翻译",
     aiSearch: "AI 搜索",
     books: "书卷",
     bibleBooks: "圣经书卷",

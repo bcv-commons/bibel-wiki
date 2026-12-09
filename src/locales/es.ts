@@ -103,6 +103,12 @@ export const es = {
   },
 
   reader: {
+    gilyonChapterNotes: "Notas sobre este capítulo",
+    gilyonVerseNotes: "Notas, versículo",
+    gilyonSources: "Fuentes de las notas",
+    gilyonSpeaker: "Habla",
+    gilyonNames: "Personas y lugares",
+    gilyonMachine: "traducción automática",
     aiSearch: "Búsqueda IA",
     books: "Libros",
     bibleBooks: "Libros de la Biblia",

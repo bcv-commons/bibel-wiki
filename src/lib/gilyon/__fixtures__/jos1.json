@@ -1,0 +1,899 @@
+{
+ "tsk": {
+  "gilyon": "0.1",
+  "conformsTo": 1,
+  "id": "https://gilyon.org/collections/eng_tsk/jos001.gilyon.json",
+  "bodies": "separate",
+  "meta": {
+   "title": "Treasury of Scripture Knowledge on JOS 1",
+   "description": "The cross references and notes on JOS of the Treasury of Scripture Knowledge, converted to Gilyon. The Treasury hangs each group of references on a few words of the King James Version. Changes from the original: those words are replaced by the identifiers of the Hebrew words they render in the MACULA Hebrew text, found by software and not reviewed (method aligned-quote/1: the words are located in a printing of the King James Version and followed through the word alignment of bcv-commons/part-alignments, edition eng_cpb, revision c985ce1e82a2); the quoted words are kept in `source.quote`; references are written out in full and given as structured links, one per verse or verse range, in the verse numbering of the King James Version; the markers \"See on\" and \"*marg.\" are dropped; the summary at the head of each chapter is given as one annotation per item. The wording of the notes is otherwise unchanged. An anchor graded \"high\" was also confirmed by the Strong's numbers of the quoted words. Source: https://www.crosswire.org/sword/modules/ModInfo.jsp?modName=TSK",
+   "license": "CC-BY-4.0",
+   "attribution": "Treasury of Scripture Knowledge (London: Samuel Bagster, about 1830), public domain; text of the CrossWire SWORD module TSK 1.4. Anchors found with bcv-commons/part-alignments (CC BY 4.0), which builds on MACULA Hebrew (Clear Bible, CC BY 4.0). Converted to Gilyon by the bcv-commons team; changes are listed in the description.",
+   "status": "draft",
+   "source": {
+    "title": "Treasury of Scripture Knowledge (CrossWire SWORD module TSK 1.4)",
+    "url": "https://www.crosswire.org/sword/modules/ModInfo.jsp?modName=TSK",
+    "date": "2001-12-15"
+   },
+   "generator": {
+    "name": "tools/convert_tsk.py (bcv-commons/gilyon)",
+    "type": "Software",
+    "version": "0.1"
+   },
+   "created": "2026-12-09T00:00:00Z"
+  },
+  "texts": {
+   "heb": {
+    "role": "base",
+    "edition": "WLCM",
+    "release": "26.04.13",
+    "revision": "47db250bd55d0d8577f2a94fba114ef16c35b23c"
+   },
+   "ref": {
+    "role": "reference",
+    "versification": "eng"
+   }
+  },
+  "annotations": [
+   {
+    "id": "https://gilyon.org/collections/eng_tsk/a/JOS.1.outline.1",
+    "motivation": "describing",
+    "category": [
+     "gilyon:note/introduction"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Passage",
+      "ref": "JOS 1:1-2"
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/eng_tsk/a/JOS.1.outline.3",
+    "motivation": "describing",
+    "category": [
+     "gilyon:note/introduction"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Passage",
+      "ref": "JOS 1:3-4"
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/eng_tsk/a/JOS.1.outline.5",
+    "motivation": "describing",
+    "category": [
+     "gilyon:note/introduction"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Passage",
+      "ref": "JOS 1:5-7"
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/eng_tsk/a/JOS.1.outline.8",
+    "motivation": "describing",
+    "category": [
+     "gilyon:note/introduction"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Passage",
+      "ref": "JOS 1:8-9"
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/eng_tsk/a/JOS.1.5.1",
+    "motivation": "linking",
+    "category": [
+     "gilyon:crossref/see-also"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Passage",
+      "ref": "JOS 1:5"
+     },
+     "anchoring": {
+      "status": "unresolved",
+      "detail": "NOT_ALIGNED"
+     }
+    },
+    "links": [
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "DEU 7:24"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "DEU 20:4"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "PSA 46:11"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "ROM 8:31"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "ROM 8:37"
+       }
+      }
+     }
+    ],
+    "source": {
+     "quote": "There shall"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/eng_tsk/a/JOS.1.7.3",
+    "motivation": "linking",
+    "category": [
+     "gilyon:crossref/see-also"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Passage",
+      "ref": "JOS 1:7"
+     },
+     "anchoring": {
+      "status": "unresolved",
+      "detail": "NOT_ALIGNED"
+     }
+    },
+    "links": [
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "DEU 29:9"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "1KI 2:3"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "1CH 22:13"
+       }
+      }
+     }
+    ],
+    "source": {
+     "quote": "that"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/eng_tsk/a/JOS.1.9.1",
+    "motivation": "linking",
+    "category": [
+     "gilyon:crossref/see-also"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Passage",
+      "ref": "JOS 1:9"
+     },
+     "anchoring": {
+      "status": "unresolved",
+      "detail": "NOT_ALIGNED"
+     }
+    },
+    "links": [
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "DEU 31:7"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "DEU 31:8"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "DEU 31:28"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "JDG 6:14"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "2SA 13:28"
+       }
+      }
+     },
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "ACT 4:19"
+       }
+      }
+     }
+    ],
+    "source": {
+     "quote": "Have"
+    }
+   }
+  ]
+ },
+ "tskBodies": {
+  "gilyon": "0.1",
+  "id": "https://gilyon.org/collections/eng_tsk/eng/jos001.gilyon-bodies.json",
+  "of": "https://gilyon.org/collections/eng_tsk/jos001.gilyon.json",
+  "meta": {
+   "language": "en",
+   "license": "CC-BY-4.0",
+   "attribution": "Treasury of Scripture Knowledge (London: Samuel Bagster, about 1830), public domain; text of the CrossWire SWORD module TSK 1.4. Anchors found with bcv-commons/part-alignments (CC BY 4.0), which builds on MACULA Hebrew (Clear Bible, CC BY 4.0). Converted to Gilyon by the bcv-commons team; changes are listed in the description."
+  },
+  "entries": [
+   {
+    "annotation": "https://gilyon.org/collections/eng_tsk/a/JOS.1.outline.1",
+    "body": [
+     {
+      "value": "The Lord appoints Joshua to succeed Moses."
+     }
+    ]
+   },
+   {
+    "annotation": "https://gilyon.org/collections/eng_tsk/a/JOS.1.outline.3",
+    "body": [
+     {
+      "value": "The borders of the promised land."
+     }
+    ]
+   },
+   {
+    "annotation": "https://gilyon.org/collections/eng_tsk/a/JOS.1.outline.5",
+    "body": [
+     {
+      "value": "God promises to assist Joshua."
+     }
+    ]
+   },
+   {
+    "annotation": "https://gilyon.org/collections/eng_tsk/a/JOS.1.outline.8",
+    "body": [
+     {
+      "value": "He gives him instructions."
+     }
+    ]
+   }
+  ]
+ },
+ "acai": {
+  "gilyon": "0.1",
+  "conformsTo": 1,
+  "id": "https://gilyon.org/collections/acai/jos001.gilyon.json",
+  "bodies": "separate",
+  "meta": {
+   "title": "ACAI entities in JOS 1",
+   "description": "The people, places, groups, deities, animals, plants and objects of JOS as the ACAI Biblical Entity Data identifies them, converted to Gilyon. Each annotation is one instance in the source and points at the same Hebrew words, by the same MACULA identifiers; nothing was derived. `source.field` names the list of the ACAI record the instance comes from: `explicit_instances` (the entity is named), `pronominal_referents` (a pronoun refers to it), `subject_referents` (it is the subject of this verb) or `speeches` (it speaks these words). The entity is in `links`, by its ACAI identifier, with its English label. Changes from the original: only the primary record of each entity is used; the key terms are left out; descriptions, relations between entities, coordinates and labels in other languages are not included; a word identifier that the pinned Hebrew text does not have is left out, and its instance is then anchored to the verse. Source: https://github.com/BibleAquifer/ACAI/tree/c50565436b5ee0cae4a2e392ab7990be45a876bc",
+   "license": "CC-BY-SA-4.0",
+   "attribution": "ACAI Biblical Entity Data, copyright 2025 Mission Mutual, CC BY-SA 4.0, github.com/BibleAquifer/ACAI. Converted to Gilyon by the bcv-commons team; changes are listed in the description.",
+   "status": "draft",
+   "source": {
+    "title": "ACAI Biblical Entity Data",
+    "url": "https://github.com/BibleAquifer/ACAI/tree/c50565436b5ee0cae4a2e392ab7990be45a876bc",
+    "date": "2026-12-08"
+   },
+   "generator": {
+    "name": "tools/convert_acai.py (bcv-commons/gilyon)",
+    "type": "Software",
+    "version": "0.1"
+   },
+   "created": "2026-12-09T00:00:00Z"
+  },
+  "texts": {
+   "heb": {
+    "role": "base",
+    "edition": "WLCM",
+    "release": "26.04.13",
+    "revision": "47db250bd55d0d8577f2a94fba114ef16c35b23c"
+   }
+  },
+  "annotations": [
+   {
+    "id": "https://gilyon.org/collections/acai/a/person.Moses.e.o060010010041",
+    "motivation": "identifying",
+    "category": [
+     "gilyon:entity/person"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Words",
+      "ref": "JOS 1:1",
+      "words": [
+       "o060010010041"
+      ],
+      "check": {
+       "o060010010041": "מֹשֶׁ֖ה"
+      },
+      "lexemes": {
+       "o060010010041": "hbo:4872"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "denotes",
+      "entity": "acai:person:Moses",
+      "label": {
+       "en": "Moses"
+      }
+     }
+    ],
+    "source": {
+     "field": "explicit_instances"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/acai/a/deity.Lord.e.o060010010061",
+    "motivation": "identifying",
+    "category": [
+     "acai:deity"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Words",
+      "ref": "JOS 1:1",
+      "words": [
+       "o060010010061"
+      ],
+      "check": {
+       "o060010010061": "יְהוָ֑ה"
+      },
+      "lexemes": {
+       "o060010010061": "hbo:3068"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "denotes",
+      "entity": "acai:deity:Lord",
+      "label": {
+       "en": "LORD"
+      }
+     }
+    ],
+    "source": {
+     "field": "explicit_instances"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/acai/a/deity.Lord.e.o060010010081",
+    "motivation": "identifying",
+    "category": [
+     "acai:deity"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Words",
+      "ref": "JOS 1:1",
+      "words": [
+       "o060010010081"
+      ],
+      "check": {
+       "o060010010081": "יְהוָה֙"
+      },
+      "lexemes": {
+       "o060010010081": "hbo:3068"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "denotes",
+      "entity": "acai:deity:Lord",
+      "label": {
+       "en": "LORD"
+      }
+     }
+    ],
+    "source": {
+     "field": "explicit_instances"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/acai/a/deity.Lord.q.o060010020011",
+    "motivation": "classifying",
+    "category": [
+     "gilyon:discourse/quotation"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Range",
+      "ref": "JOS 1:2-9",
+      "first": "o060010020011",
+      "last": "o060010090151",
+      "check": {
+       "o060010020011": "מֹשֶׁ֥ה",
+       "o060010090151": "תֵּלֵֽךְ"
+      },
+      "lexemes": {
+       "o060010020011": "hbo:4872",
+       "o060010090151": "hbo:1980"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "speaker",
+      "entity": "acai:deity:Lord",
+      "label": {
+       "en": "LORD"
+      }
+     }
+    ],
+    "source": {
+     "field": "speeches",
+     "quoteType": "Implicit"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/acai/a/person.Joshua.2.q.o060010110011",
+    "motivation": "classifying",
+    "category": [
+     "gilyon:discourse/quotation"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Range",
+      "ref": "JOS 1:11",
+      "first": "o060010110011",
+      "last": "o060010110292",
+      "check": {
+       "o060010110011": "עִבְר֣וּ",
+       "o060010110292": "רִשְׁתָּֽ"
+      },
+      "lexemes": {
+       "o060010110011": "hbo:5674",
+       "o060010110292": "hbo:3423"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "speaker",
+      "entity": "acai:person:Joshua.2",
+      "label": {
+       "en": "Joshua (Son of Nun)"
+      }
+     }
+    ],
+    "source": {
+     "field": "speeches",
+     "quoteType": "Normal"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/acai/a/person.Joshua.2.q.o060010130011",
+    "motivation": "classifying",
+    "category": [
+     "gilyon:discourse/quotation"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Range",
+      "ref": "JOS 1:13-15",
+      "first": "o060010130011",
+      "last": "o060010150312",
+      "check": {
+       "o060010130011": "זָכוֹר֙",
+       "o060010150312": "שָּֽׁמֶשׁ"
+      },
+      "lexemes": {
+       "o060010130011": "hbo:2142",
+       "o060010150312": "hbo:8121"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "speaker",
+      "entity": "acai:person:Joshua.2",
+      "label": {
+       "en": "Joshua (Son of Nun)"
+      }
+     }
+    ],
+    "source": {
+     "field": "speeches",
+     "quoteType": "Normal"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/acai/a/group.Gad.q.o060010160051",
+    "motivation": "classifying",
+    "category": [
+     "gilyon:discourse/quotation"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Range",
+      "ref": "JOS 1:16-18",
+      "first": "o060010160051",
+      "last": "o060010180172",
+      "check": {
+       "o060010160051": "כֹּ֤ל",
+       "o060010180172": "אֱמָֽץ"
+      },
+      "lexemes": {
+       "o060010160051": "hbo:3605",
+       "o060010180172": "hbo:0553"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "speaker",
+      "entity": "acai:group:Gad",
+      "label": {
+       "en": "Gadites"
+      }
+     }
+    ],
+    "source": {
+     "field": "speeches",
+     "quoteType": "Normal"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/acai/a/group.Manasseh.q.o060010160051",
+    "motivation": "classifying",
+    "category": [
+     "gilyon:discourse/quotation"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Range",
+      "ref": "JOS 1:16-18",
+      "first": "o060010160051",
+      "last": "o060010180172",
+      "check": {
+       "o060010160051": "כֹּ֤ל",
+       "o060010180172": "אֱמָֽץ"
+      },
+      "lexemes": {
+       "o060010160051": "hbo:3605",
+       "o060010180172": "hbo:0553"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "speaker",
+      "entity": "acai:group:Manasseh",
+      "label": {
+       "en": "Tribe of Manasseh"
+      }
+     }
+    ],
+    "source": {
+     "field": "speeches",
+     "quoteType": "Normal"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/acai/a/group.Reuben.q.o060010160051",
+    "motivation": "classifying",
+    "category": [
+     "gilyon:discourse/quotation"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Range",
+      "ref": "JOS 1:16-18",
+      "first": "o060010160051",
+      "last": "o060010180172",
+      "check": {
+       "o060010160051": "כֹּ֤ל",
+       "o060010180172": "אֱמָֽץ"
+      },
+      "lexemes": {
+       "o060010160051": "hbo:3605",
+       "o060010180172": "hbo:0553"
+      }
+     },
+     "anchoring": {
+      "status": "authored"
+     }
+    },
+    "links": [
+     {
+      "rel": "speaker",
+      "entity": "acai:group:Reuben",
+      "label": {
+       "en": "Tribe of Reuben"
+      }
+     }
+    ],
+    "source": {
+     "field": "speeches",
+     "quoteType": "Normal"
+    }
+   }
+  ]
+ },
+ "svk": {
+  "gilyon": "0.1",
+  "conformsTo": 1,
+  "id": "https://gilyon.org/collections/swe_svk/jos001.gilyon.json",
+  "bodies": "separate",
+  "meta": {
+   "title": {
+    "en": "The Swedish Core Bible: notes on JOS 1",
+    "sv": "Svenska Kärnbibeln: noter i JOS 1"
+   },
+   "description": "The inline notes of Svenska Kärnbibeln on Joshua (the bracketed expansions in its text), with their Swedish wording. Each annotation gives the place of one note among the Hebrew words, computed by software from a word alignment of the Swedish text and not reviewed; the wording is in the body documents in `swe/`, unchanged, and the Scripture references a note names are in `links`. The wording is published here for the book of Joshua only, by permission of the rights holder, as a trial, and may be withdrawn. The licence is that of Svenska Kärnbibeln and is not changed by this publication. `source.noteId` names the note: book, chapter, verse and the note's number in the verse.",
+   "license": "CC-BY-NC-ND-4.0",
+   "attribution": "Svenska Kärnbibeln (SKB), karnbibeln.se",
+   "status": "draft",
+   "source": {
+    "title": "Svenska Kärnbibeln",
+    "url": "https://karnbibeln.se"
+   },
+   "generator": {
+    "name": "bcv-lexeme-anchor converter (bcv-commons)",
+    "type": "Software",
+    "version": "0.1"
+   },
+   "created": "2026-11-27T00:00:00Z"
+  },
+  "texts": {
+   "heb": {
+    "role": "base",
+    "edition": "WLCM",
+    "release": "26.04.13",
+    "revision": "47db250bd55d0d8577f2a94fba114ef16c35b23c"
+   },
+   "ref": {
+    "role": "reference",
+    "versification": "org"
+   }
+  },
+  "annotations": [
+   {
+    "id": "https://gilyon.org/collections/swe_svk/a/JOS.1.1.1",
+    "motivation": "commenting",
+    "category": [
+     "gilyon:note/study"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Point",
+      "ref": "JOS 1:1",
+      "after": "o060010010051",
+      "before": "o060010010072",
+      "lexemes": {
+       "o060010010051": "hbo:5650",
+       "o060010010072": "hbo:0559"
+      }
+     },
+     "anchoring": {
+      "status": "derived",
+      "method": "bcv-lexeme-anchor/1",
+      "tier": "low",
+      "detail": "LOW_GAP",
+      "x-bcv-lexeme-anchor": {
+       "before_lex": 3,
+       "after_lex": 5,
+       "skipped_lexemes": {
+        "4": "UNALIGNED"
+       },
+       "status": "LOW_GAP"
+      }
+     },
+     "fallback": {
+      "type": "Passage",
+      "ref": "JOS 1:1"
+     }
+    },
+    "links": [
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "DEU 34:5-8"
+       }
+      }
+     }
+    ],
+    "source": {
+     "noteId": "JOS 1:1#add_1"
+    },
+    "presentation": {
+     "placement": "inline"
+    }
+   },
+   {
+    "id": "https://gilyon.org/collections/swe_svk/a/JOS.1.1.2",
+    "motivation": "commenting",
+    "category": [
+     "gilyon:note/study"
+    ],
+    "target": {
+     "text": "heb",
+     "selector": {
+      "type": "Point",
+      "ref": "JOS 1:1",
+      "after": "o060010010141",
+      "before": "o060010010152",
+      "lexemes": {
+       "o060010010141": "hbo:4872",
+       "o060010010152": "hbo:0559"
+      }
+     },
+     "anchoring": {
+      "status": "derived",
+      "method": "bcv-lexeme-anchor/1",
+      "tier": "medium",
+      "detail": "MEDIUM",
+      "x-bcv-lexeme-anchor": {
+       "before_lex": 11,
+       "after_lex": 12,
+       "status": "MEDIUM"
+      }
+     },
+     "fallback": {
+      "type": "Passage",
+      "ref": "JOS 1:1"
+     }
+    },
+    "links": [
+     {
+      "rel": "crossReference",
+      "target": {
+       "text": "ref",
+       "selector": {
+        "type": "Passage",
+        "ref": "NUM 33:48-50"
+       }
+      }
+     }
+    ],
+    "source": {
+     "noteId": "JOS 1:1#add_2"
+    },
+    "presentation": {
+     "placement": "inline"
+    },
+    "sequence": 1
+   }
+  ]
+ }
+}

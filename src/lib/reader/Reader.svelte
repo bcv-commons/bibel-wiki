@@ -42,7 +42,11 @@
     import { loadVernacularFontFace } from '../bw/vernacular-font';
     import { singingBibleUrl, SINGING_BIBLE_LINK_ENABLED } from '../bw/singing-bible';
     import { biblePath, isReaderPath, parseBiblePath } from './bible-url';
-    import { t } from '../bw/ui-locales';
+    import { t, localeCode } from '../bw/ui-locales';
+    import { loadChapterAnnotations, type ChapterAnnotations } from '../gilyon/load';
+    import { gilyonPrefs, gilyonCollections } from '../gilyon/prefs';
+    import { clearGilyon, decorateGilyon, handleGilyonClick, type GilyonContext } from '../gilyon/dom';
+    import '../gilyon/gilyon.css';
     import { currentUiLang } from '../../stores/region-store';
     import { $parallelView as parallelViewStore, toggleParallelView } from '../../stores/parallel-view-store';
     import ParallelView from './ParallelView.svelte';
@@ -583,6 +587,67 @@
 
     let displayHtml = $derived(rendered?.html ?? '');
 
+    // ---- Gilyon annotations (src/lib/gilyon/) ---------------------------
+    // The chapter's annotations, by the visitor's choices ($gilyonPrefs):
+    // fetched when the chapter or the choices change, then placed in the
+    // rendered text, again each time it is rendered.
+    let gilyon = $state<ChapterAnnotations | null>(null);
+    $effect(() => {
+        const book = currentBook?.bookCode;
+        const chapter = currentChapter;
+        const prefs = $gilyonPrefs;
+        if (!browser || !book) return;
+        let alive = true;
+        loadChapterAnnotations(iso, book, chapter, prefs)
+            .then((data) => {
+                if (!alive) return;
+                gilyon = data;
+                gilyonCollections.set(data.available);
+            })
+            .catch(() => {});
+        return () => {
+            alive = false;
+        };
+    });
+
+    const gilyonContext: GilyonContext = {
+        lang: localeCode(uiLang),
+        labels: {
+            chapterNotes: tr('gilyonChapterNotes'),
+            verseNotes: tr('gilyonVerseNotes'),
+            sources: tr('gilyonSources'),
+            speaker: tr('gilyonSpeaker'),
+            names: tr('gilyonNames'),
+            machine: tr('gilyonMachine')
+        },
+        bookName: (code) => {
+            const doc = catalog?.documents.find((d) => d.bookCode === code);
+            return doc ? (doc.toc2 ?? doc.toc ?? doc.bookCode) : null;
+        },
+        openRef: (book, chapter, verses) => {
+            const doc = catalog?.documents.find((d) => d.bookCode === book);
+            if (!doc || chapter > chapterCount(doc)) return;
+            openBookChapter(doc, chapter).then(() => {
+                if (verses.length) highlightVersesInDom(verses);
+            });
+        },
+        verseIncludes: verseLabelIncludes
+    };
+
+    $effect(() => {
+        void displayHtml;
+        const data = gilyon;
+        const showing = mode === 'text' && !$parallelViewStore && !rendering;
+        const book = currentBook?.bookCode;
+        const chapter = currentChapter;
+        tick().then(() => {
+            const root = document.getElementById('content');
+            if (!root) return;
+            if (showing && data && data.book === book && data.chapter === chapter) decorateGilyon(root, data, gilyonContext);
+            else clearGilyon(root);
+        });
+    });
+
     // Still used by the pinch-to-zoom gesture (doPinch, below) even though
     // the topbar's own A-/A+ buttons were removed — pinch-zoom isn't one of
     // the topbar icons, and the Settings panel's font-size slider doesn't
@@ -858,6 +923,12 @@
             (e as KeyboardEvent).key !== 'Enter' &&
             (e as KeyboardEvent).key !== ' '
         )
+            return;
+
+        // Gilyon markers, panels and their references (a button's Enter
+        // arrives as a click as well, so keys are left to that).
+        const contentRoot = document.getElementById('content');
+        if (isKey ? target.closest('.gil-mark, .gil-panel, .gil-chapter, .gil-sources') : contentRoot && handleGilyonClick(target, contentRoot, e))
             return;
 
         const videoBlock = target.closest<HTMLElement>('.video-block[data-video-id]');

@@ -103,6 +103,12 @@ export const sw = {
   },
 
   reader: {
+    gilyonChapterNotes: "Maelezo ya sura hii",
+    gilyonVerseNotes: "Maelezo, mstari",
+    gilyonSources: "Vyanzo vya maelezo",
+    gilyonSpeaker: "Msemaji",
+    gilyonNames: "Watu na mahali",
+    gilyonMachine: "tafsiri ya mashine",
     aiSearch: "Utafutaji wa AI",
     books: "Vitabu",
     bibleBooks: "Vitabu vya Biblia",

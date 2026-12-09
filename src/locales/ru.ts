@@ -96,6 +96,12 @@ export const ru = {
   },
 
   reader: {
+    gilyonChapterNotes: "Примечания к главе",
+    gilyonVerseNotes: "Примечания, стих",
+    gilyonSources: "Источники примечаний",
+    gilyonSpeaker: "Говорит",
+    gilyonNames: "Люди и места",
+    gilyonMachine: "машинный перевод",
     aiSearch: "ИИ-поиск",
     books: "Книги",
     bibleBooks: "Книги Библии",

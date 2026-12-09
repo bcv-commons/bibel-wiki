@@ -95,6 +95,12 @@ export const ar = {
   },
 
   reader: {
+    gilyonChapterNotes: "ملاحظات على هذا الأصحاح",
+    gilyonVerseNotes: "ملاحظات، الآية",
+    gilyonSources: "مصادر الملاحظات",
+    gilyonSpeaker: "المتكلم",
+    gilyonNames: "أشخاص وأماكن",
+    gilyonMachine: "ترجمة آلية",
     aiSearch: "بحث بالذكاء الاصطناعي",
     books: "الأسفار",
     bibleBooks: "أسفار الكتاب المقدس",

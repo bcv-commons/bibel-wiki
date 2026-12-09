@@ -1,0 +1,216 @@
+/**
+ * Fetching Gilyon data for one chapter.
+ *
+ * The catalogue (config/gilyon.toml) lists its publishers; each publisher's
+ * list names its collections with the books they cover and their languages.
+ * For a chapter, only the collections covering its book are opened: their
+ * manifest, then the chapter's annotation file and its body file in the
+ * language chosen. Every file is checked against the checksum its manifest
+ * gives, and one that does not match is left out (reported in the console).
+ * Everything is fetched once per visit.
+ */
+
+import { GILYON_CATALOGUE, type GilyonPrefs } from './config';
+import { hasContent, toItems, type GilyonItem, type RawAnnotationFile, type RawBodyFile } from './model';
+import { parseRef } from './refs';
+
+/** One collection, as the catalogue describes it. */
+export interface CollectionInfo {
+    /** The last part of its address (eng_tn). */
+    key: string;
+    id: string;
+    manifest: string;
+    title: Record<string, string>;
+    license?: string;
+    attribution?: string;
+    /** Two-letter languages of its wording; empty when it has none (names
+     *  only), which counts as every language. */
+    languages: string[];
+    books: string[];
+}
+
+interface Catalogue {
+    collections: CollectionInfo[];
+    /** Three-letter (the reader's) → two-letter language, from the catalogue. */
+    twoLetter: Record<string, string>;
+}
+
+interface ManifestFile {
+    path: string;
+    books?: string[];
+    ref?: string;
+    sha256?: string;
+    bodies?: Record<string, { path: string; sha256?: string }>;
+}
+
+interface Manifest {
+    sourceLanguage?: string;
+    languages?: Record<string, { dir?: string }>;
+    files: ManifestFile[];
+}
+
+export interface ChapterAnnotations {
+    book: string;
+    chapter: number;
+    /** Two-letter language of the Bible shown, when the catalogue knows it. */
+    lang: string | null;
+    /** Collections covering this book (whether shown or not), for switches. */
+    available: CollectionInfo[];
+    /** The collections shown, by key. */
+    shown: Map<string, CollectionInfo>;
+    items: GilyonItem[];
+}
+
+const cache = new Map<string, Promise<unknown>>();
+
+async function sha256Hex(buf: ArrayBuffer): Promise<string | null> {
+    if (typeof crypto === 'undefined' || !crypto.subtle) return null;
+    const digest = await crypto.subtle.digest('SHA-256', buf);
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** JSON from `url`, once per visit; null when it can't be had or its
+ *  checksum is wrong. */
+function getJson<T>(url: string, sha256?: string): Promise<T | null> {
+    let p = cache.get(url) as Promise<T | null> | undefined;
+    if (!p) {
+        p = (async () => {
+            try {
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                const buf = await res.arrayBuffer();
+                if (sha256) {
+                    const got = await sha256Hex(buf);
+                    if (got && got !== sha256.toLowerCase()) {
+                        console.warn(`[gilyon] checksum mismatch, left out: ${url}`);
+                        return null;
+                    }
+                }
+                return JSON.parse(new TextDecoder().decode(buf)) as T;
+            } catch {
+                return null;
+            }
+        })();
+        cache.set(url, p);
+    }
+    return p;
+}
+
+const keyOf = (id: string) => id.replace(/\/+$/, '').split('/').pop() ?? id;
+
+let cataloguePromise: Promise<Catalogue> | null = null;
+
+export function loadCatalogue(): Promise<Catalogue> {
+    cataloguePromise ??= (async () => {
+        const index = await getJson<{
+            languages?: Record<string, { path: string }>;
+            publishers?: Array<{ path: string; status?: string }>;
+        }>(GILYON_CATALOGUE);
+        const twoLetter: Record<string, string> = {};
+        for (const [two, l] of Object.entries(index?.languages ?? {})) {
+            const three = /([a-z]{3})\.json$/.exec(l.path)?.[1];
+            if (three) twoLetter[three] = two;
+        }
+        const slices = await Promise.all(
+            (index?.publishers ?? [])
+                .filter((p) => !p.status || p.status === 'listed')
+                .map((p) => getJson<{ collections?: Array<Record<string, unknown>> }>(new URL(p.path, GILYON_CATALOGUE).href))
+        );
+        const seen = new Set<string>();
+        const collections: CollectionInfo[] = [];
+        for (const slice of slices) {
+            for (const c of slice?.collections ?? []) {
+                const id = String(c.id ?? '');
+                if (!id || seen.has(id) || (c.status && c.status !== 'listed')) continue;
+                seen.add(id);
+                collections.push({
+                    key: keyOf(id),
+                    id,
+                    manifest: String(c.manifest ?? `${id}/manifest.json`),
+                    title: (c.title as Record<string, string>) ?? { en: keyOf(id) },
+                    license: c.license as string | undefined,
+                    attribution: c.attribution as string | undefined,
+                    languages: (c.languages as string[]) ?? [],
+                    books: (c.books as string[]) ?? []
+                });
+            }
+        }
+        return { collections, twoLetter };
+    })();
+    return cataloguePromise;
+}
+
+/** Does a manifest file hold annotations for this chapter? A book-level
+ *  file ("JOS") counts for the book's first chapter. */
+function coversChapter(f: ManifestFile, book: string, chapter: number): boolean {
+    if (f.books && !f.books.includes(book)) return false;
+    const r = f.ref ? parseRef(f.ref) : null;
+    if (!r) return false;
+    if (r.book !== book) return false;
+    if (r.chapter == null) return chapter === 1;
+    const end = r.endChapter ?? r.chapter;
+    return r.chapter <= chapter && chapter <= end;
+}
+
+/**
+ * The annotations for one chapter, by the visitor's choices. `iso` is the
+ * reader's (three-letter) language.
+ */
+export async function loadChapterAnnotations(
+    iso: string,
+    book: string,
+    chapter: number,
+    prefs: GilyonPrefs
+): Promise<ChapterAnnotations> {
+    const { collections, twoLetter } = await loadCatalogue();
+    const lang = twoLetter[iso] ?? null;
+    const empty: ChapterAnnotations = { book, chapter, lang, available: [], shown: new Map(), items: [] };
+    const available = collections.filter((c) => c.books.includes(book));
+    if (!prefs.enabled || !available.length) return { ...empty, available };
+
+    const chosen = available.filter(
+        (c) =>
+            prefs.collections[c.key] !== false &&
+            (prefs.otherLanguages || !c.languages.length || (!!lang && c.languages.includes(lang)))
+    );
+
+    const perCollection = await Promise.all(
+        chosen.map(async (c) => {
+            const manifest = await getJson<Manifest>(c.manifest);
+            if (!manifest) return null;
+            const base = c.manifest.replace(/[^/]*$/, '');
+            // The wording's language: the reader's, else the collection's own.
+            const bodyLangs = Object.keys(manifest.languages ?? {});
+            const bodyLang =
+                (lang && bodyLangs.includes(lang) && lang) ||
+                (manifest.sourceLanguage && bodyLangs.includes(manifest.sourceLanguage) && manifest.sourceLanguage) ||
+                bodyLangs[0] ||
+                null;
+            const files = manifest.files.filter((f) => coversChapter(f, book, chapter));
+            const items = (
+                await Promise.all(
+                    files.map(async (f) => {
+                        const body = bodyLang ? f.bodies?.[bodyLang] : undefined;
+                        const [file, bodies] = await Promise.all([
+                            getJson<RawAnnotationFile>(base + f.path, f.sha256),
+                            body ? getJson<RawBodyFile>(base + body.path, body.sha256) : Promise.resolve(null)
+                        ]);
+                        return file ? toItems(c.key, file, bodies, bodyLang ?? lang) : [];
+                    })
+                )
+            ).flat();
+            return { c, items };
+        })
+    );
+
+    const shown = new Map<string, CollectionInfo>();
+    const items: GilyonItem[] = [];
+    for (const r of perCollection) {
+        if (!r) continue;
+        const mine = r.items.filter((i) => prefs.kinds[i.kind] && hasContent(i));
+        if (!mine.length) continue;
+        shown.set(r.c.key, r.c);
+        items.push(...mine);
+    }
+    return { book, chapter, lang, available, shown, items };
+}

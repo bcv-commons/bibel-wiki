@@ -96,6 +96,12 @@ export const id = {
   },
 
   reader: {
+    gilyonChapterNotes: "Catatan pasal ini",
+    gilyonVerseNotes: "Catatan, ayat",
+    gilyonSources: "Sumber catatan",
+    gilyonSpeaker: "Pembicara",
+    gilyonNames: "Orang dan tempat",
+    gilyonMachine: "terjemahan mesin",
     aiSearch: "Pencarian AI",
     books: "Kitab",
     bibleBooks: "Kitab-kitab Alkitab",

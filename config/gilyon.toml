@@ -1,0 +1,43 @@
+# Gilyon annotations in the Bible reader (https://gilyon.org).
+#
+# Gilyon collections annotate the Hebrew/Greek text: study notes, cross-
+# references, the people and places in a verse. When the reader shows a
+# chapter that a collection covers, its annotations are placed at their
+# verses (src/lib/gilyon/). The collections are found through the catalogue,
+# never listed here: a new collection shows up without a change to this site.
+#
+# This file holds only the defaults. A visitor's own choices (once the reader
+# has switches for them) are kept in their browser and win over these; see
+# src/lib/gilyon/prefs.ts.
+
+# The Gilyon catalogue. Its publishers' lists name every collection, the
+# books it covers and its languages.
+catalogue = "https://gilyon.org/collections/index.json"
+
+[defaults]
+# Show annotations at all.
+enabled = true
+
+# Collections whose wording is in another language than the Bible text shown
+# (English notes beside a Spanish Bible). Collections with no wording of
+# their own (names of people and places only) count as every language.
+other_languages = false
+
+# Which kinds of annotation are shown. Each annotation is one kind:
+#   intro     about the chapter or a section ("The Lord appoints Joshua")
+#   note      study, translation and word notes on a verse
+#   crossref  references to other passages
+#   entity    the people, places and groups a verse names
+#   speech    who is speaking (a quotation's speaker)
+[defaults.kinds]
+intro = true
+note = true
+crossref = true
+entity = false
+speech = false
+
+# Per-collection defaults, by the collection's key (the last part of its
+# address: https://gilyon.org/collections/eng_tn → eng_tn). A collection not
+# listed here is shown.
+[defaults.collections]
+# eng_tsk = false
