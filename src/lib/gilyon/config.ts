@@ -27,11 +27,16 @@ interface RawConfig {
     preset?: string;
     presets?: Record<string, { kinds?: string[]; other_languages?: boolean; also_languages?: string[] }>;
     collections?: Record<string, boolean>;
+    near_languages?: Record<string, string[]>;
 }
 
 const cfg = parse(raw) as RawConfig;
 
 export const GILYON_CATALOGUE = cfg.catalogue ?? 'https://gilyon.org/collections/index.json';
+
+/** The languages (two-letter) whose notes a Bible also gets when it has
+ *  none in its own, by the Bible's three-letter language. */
+export const GILYON_NEAR_LANGUAGES: Record<string, string[]> = { ...(cfg.near_languages ?? {}) };
 
 /** Collections on or off in every preset. */
 const COLLECTIONS = { ...(cfg.collections ?? {}) };

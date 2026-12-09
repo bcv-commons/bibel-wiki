@@ -46,6 +46,15 @@ kinds = ["intro", "crossref", "note", "translation"]
 # the Bible in their own language.
 also_languages = ["en"]
 
+# Bibles that also get the notes worded in a close language, where there are
+# none in their own: the Bible's language (three-letter, as in its address)
+# and the notes' languages (two-letter), nearest first. Danish notes read
+# well beside a Norwegian Bible.
+[near_languages]
+nor = ["da"]
+nob = ["da"]
+nno = ["da"]
+
 # Collections shown or not in every preset, by the collection's key (the
 # last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).
 # A collection not listed is shown. Custom can still turn one on.

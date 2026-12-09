@@ -10,7 +10,7 @@
  * Everything is fetched once per visit.
  */
 
-import { GILYON_CATALOGUE, type GilyonPrefs } from './config';
+import { GILYON_CATALOGUE, GILYON_NEAR_LANGUAGES, type GilyonPrefs } from './config';
 import { hasContent, toItems, type GilyonItem, type RawAnnotationFile, type RawBodyFile, forTranslators } from './model';
 import { parseRef } from './refs';
 
@@ -168,6 +168,8 @@ export async function loadChapterAnnotations(
 ): Promise<ChapterAnnotations> {
     const { collections, twoLetter } = await loadCatalogue();
     const lang = twoLetter[iso] ?? null;
+    // Close languages whose notes this Bible also gets (config).
+    const near = GILYON_NEAR_LANGUAGES[iso] ?? [];
     const empty: ChapterAnnotations = { book, chapter, lang, available: [], shown: new Map(), items: [] };
     const available = collections.filter((c) => c.books.includes(book));
     if (!prefs.enabled || !available.length) return { ...empty, available };
@@ -178,6 +180,7 @@ export async function loadChapterAnnotations(
             (prefs.otherLanguages ||
                 !c.languages.length ||
                 (!!lang && c.languages.includes(lang)) ||
+                c.languages.some((l) => near.includes(l)) ||
                 c.languages.some((l) => prefs.alsoLanguages?.includes(l)))
     );
 
@@ -190,6 +193,7 @@ export async function loadChapterAnnotations(
             const bodyLangs = Object.keys(manifest.languages ?? {});
             const bodyLang =
                 (lang && bodyLangs.includes(lang) && lang) ||
+                near.find((l) => bodyLangs.includes(l)) ||
                 (manifest.sourceLanguage && bodyLangs.includes(manifest.sourceLanguage) && manifest.sourceLanguage) ||
                 bodyLangs[0] ||
                 null;
