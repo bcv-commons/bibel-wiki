@@ -18,6 +18,29 @@
     const uiLang = currentUiLang();
     const tr = (k: string) => t(uiLang, 'reader.' + k);
 
+    /** Each choice's icon (24×24, stroked): the inside of an <svg>. A preset
+     *  added in config/gilyon.toml without one here gets the notes bubble. */
+    const ICONS: Record<string, string> = {
+        // a page of text
+        off: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+        // an open book
+        reading:
+            '<path d="M2.5 5.5c3-1.2 6-1 9.5 1 3.5-2 6.5-2.2 9.5-1v13c-3-1.2-6-1-9.5 1-3.5-2-6.5-2.2-9.5-1z"/><path d="M12 6.5v13"/>',
+        // lines under a magnifying glass
+        study: '<path d="M4 5h10M4 9h7M4 13h4"/><circle cx="15" cy="14.5" r="4"/><path d="m18 17.5 3 3"/>',
+        // "A" and a character: languages
+        translator:
+            '<path d="M3 5.5h8M7 3.5v2M5 5.5c.3 3.5 2.5 6.3 6 7.5M9.5 5.5c-.6 3.5-3 6.3-6.5 7.5"/><path d="m13 21 4-9 4 9M14.4 18h5.2"/>',
+        // sliders
+        custom:
+            '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+        // two columns
+        parallel: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/>'
+    };
+    const NOTES_ICON =
+        '<path d="M4.5 4h15a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H12l-4.5 3.5V17h-3A1.5 1.5 0 0 1 3 15.5v-10A1.5 1.5 0 0 1 4.5 4Z"/><path d="M7.5 8.5h9M7.5 12h6"/>';
+    const iconOf = (choice: string) => ICONS[choice] ?? NOTES_ICON;
+
     let open = $state(false);
     let rootEl: HTMLElement | undefined = $state();
 
@@ -51,6 +74,21 @@
     }
 </script>
 
+{#snippet icon(choice: string, size: number)}
+    <svg
+        class="view-menu-icon"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true">{@html iconOf(choice)}</svg
+    >
+{/snippet}
+
 <svelte:window onpointerdown={onWindowPointer} onkeydown={onWindowKey} />
 
 <div class="view-menu" bind:this={rootEl}>
@@ -64,22 +102,7 @@
         title={tr('gilyonView')}
         onclick={() => (open = !open)}
     >
-        {#if current === 'parallel'}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="8" height="16" rx="1.5" />
-                <rect x="13" y="4" width="8" height="16" rx="1.5" />
-            </svg>
-        {:else if current === 'off'}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="5" y="3" width="14" height="18" rx="1.5" />
-                <path d="M8.5 8h7M8.5 12h7M8.5 16h4" />
-            </svg>
-        {:else}
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4.5 4h15a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H12l-4.5 3.5V17h-3A1.5 1.5 0 0 1 3 15.5v-10A1.5 1.5 0 0 1 4.5 4Z" />
-                <path d="M7.5 8.5h9M7.5 12h6" />
-            </svg>
-        {/if}
+        {@render icon(current, 18)}
         <span class="view-menu-caret" aria-hidden="true">▾</span>
     </button>
 
@@ -94,7 +117,7 @@
                         class="view-menu-item"
                         onclick={() => choose(choice)}
                     >
-                        <span class="view-menu-dot" aria-hidden="true"></span>
+                        {@render icon(choice, 20)}
                         {choiceLabel(uiLang, choice)}
                     </button>
                     {#if choice === 'custom'}
@@ -114,7 +137,7 @@
                     class="view-menu-item"
                     onclick={() => choose('parallel')}
                 >
-                    <span class="view-menu-dot" aria-hidden="true"></span>
+                    {@render icon('parallel', 20)}
                     {t(uiLang, 'nav.parallelView')}
                 </button>
             </div>
@@ -175,16 +198,16 @@
         background: rgba(47, 111, 176, 0.08);
         outline: none;
     }
-    .view-menu-dot {
-        width: 0.85rem;
-        height: 0.85rem;
+    .view-menu-item .view-menu-icon {
         flex: none;
-        border-radius: 50%;
-        border: 1.5px solid rgba(0, 11, 99, 0.35);
+        opacity: 0.7;
     }
-    [aria-checked='true'] .view-menu-dot {
-        border-color: #2f6fb0;
-        background: radial-gradient(circle, #2f6fb0 45%, transparent 50%);
+    .view-menu-item[aria-checked='true'] {
+        background: rgba(47, 111, 176, 0.1);
+        color: #2f6fb0;
+    }
+    .view-menu-item[aria-checked='true'] .view-menu-icon {
+        opacity: 1;
     }
     [aria-checked='true'] {
         font-weight: 600;
@@ -200,7 +223,7 @@
         white-space: nowrap;
     }
     .view-menu-note {
-        margin: 0 0.9rem 0.3rem 2.35rem;
+        margin: 0 0.9rem 0.3rem 2.95rem;
         font-size: 0.8em;
         opacity: 0.6;
     }
