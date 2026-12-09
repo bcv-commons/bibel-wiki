@@ -10,7 +10,7 @@
         type PinchCustomEvent
     } from 'svelte-gestures';
     import { chapterCount, chapterNumbers, nearestChapter, type Catalog, type CatalogDoc } from './catalog';
-    import { draftFor, draftNames, draftReviewUrl, fetchDraftChapter, type DraftStatus } from '../bw/drafts';
+    import { draftFor, draftNames, draftReviewUrl, fetchDraftChapter, fetchDraftNotes, type DraftNote, type DraftStatus } from '../bw/drafts';
     import { loadReaderCatalog } from './readerCatalog';
     import { loadDocSet, isLoaded } from './store';
     import { renderChapterHtml, injectPlacementVideos, verseLabelIncludes, verseLabelStart, chapterVerses, type ChapterVerse, type RenderResult } from '../sofria';
@@ -88,6 +88,8 @@
     // with the chapter's own status.
     const draft = $derived(draftFor(iso));
     let draftStatus = $state<DraftStatus | null>(null);
+    let draftNotes = $state<DraftNote[]>([]);
+    const DRAFT_NOTE_KINDS = ['T', 'E', 'H', 'N'];
 
     // Per-language config from the CDN contract: attribution, text direction,
     // and the default landing reference. Fetched once per language.
@@ -316,6 +318,7 @@
             const [res] = await Promise.all([loadChapterDoc(iso, book.bookCode, ch), appCfgReady]);
             rendered = res ? renderChapter(res.doc, book.bookCode, ch) : null;
             draftStatus = draft ? ((await fetchDraftChapter(draft, book.bookCode, ch))?.status ?? null) : null;
+            draftNotes = draft ? await fetchDraftNotes(draft, book.bookCode, ch) : [];
             chapterText = res
                 ? { book: book.bookCode, chapter: ch, verses: chapterVerses(res.doc), hint: getChapterSource(iso, book.bookCode, ch)?.id ?? null }
                 : null;
@@ -1185,6 +1188,24 @@
                         <div class="text-sm text-base-content/60">{tr('noContent')}</div>
                     {/if}
                 </div>
+                {#if draft && draftNotes.length && !rendering}
+                    <!-- A draft's own notes on the chapter (its .notes file), at
+                         its end, their Markdown kept. -->
+                    <section class="reader-draft-notes" lang={draft.bcp47}>
+                        <h3 lang={uiLang}>{tr('draftNotes')}</h3>
+                        <ol>
+                            {#each draftNotes as n}
+                                <li>
+                                    <span class="reader-draft-note-at">{n.verse}</span>
+                                    {#if DRAFT_NOTE_KINDS.includes(n.kind)}
+                                        <span class="reader-draft-note-kind" lang={uiLang}>{tr('draftNote' + n.kind)}</span>
+                                    {/if}
+                                    <div class="reader-draft-note-body">{@html n.html}</div>
+                                </li>
+                            {/each}
+                        </ol>
+                    </section>
+                {/if}
             {/if}
         </div>
 

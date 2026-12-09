@@ -587,3 +587,45 @@ html[data-ui-level="2"] .reader-audio-bottom {
 .reader-draft-review:focus-visible {
     background: #6b4500;
 }
+
+/* A draft's own notes, at the end of the chapter. */
+.reader-draft-notes {
+    margin: 1.5em 0 0.5em;
+    padding-top: 0.75em;
+    border-top: 1px solid rgb(0 0 0 / 0.15);
+    font-size: 0.85em;
+    line-height: 1.5;
+}
+.reader-draft-notes h3 {
+    margin: 0 0 0.5em;
+    font-size: 1em;
+    font-weight: 700;
+}
+.reader-draft-notes ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.reader-draft-notes li {
+    margin: 0 0 0.6em;
+}
+.reader-draft-note-at {
+    font-weight: 700;
+    margin-inline-end: 0.4em;
+}
+.reader-draft-note-kind {
+    display: inline-block;
+    margin-inline-end: 0.4em;
+    padding: 0 0.45em;
+    font-size: 0.85em;
+    color: #5c3b00;
+    background: #fff3cd;
+    border-radius: 0.4em;
+}
+.reader-draft-note-body {
+    display: inline;
+}
+.reader-draft-note-body p {
+    display: inline;
+    margin: 0;
+}

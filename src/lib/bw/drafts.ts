@@ -18,11 +18,20 @@
  *                             verse: "verse<TAB>content links<TAB>function
  *                             links<TAB>profile"; "# text <sha256>" of the
  *                             .md's verse lines, so a stale one is refused
+ *   <BOOK>/<BOOK>_<CCC>.units the clause units: per verse, each Hebrew
+ *                             clause (its first and last word ids) and its
+ *                             tokens
+ *   <BOOK>/<BOOK>_<CCC>.notes notes, a line each: "chapter:verse<TAB>kind
+ *                             <TAB>anchor token<TAB>text" (Markdown)
+ *   .tanakh/poetry/<BOOK>.json  poetry lines, by the Hebrew word each line
+ *                             begins at: [word id, level, how]
  *
  * The format is the repositories' FORMAT.md.
  */
 import generated from "../../data/draft-editions.json"
 import type { Usj } from "../sofria/vendor/verse-text/helloao_to_usj.mjs"
+import { tokenize } from "../sofria/vendor/verse-text/tokenize.js"
+import { bodyToHtml } from "../gilyon/markdown"
 
 export interface DraftEdition {
   /** The entry's code (the reader's "iso"): "dan-x-tanakh". */
@@ -133,28 +142,102 @@ export function parseDraftChapter(md: string): DraftChapter {
   return { title, lines, status: { fields, partial } }
 }
 
-/** The chapter as USJ: a section heading where the draft has one, and one
- *  paragraph of verses per section. (Poetry lines are kept in the source's
- *  layout, not in the text; a draft is shown as prose.) */
-export function draftChapterToUsj(book: string, chapter: number, parsed: DraftChapter): Usj {
+/** Where a verse's poetry lines begin: the token each line begins at, and
+ *  its level (1, 2, …). Verse number → its lines, in order. */
+export type PoetryLayout = Map<number, Array<{ at: number; level: number }>>
+
+/** Character offsets of a verse's tokens (the tokenizer the alignments
+ *  count with), and whether a token is followed by punctuation (a line
+ *  never begins after a word that ends a clause by its punctuation). */
+function tokenOffsets(text: string): number[] {
+  const out: number[] = []
+  for (const m of text.matchAll(/[\p{L}\p{M}]+/gu)) {
+    const toks = tokenize(m[0]) as string[]
+    if (toks.length > 1 && toks.join("") === m[0]) {
+      let at = m.index!
+      for (const t of toks) {
+        out.push(at)
+        at += t.length
+      }
+    } else for (let i = 0; i < toks.length; i++) out.push(m.index!)
+  }
+  return out
+}
+
+/** A verse cut into its lines: the text before the first line (it goes on
+ *  the line before), then each line with its level. A line begins after the
+ *  space before its first word, so punctuation that opens it (a quotation
+ *  mark) goes with it. */
+export function cutLines(
+  text: string,
+  lines: Array<{ at: number; level: number }>,
+): { before: string; lines: Array<{ text: string; level: number }> } {
+  const offsets = tokenOffsets(text)
+  const cuts = lines
+    .filter((l) => l.at >= 0 && l.at < offsets.length)
+    .map((l) => {
+      let at = offsets[l.at]
+      const space = text.slice(0, at).search(/\s\S*$/)
+      if (l.at > 0 && space >= 0) at = space + 1
+      return { at: l.at === 0 ? 0 : at, level: l.level }
+    })
+    .sort((a, b) => a.at - b.at)
+    .filter((c, i, all) => i === 0 || c.at > all[i - 1].at)
+  if (!cuts.length) return { before: text, lines: [] }
+  return {
+    before: text.slice(0, cuts[0].at).trim(),
+    lines: cuts.map((c, i) => ({ text: text.slice(c.at, cuts[i + 1]?.at ?? text.length).trim(), level: c.level })),
+  }
+}
+
+const POEM = (level: number) => `q${Math.min(Math.max(level, 1), 4)}`
+
+/** The chapter as USJ: a section heading where the draft has one, prose in
+ *  one paragraph per section, and poetry one line a paragraph (q1, q2 …) as
+ *  every other text in the reader has it, where `poetry` places its lines. */
+export function draftChapterToUsj(book: string, chapter: number, parsed: DraftChapter, poetry?: PoetryLayout | null): Usj {
   const content: unknown[] = [
     { type: "book", marker: "id", code: book, content: [] },
     { type: "chapter", marker: "c", number: String(chapter) },
   ]
+  let marker = "p"
   let para: unknown[] = []
   const flush = () => {
-    if (para.length) content.push({ type: "para", marker: "p", content: para })
+    if (para.length) content.push({ type: "para", marker, content: para })
     para = []
+  }
+  const open = (m: string) => {
+    flush()
+    marker = m
+  }
+  const add = (...items: unknown[]) => {
+    const real = items.filter((x) => x !== "")
+    if (para.length && real.length) para.push(" ")
+    para.push(...real)
   }
   for (const line of parsed.lines) {
     if ("heading" in line) {
-      flush()
+      open("p")
       content.push({ type: "para", marker: "s1", content: [line.heading] })
       continue
     }
-    if (para.length) para.push(" ")
-    para.push({ type: "verse", marker: "v", number: line.verse })
-    if (line.text) para.push(line.text)
+    const verse = { type: "verse", marker: "v", number: line.verse }
+    const layout = poetry?.get(parseInt(line.verse, 10))
+    const cut = layout?.length ? cutLines(line.text, layout) : null
+    if (!cut?.lines.length) {
+      // Prose: in the paragraph it is in, once poetry has ended.
+      if (marker !== "p") open("p")
+      add(verse, line.text)
+      continue
+    }
+    // Words before the verse's first line run on in the line before (or
+    // stand as prose, a psalm's title).
+    if (cut.before) add(verse, cut.before)
+    cut.lines.forEach((l, i) => {
+      open(POEM(l.level))
+      if (i === 0 && !cut.before) add(verse, l.text)
+      else add(l.text)
+    })
   }
   flush()
   return { type: "USJ", version: "3.0", content }
@@ -194,6 +277,34 @@ export async function fetchDraftChapter(d: DraftEdition, book: string, chapter: 
   const md = await fetchText(draftChapterUrl(d, book, chapter))
   const parsed = md ? parseDraftChapter(md) : null
   return parsed?.lines.some((l) => "verse" in l) ? parsed : null
+}
+
+// ── Its notes ──────────────────────────────────────────────────────────────
+
+/** T text-critical, E exegetical, H cross-reference, N to the reviewers. */
+export interface DraftNote {
+  verse: string
+  kind: string
+  /** The note's text as safe HTML (its Markdown kept). */
+  html: string
+}
+
+export function parseDraftNotes(text: string): DraftNote[] {
+  const out: DraftNote[] = []
+  for (const row of text.replace(/\r\n/g, "\n").split("\n")) {
+    if (!row || row.startsWith("#")) continue
+    const [verse, kind, , ...rest] = row.split("\t")
+    const body = rest.join("\t").trim()
+    if (!/^\d+:\d+/.test(verse ?? "") || !body) continue
+    out.push({ verse: verse.trim(), kind: (kind ?? "").trim(), html: bodyToHtml(body, "text/markdown") })
+  }
+  return out
+}
+
+/** A chapter's notes, in verse order; [] when it has none. */
+export async function fetchDraftNotes(d: DraftEdition, book: string, chapter: number): Promise<DraftNote[]> {
+  const text = await fetchText(draftChapterUrl(d, book, chapter).replace(/\.md$/, ".notes"))
+  return text ? parseDraftNotes(text) : []
 }
 
 // ── Its alignment ──────────────────────────────────────────────────────────
@@ -248,6 +359,135 @@ export async function parseDraftAlignment(md: string, align: string): Promise<Dr
     if (profile.trim()) profiles.push(profile.trim())
   }
   return { verses, texts, profiles }
+}
+
+// ── Its poetry ─────────────────────────────────────────────────────────────
+
+/** The Hebrew word index the drafts were aligned against: per verse, its
+ *  content words and its function words in order (an alignment's ordinals
+ *  count in these lists). Pinned as the drafts' own documentation says. */
+const KEYS_BASE =
+  "https://huggingface.co/datasets/bcv-commons/compact-alignments/resolve/115830822e155b5cce71f902481aa9092fa9670e/_index"
+
+const jsonCache = new Map<string, Promise<unknown>>()
+function fetchJson<T>(url: string): Promise<T | null> {
+  let p = jsonCache.get(url)
+  if (!p) {
+    p = fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+    jsonCache.set(url, p)
+  }
+  return p as Promise<T | null>
+}
+
+/** A `.units` file: verse → its clauses' first word id and first token
+ *  (null for a clause with no words of its own). */
+export function parseUnits(text: string): Map<number, Map<string, number | null>> {
+  const out = new Map<number, Map<string, number | null>>()
+  for (const row of text.split("\n")) {
+    const m = /^\d+:(\d+)\t(.*)$/.exec(row)
+    if (!m) continue
+    const verse = out.get(Number(m[1])) ?? new Map<string, number | null>()
+    for (const unit of m[2].trim().split(/\s+/)) {
+      const u = /^(\d+)-\d+(?:[./]\d+)?:(=|(\d+))/.exec(unit)
+      if (u && !verse.has(u[1])) verse.set(u[1], u[3] != null ? Number(u[3]) : null)
+    }
+    out.set(Number(m[1]), verse)
+  }
+  return out
+}
+
+/**
+ * Where a chapter's poetry lines begin in the draft (FORMAT.md section 5):
+ * a line keyed `clause` begins where its clause's unit begins; any other
+ * line at the first word its Hebrew word is linked to, moved back over the
+ * words before it that are linked to nothing (an article, a particle), as
+ * far as punctuation. Lines the alignment can't place are left out (the
+ * verse then runs on); a chapter with no alignment is prose.
+ */
+export function poetryLayout(
+  lines: Array<[string, number, string]>,
+  chapter: number,
+  keys: Record<string, string[]>,
+  fnKeys: Record<string, string[]>,
+  book: string,
+  align: DraftAlignment,
+  units: Map<number, Map<string, number | null>> | null,
+): PoetryLayout {
+  const out: PoetryLayout = new Map()
+  const linked = new Map<number, Map<string, number[]>>()
+  const linksOf = (verse: number) => {
+    let m = linked.get(verse)
+    if (m) return m
+    m = new Map()
+    const a = align.verses.get(verse)
+    const ref = `${book} ${chapter}:${verse}`
+    const add = (links: string | undefined, ids: string[] | undefined) => {
+      for (const part of (links ?? "").split(" ")) {
+        const l = /^(\d+):([\d,-]+)$/.exec(part)
+        const id = l && ids?.[Number(l[1])]
+        if (!id) continue
+        const pos: number[] = []
+        for (const r of l[2].split(",")) {
+          const [lo, hi = lo] = r.split("-").map(Number)
+          for (let i = lo; i <= hi; i++) pos.push(i)
+        }
+        m!.set(id, pos)
+      }
+    }
+    add(a?.compact, keys[ref])
+    add(a?.fn, fnKeys[ref])
+    linked.set(verse, m)
+    return m
+  }
+  for (const [id, level, how] of lines) {
+    if (Number(id.slice(2, 5)) !== chapter) continue
+    const verse = Number(id.slice(5, 8))
+    const text = align.texts.get(verse)
+    if (text == null) continue
+    let at: number | null = null
+    if (how === "clause") at = units?.get(verse)?.get(id) ?? null
+    if (at == null) {
+      const links = linksOf(verse)
+      const pos = links.get(id)
+      if (!pos?.length) continue
+      at = Math.min(...pos)
+      // Back over unlinked words that run on into this one.
+      const taken = new Set([...links.values()].flat())
+      const offsets = tokenOffsets(text)
+      while (at > 0 && !taken.has(at - 1)) {
+        const gap = text.slice(offsets[at - 1], offsets[at]).replace(/^[\p{L}\p{M}]+/u, "")
+        if (/[^\s]/.test(gap)) break
+        at--
+      }
+    }
+    const list = out.get(verse) ?? []
+    list.push({ at, level })
+    out.set(verse, list)
+  }
+  for (const list of out.values()) list.sort((a, b) => a.at - b.at)
+  return out
+}
+
+/** A chapter's poetry lines, or null when it has none or they can't be
+ *  placed (no alignment for exactly its text). */
+export async function fetchDraftPoetry(d: DraftEdition, book: string, chapter: number): Promise<PoetryLayout | null> {
+  const raw = `https://raw.githubusercontent.com/${d.repo}/${d.branch}`
+  const file = await fetchJson<{ lines?: Array<[string, number, string]> }>(`${raw}/.tanakh/poetry/${book}.json`)
+  const lines = (file?.lines ?? []).filter(([id]) => Number(id.slice(2, 5)) === chapter)
+  if (!lines.length) return null
+  const url = draftChapterUrl(d, book, chapter)
+  const [align, units, keys, fnKeys] = await Promise.all([
+    fetchDraftAlignment(d, book, chapter),
+    fetchText(url.replace(/\.md$/, ".units")),
+    fetchJson<Record<string, string[]>>(`${KEYS_BASE}/${book}_keys.json`),
+    fetchJson<Record<string, string[]>>(`${KEYS_BASE}/${book}_fn_keys.json`),
+  ])
+  if (!align || !keys || !fnKeys) return null
+  const unitsFor = units && /^# text ([0-9a-f]{64})/m.test(units) ? parseUnits(units) : null
+  const layout = poetryLayout(lines, chapter, keys, fnKeys, book, align, unitsFor)
+  return layout.size ? layout : null
 }
 
 const alignCache = new Map<string, Promise<DraftAlignment | null>>()

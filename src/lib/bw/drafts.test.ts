@@ -106,3 +106,60 @@ describe("a draft's alignment", () => {
     expect(await parseDraftAlignment(md, "1\t0:1\t\ta\n")).toBeNull()
   })
 })
+
+describe("a draft's poetry", () => {
+  it("cuts a verse into lines, punctuation that opens a line going with it", async () => {
+    const { cutLines } = await import("./drafts")
+    expect(cutLines("E Psalm vom David. Der HERR isch my Hirt, mir fählt nüüt.", [{ at: 4, level: 1 }, { at: 9, level: 2 }])).toEqual({
+      before: "E Psalm vom David.",
+      lines: [
+        { text: "Der HERR isch my Hirt,", level: 1 },
+        { text: "mir fählt nüüt.", level: 2 },
+      ],
+    })
+    expect(cutLines("Er seit: „Gang!“", [{ at: 0, level: 1 }, { at: 2, level: 2 }]).lines.map((l) => l.text)).toEqual(["Er seit:", "„Gang!“"])
+  })
+
+  it("places lines by the alignment and the clause units", async () => {
+    const { poetryLayout, parseUnits } = await import("./drafts")
+    // "Der HERR isch my Hirt, mir fählt nüüt." — content 0 (HERR) → 1, 1 (Hirt) → 4, 2 → 6 (fählt); fn 0 → 3.
+    const align = {
+      verses: new Map([[1, { compact: "0:1 1:4 2:6", fn: "0:3" }]]),
+      texts: new Map([[1, "Der HERR isch my Hirt, mir fählt nüüt."]]),
+      profiles: ["b"],
+    }
+    const keys = { "PSA 23:1": ["190230010011", "190230010021", "190230010031"] }
+    const fn = { "PSA 23:1": ["190230010041"] }
+    const units = parseUnits("23:1\t190230010011-190230010022:0-4 190230010031-190230010042:5-7\n")
+    const lines: Array<[string, number, string]> = [
+      ["190230010011", 1, "word"], // HERR at 1, moved back over the unlinked "Der"
+      ["190230010031", 2, "clause"], // the clause's unit begins at 5 ("mir")
+    ]
+    expect(poetryLayout(lines, 23, keys, fn, "PSA", align, units).get(1)).toEqual([
+      { at: 0, level: 1 },
+      { at: 5, level: 2 },
+    ])
+  })
+
+  it("renders one paragraph a line, prose where there are none", async () => {
+    const parsed = parseDraftChapter("# T\n## H\n23:1\tE Psalm. Der HERR isch my Hirt, mir fählt nüüt.\n23:2\tProsa.\n")
+    const layout = new Map([[1, [{ at: 2, level: 1 }, { at: 7, level: 2 }]]])
+    const usj = draftChapterToUsj("PSA", 23, parsed, layout) as { content: Array<{ marker: string; content?: unknown[] }> }
+    expect(usj.content.filter((c) => c.marker !== "id" && c.marker !== "c").map((c) => [c.marker, JSON.stringify(c.content)])).toEqual([
+      ["s1", '["H"]'],
+      ["p", '[{"type":"verse","marker":"v","number":"1"},"E Psalm."]'],
+      ["q1", '["Der HERR isch my Hirt,"]'],
+      ["q2", '["mir fählt nüüt."]'],
+      ["p", '[{"type":"verse","marker":"v","number":"2"},"Prosa."]'],
+    ])
+  })
+})
+
+describe("a draft's notes", () => {
+  it("are read with their Markdown", async () => {
+    const { parseDraftNotes } = await import("./drafts")
+    expect(parseDraftNotes("# notes: verse, kind, anchor token, text\n# text abc\n22:2\tT\t7\tOrdret: *yᵊḥîdᵊkā*.\n\n")).toEqual([
+      { verse: "22:2", kind: "T", html: "<p>Ordret: <em>yᵊḥîdᵊkā</em>.</p>" },
+    ])
+  })
+})
