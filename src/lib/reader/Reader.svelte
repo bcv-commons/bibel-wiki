@@ -596,6 +596,9 @@
     // fetched when the chapter or the choices change, then placed in the
     // rendered text, again each time it is rendered.
     let gilyon = $state<ChapterAnnotations | null>(null);
+    // As loaded, before placing on the reader's text: the parallel view
+    // places them on its own two texts.
+    let gilyonRaw = $state<ChapterAnnotations | null>(null);
     // The verse text of the chapter on screen (and its source edition), for
     // placing annotations on its words where an alignment of exactly this
     // text is published (src/lib/gilyon/anchor.ts).
@@ -612,6 +615,7 @@
                 if (!alive) return;
                 // At the verses first, then on the words when they can be.
                 gilyon = data;
+                gilyonRaw = data;
                 gilyonCollections.set(data.available);
                 if (!data.items.length || !text || text.book !== book || text.chapter !== chapter) return;
                 const placed = await anchorAnnotations(data, iso, text.verses, text.hint);
@@ -1108,6 +1112,8 @@
                         bookCode={currentBook.bookCode}
                         chapter={currentChapter}
                         {iso}
+                        gilyon={gilyonRaw}
+                        {gilyonContext}
                     />
                 </div>
             {:else if mode === 'text'}

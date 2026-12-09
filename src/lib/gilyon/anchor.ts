@@ -19,11 +19,63 @@
  */
 
 import type { ChapterVerse } from '../sofria';
-import { getChapterParts, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
+import {
+    getChapterParts,
+    partsIndex,
+    positionsOfWords,
+    type ChapterParts,
+    type PartsVerseLinks
+} from '../reader/partAlignments';
 import type { ChapterAnnotations } from './load';
 import type { GilyonItem } from './model';
 
 const strip = (id: string) => id.replace(/^[a-z]/, '');
+
+/** An item's key, the same wherever it is placed. */
+export const itemKey = (item: GilyonItem) => `${item.collection}/${item.id}`;
+
+/** Indexes (in the verse's source tokens) of an item's own source words. */
+function sourceTokens(item: GilyonItem, tokens: string[]): number[] {
+    const at = (id: string | undefined) => (id ? tokens.indexOf(strip(id)) : -1);
+    const ids = item.sourceIds;
+    if (ids.words?.length) return ids.words.map(at).filter((i) => i >= 0);
+    if (ids.first && ids.last) {
+        const a = at(ids.first);
+        const b = at(ids.last);
+        return a >= 0 && b >= a ? Array.from({ length: b - a + 1 }, (_, k) => a + k) : [];
+    }
+    if (ids.after && item.anchoring.tier !== 'low') {
+        const a = at(ids.after);
+        return a >= 0 ? [a] : [];
+    }
+    return [];
+}
+
+/**
+ * Each item's words in the Hebrew/Greek text itself, as "verse:ordinal"
+ * (the content-word ordinals of part-alignments' index, which the parallel
+ * view's original panel knows its words by: wordAlignment.ts's
+ * buildWordOrdinalMap). Function words are not in that map and are left out.
+ * Items as loaded (their verse in the source's numbering).
+ */
+export async function originalWordKeys(data: ChapterAnnotations): Promise<Map<string, Set<string>>> {
+    const out = new Map<string, Set<string>>();
+    const index = await partsIndex(data.book).catch(() => null);
+    if (!index) return out;
+    for (const item of data.items) {
+        if (item.verse == null || item.chapter !== data.chapter) continue;
+        const v = index[`${data.book} ${item.chapter}:${item.verse}`];
+        if (!v) continue;
+        const keys = new Set<string>();
+        for (const t of sourceTokens(item, v.tokens.map((t) => t[0]))) {
+            if (v.tokens[t][2] !== 1) continue;
+            const ordinal = v.tokens.slice(0, t).filter((x) => x[2] === 1).length;
+            keys.add(`${item.verse}:${ordinal}`);
+        }
+        if (keys.size) out.set(itemKey(item), keys);
+    }
+    return out;
+}
 
 /** Positions of every source word from `first` to `last` (one verse). */
 function rangePositions(v: PartsVerseLinks, first: string, last: string): number[] {

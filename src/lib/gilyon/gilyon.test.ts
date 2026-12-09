@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fixture from './__fixtures__/jos1.json';
 import { parseRef, refLabel } from './refs';
 import { bodyToHtml, bibleLinkRef } from './markdown';
-import { kindOf, toItems, hasContent, type RawAnnotationFile, type RawBodyFile } from './model';
+import { kindOf, toItems, hasContent, type GilyonItem, type RawAnnotationFile, type RawBodyFile } from './model';
 import { resolvePrefs } from './prefs';
 import { GILYON_DEFAULTS } from './config';
 
@@ -121,7 +121,7 @@ describe('placeItem (alignment → words)', async () => {
     };
     const byKey = new Map([['JOS 1:1', { verse: 1, links }]]);
     const item = (sourceIds: object, tier?: string) =>
-        ({ chapter: 1, verse: 1, sourceIds, anchoring: { status: 'derived', tier } }) as never;
+        ({ chapter: 1, verse: 1, sourceIds, anchoring: { status: 'derived', tier } }) as unknown as GilyonItem;
 
     it('puts Words on the words they are linked to', () => {
         expect(placeItem(item({ words: ['o060010010041'] }), byKey, 'JOS')).toEqual({ verse: 1, positions: [3], point: false });
@@ -138,6 +138,6 @@ describe('placeItem (alignment → words)', async () => {
     });
 
     it('a verse the alignment has no key for stays where it is', () => {
-        expect(placeItem({ ...item({ words: ['o060010020011'] }), verse: 2 } as never, byKey, 'JOS')).toBeNull();
+        expect(placeItem({ ...item({ words: ['o060010020011'] }), verse: 2 }, byKey, 'JOS')).toBeNull();
     });
 });

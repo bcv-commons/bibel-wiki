@@ -95,11 +95,28 @@ function placeWords(root: HTMLElement, data: ChapterAnnotations, ctx: GilyonCont
     }
 }
 
+/** What the HTML of the items needs beside the items: the chapter's data,
+ *  the context, each item's id in the page and the translation words it is
+ *  on. The reader keeps these in this module; the parallel view passes its
+ *  own (ParallelView.svelte). */
+export interface GilyonView {
+    data: ChapterAnnotations;
+    ctx: GilyonContext;
+    id: (item: GilyonItem) => string;
+    words: (item: GilyonItem) => string | undefined;
+}
+
+function readerView(): GilyonView | null {
+    return current
+        ? { ...current, id: (i) => itemIds.get(i) ?? '', words: (i) => itemWords.get(i) }
+        : null;
+}
+
 /** A collection's title in the Bible's language, else the interface's. */
-function title(c: CollectionInfo | undefined): string {
-    if (!c || !current) return '';
+function title(c: CollectionInfo | undefined, view: GilyonView): string {
+    if (!c) return '';
     const t = c.title;
-    return (current.data.lang && t[current.data.lang]) || t[current.ctx.lang] || t.en || Object.values(t)[0] || c.key;
+    return (view.data.lang && t[view.data.lang]) || t[view.ctx.lang] || t.en || Object.values(t)[0] || c.key;
 }
 
 function refHtml(ref: string, ctx: GilyonContext): string {
@@ -113,10 +130,11 @@ function refHtml(ref: string, ctx: GilyonContext): string {
 
 const KIND_ORDER = new Map(GILYON_KINDS.map((k, i) => [k, i]));
 
-function itemHtml(item: GilyonItem, ctx: GilyonContext, at: string | null): string {
+function itemHtml(item: GilyonItem, view: GilyonView, at: string | null): string {
+    const ctx = view.ctx;
     const parts: string[] = [];
     if (at) parts.push(`<span class="gil-at">${esc(at)}</span>`);
-    const onWords = itemWords.get(item);
+    const onWords = view.words(item);
     if (onWords && item.kind !== 'speech') {
         parts.push(`<span class="gil-tw">${item.placed?.point ? '↳ ' : ''}${esc(onWords)}</span>`);
     }
@@ -130,23 +148,24 @@ function itemHtml(item: GilyonItem, ctx: GilyonContext, at: string | null): stri
     if (item.html) parts.push(`<div class="gil-body">${item.html}</div>`);
     if (item.machine) parts.push(`<span class="gil-machine">${esc(ctx.labels.machine)}</span>`);
     if (item.refs.length) parts.push(`<div class="gil-refs">${item.refs.map((r) => refHtml(r, ctx)).join('')}</div>`);
-    return `<div class="gil-item gil-kind-${item.kind}" data-gil-item="${itemIds.get(item) ?? ''}" data-anchoring="${esc(item.anchoring.status)}${
+    return `<div class="gil-item gil-kind-${item.kind}" data-gil-item="${esc(view.id(item))}" data-anchoring="${esc(item.anchoring.status)}${
         item.anchoring.tier ? `-${esc(item.anchoring.tier)}` : ''
     }">${parts.join(' ')}</div>`;
 }
 
 /** Items grouped by collection (catalogue order), kinds in a fixed order.
  *  People and places are one line of names per collection. */
-function groupsHtml(items: GilyonItem[], ctx: GilyonContext, shown: Map<string, CollectionInfo>, withAt: boolean): string {
+export function groupsHtml(items: GilyonItem[], view: GilyonView, withAt: boolean): string {
+    const ctx = view.ctx;
     const out: string[] = [];
-    for (const [key, c] of shown) {
+    for (const [key, c] of view.data.shown) {
         const mine = items
             .filter((i) => i.collection === key)
             .sort((a, b) => (KIND_ORDER.get(a.kind)! - KIND_ORDER.get(b.kind)!) || (a.verse ?? 0) - (b.verse ?? 0));
         if (!mine.length) continue;
         const entities = mine.filter((i) => i.kind === 'entity' && i.label);
         const names = [...new Set(entities.map((i) => i.label!))].map((name) => {
-            const ids = entities.filter((i) => i.label === name).map((i) => itemIds.get(i)).join(' ');
+            const ids = entities.filter((i) => i.label === name).map((i) => esc(view.id(i))).join(' ');
             return `<span class="gil-name" data-gil-item="${ids}">${esc(name)}</span>`;
         });
         const rest = mine.filter((i) => i.kind !== 'entity');
@@ -157,7 +176,7 @@ function groupsHtml(items: GilyonItem[], ctx: GilyonContext, shown: Map<string, 
                         ? refLabel(i.ref)
                         : null
                     : i.verseSpan;
-                return itemHtml(i, ctx, at);
+                return itemHtml(i, view, at);
             })
             .join('');
         const namesHtml = names.length
@@ -165,7 +184,7 @@ function groupsHtml(items: GilyonItem[], ctx: GilyonContext, shown: Map<string, 
             : '';
         out.push(
             `<section class="gil-group" data-gil-collection="${esc(key)}"><div class="gil-group-title">${esc(
-                title(c)
+                title(c, view)
             )}</div>${body}${namesHtml}</section>`
         );
     }
@@ -178,7 +197,7 @@ function blockOf(el: Element, root: Element): Element {
     return node;
 }
 
-const MARK_ICON =
+export const MARK_ICON =
     '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path d="M3 2.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H8l-3 2.5V11.5H3a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 5.5h6M5 8h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 
 /** Put the chapter's items in the page. `root` is the reader's #content. */
@@ -222,29 +241,51 @@ export function decorateGilyon(root: HTMLElement, data: ChapterAnnotations, ctx:
         phrase.appendChild(mark);
     }
 
+    const view = readerView()!;
     if (chapterLevel.length) {
         const block = document.createElement('details');
         block.className = 'gil-chapter';
-        block.innerHTML = `<summary>${esc(ctx.labels.chapterNotes)} <span class="gil-count">${chapterLevel.length}</span></summary>${groupsHtml(
-            chapterLevel,
-            ctx,
-            data.shown,
-            true
-        )}`;
+        block.innerHTML = chapterNotesHtml(chapterLevel, view);
         root.prepend(block);
     }
 
     const sources = document.createElement('details');
     sources.className = 'gil-sources';
-    sources.innerHTML = `<summary>${esc(ctx.labels.sources)}</summary><ul>${[...data.shown.values()]
+    sources.innerHTML = sourcesHtml(view);
+    root.append(sources);
+}
+
+/** The inside of the "Notes on this chapter" block (a details element). */
+export function chapterNotesHtml(items: GilyonItem[], view: GilyonView): string {
+    return `<summary>${esc(view.ctx.labels.chapterNotes)} <span class="gil-count">${items.length}</span></summary>${groupsHtml(
+        items,
+        view,
+        true
+    )}`;
+}
+
+/** The inside of the sources block (a details element). */
+export function sourcesHtml(view: GilyonView): string {
+    return `<summary>${esc(view.ctx.labels.sources)}</summary><ul>${[...view.data.shown.values()]
         .map(
             (c) =>
-                `<li><strong>${esc(title(c))}</strong>${c.license ? ` · ${esc(c.license)}` : ''}${
+                `<li><strong>${esc(title(c, view))}</strong>${c.license ? ` · ${esc(c.license)}` : ''}${
                     c.attribution ? `<br>${esc(c.attribution)}` : ''
                 }</li>`
         )
         .join('')}</ul><p>Gilyon · <a href="https://gilyon.org" target="_blank" rel="noopener noreferrer">gilyon.org</a></p>`;
-    root.append(sources);
+}
+
+/** Open a reference a note links to (a.gil-ref's data-gil-ref). */
+export function openGilyonRef(ref: string, ctx: GilyonContext): void {
+    const r = parseRef(ref);
+    if (!r || r.chapter == null) return;
+    const verses: number[] = [];
+    if (r.verse != null) {
+        const end = r.endChapter === r.chapter || r.endChapter == null ? (r.endVerse ?? r.verse) : r.verse;
+        for (let v = r.verse; v <= end; v++) verses.push(v);
+    }
+    ctx.openRef(r.book, r.chapter, verses);
 }
 
 function togglePanel(mark: HTMLElement, root: HTMLElement): void {
@@ -262,7 +303,7 @@ function togglePanel(mark: HTMLElement, root: HTMLElement): void {
     const panel = document.createElement('div');
     panel.className = 'gil-panel';
     panel.dataset.gilFor = key;
-    panel.innerHTML = groupsHtml(items, current.ctx, current.data.shown, false);
+    panel.innerHTML = groupsHtml(items, readerView()!, false);
     // Under the paragraph, after any panel already open there.
     let after: Element = blockOf(mark, root);
     while (after.nextElementSibling?.classList.contains('gil-panel')) after = after.nextElementSibling;
@@ -327,15 +368,7 @@ export function handleGilyonClick(target: HTMLElement, root: HTMLElement, e: Eve
     const link = target.closest<HTMLElement>('a.gil-ref[data-gil-ref]');
     if (link) {
         e.preventDefault();
-        const r = parseRef(link.dataset.gilRef ?? '');
-        if (r && r.chapter != null && current) {
-            const verses: number[] = [];
-            if (r.verse != null) {
-                const end = r.endChapter === r.chapter || r.endChapter == null ? (r.endVerse ?? r.verse) : r.verse;
-                for (let v = r.verse; v <= end; v++) verses.push(v);
-            }
-            current.ctx.openRef(r.book, r.chapter, verses);
-        }
+        if (current) openGilyonRef(link.dataset.gilRef ?? '', current.ctx);
         return true;
     }
     // An entry of a panel: point out its words.

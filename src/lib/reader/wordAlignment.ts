@@ -400,6 +400,8 @@ export function alignVerseTokens(
 export interface DisplayToken {
     text: string;
     wordIds: number[] | null;
+    /** The verse's tokens this piece covers (tokenize positions). */
+    positions?: number[];
 }
 
 /** Combines displayPieces + alignVerseTokens' result into the ordered
@@ -408,7 +410,7 @@ export interface DisplayToken {
 export function tokensForVerse(verseText: string, verseAlignment: Map<number, number[]>): DisplayToken[] {
     return displayPieces(verseText).map(({ text, tokens }) => {
         const ids = tokens.flatMap((i) => verseAlignment.get(i) ?? []);
-        return { text, wordIds: ids.length ? [...new Set(ids)] : null };
+        return { text, wordIds: ids.length ? [...new Set(ids)] : null, positions: tokens };
     });
 }
 
