@@ -120,42 +120,32 @@ describe("a draft's poetry", () => {
     expect(cutLines("Er seit: „Gang!“", [{ at: 0, level: 1 }, { at: 2, level: 2 }]).lines.map((l) => l.text)).toEqual(["Er seit:", "„Gang!“"])
   })
 
-  it("places lines by the alignment and the clause units", async () => {
-    const { poetryLayout, parseUnits } = await import("./drafts")
-    // "Der HERR isch my Hirt, mir fählt nüüt." — content 0 (HERR) → 1, 1 (Hirt) → 4, 2 → 6 (fählt); fn 0 → 3.
+  it("places a line at the earliest word linked to any word of its range", async () => {
+    const { poetryLayout } = await import("./drafts")
+    // "Der HERR isch my Hirt, mir fählt nüüt." YHWH (03) → HERR 1, ro'i (04) → Hirt 4,
+    // lo' (05) → nüüt 7, echsar (06) → fählt 6; "Der", "isch my", "mir" unlinked.
     const align = {
-      verses: new Map([[1, { compact: "0:1 1:4 2:6", fn: "0:3" }]]),
+      verses: new Map([[1, { compact: "0:1 1:4 2:7 3:6" }]]),
       texts: new Map([[1, "Der HERR isch my Hirt, mir fählt nüüt."]]),
       profiles: ["b"],
     }
-    const keys = { "PSA 23:1": ["190230010011", "190230010021", "190230010031"] }
-    const fn = { "PSA 23:1": ["190230010041"] }
-    const units = parseUnits("23:1\t190230010011-190230010022:0-4 190230010031-190230010042:5-7\n")
-    const lines: Array<[string, number, string]> = [
-      ["190230010011", 1, "word"], // HERR at 1, moved back over the unlinked "Der"
-      ["190230010031", 2, "clause"], // the clause's unit begins at 5 ("mir")
+    const keys = { "PSA 23:1": ["190230010031", "190230010041", "190230010051", "190230010061"] }
+    const lines = [
+      { first: "190230010031", last: "190230010042", level: 1 },
+      { first: "190230010051", last: "190230010061", level: 2 },
+      { first: null, last: null, level: 2 },
     ]
-    expect(poetryLayout(lines, 23, keys, fn, "PSA", align, units).get(1)).toEqual([
+    expect(poetryLayout(lines, 23, keys, {}, "PSA", align).get(1)).toEqual([
       { at: 0, level: 1 },
       { at: 5, level: 2 },
     ])
-  })
-
-  it("moves lines to where a line can begin, in order", async () => {
-    const { lineStarts, snapLines } = await import("./drafts")
-    // Psalm 23:2 in Bernese: the lines found at "la" (6) and "füert" (12).
-    const text = "Uf grüene Weide lat er mi la lige, a ds stille Wasser füert er mi."
-    const starts = lineStarts(text, new Map([["a", 0], ["b", 8]]))
-    expect(starts).toEqual([0, 8])
-    expect(snapLines([{ at: 6, level: 1 }, { at: 12, level: 2 }], starts)).toEqual([
+    // Begins with the verse's first word: at the verse's start, whatever is
+    // linked where (here YHWH linked to "Hirt" only).
+    const noisy = { ...align, verses: new Map([[1, { compact: "0:4 1:4 2:7 3:6" }]]) }
+    const fromStart = [{ first: "190230010011", last: "190230010042", level: 1 }, lines[1]]
+    expect(poetryLayout(fromStart, 23, { "PSA 23:1": ["190230010011", ...keys["PSA 23:1"]] }, {}, "PSA", { ...noisy, verses: new Map([[1, { compact: "1:4 2:4 3:7 4:6" }]]) }).get(1)).toEqual([
       { at: 0, level: 1 },
-      { at: 8, level: 2 },
-    ])
-    // 23:1: found at "Hirt" (8) and "nüüt" (11); begins at 4 and 9.
-    const v1 = "E Psalm vom David. Der HERR isch my Hirt, mir fählt nüüt."
-    expect(snapLines([{ at: 8, level: 1 }, { at: 11, level: 2 }], lineStarts(v1))).toEqual([
-      { at: 4, level: 1 },
-      { at: 9, level: 2 },
+      { at: 5, level: 2 },
     ])
   })
 
@@ -178,6 +168,24 @@ describe("a draft's notes", () => {
     const { parseDraftNotes } = await import("./drafts")
     expect(parseDraftNotes("# notes: verse, kind, anchor token, text\n# text abc\n22:2\tT\t7\tOrdret: *yᵊḥîdᵊkā*.\n\n")).toEqual([
       { verse: "22:2", kind: "T", html: "<p>Ordret: <em>yᵊḥîdᵊkā</em>.</p>" },
+    ])
+  })
+})
+
+describe("a draft's words for the notes", () => {
+  it("takes a poetry verse's lines together, and only an unchanged text", async () => {
+    const { matchingVerses, verseWordLinks } = await import("./drafts")
+    const align = { verses: new Map(), texts: new Map([[1, "Der HERR isch my Hirt, mir fählt nüüt."], [2, "Alt."]]), profiles: [] }
+    const shown = [
+      { num: 1, text: "Der HERR isch my Hirt," },
+      { num: 1, text: " mir fählt nüüt." },
+      { num: 2, text: "Nöi." },
+    ]
+    expect([...matchingVerses(align, shown)]).toEqual([1])
+    expect([...verseWordLinks({ compact: "0:1 1:4", fn: "0:3" }, ["190230010031", "190230010041"], ["190230010011"])]).toEqual([
+      ["190230010011", [3]],
+      ["190230010031", [1]],
+      ["190230010041", [4]],
     ])
   })
 })

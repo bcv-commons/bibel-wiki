@@ -18,13 +18,11 @@
  *                             verse: "verse<TAB>content links<TAB>function
  *                             links<TAB>profile"; "# text <sha256>" of the
  *                             .md's verse lines, so a stale one is refused
- *   <BOOK>/<BOOK>_<CCC>.units the clause units: per verse, each Hebrew
- *                             clause (its first and last word ids) and its
- *                             tokens
  *   <BOOK>/<BOOK>_<CCC>.notes notes, a line each: "chapter:verse<TAB>kind
  *                             <TAB>anchor token<TAB>text" (Markdown)
- *   .tanakh/poetry/<BOOK>.json  poetry lines, by the Hebrew word each line
- *                             begins at: [word id, level, how]
+
+ * Poetry lines come from bcv-commons/bsb-poetry-lines (each line a range of
+ * Hebrew words), placed through the alignment.
  *
  * The format is the repositories' FORMAT.md.
  */
@@ -381,86 +379,69 @@ function fetchJson<T>(url: string): Promise<T | null> {
   return p as Promise<T | null>
 }
 
-/** A `.units` file: verse → its clauses' first word id and first token
- *  (null for a clause with no words of its own). */
-export function parseUnits(text: string): Map<number, Map<string, number | null>> {
-  const out = new Map<number, Map<string, number | null>>()
-  for (const row of text.split("\n")) {
-    const m = /^\d+:(\d+)\t(.*)$/.exec(row)
-    if (!m) continue
-    const verse = out.get(Number(m[1])) ?? new Map<string, number | null>()
-    for (const unit of m[2].trim().split(/\s+/)) {
-      const u = /^(\d+)-\d+(?:[./]\d+)?:(=|(\d+))/.exec(unit)
-      if (u && !verse.has(u[1])) verse.set(u[1], u[3] != null ? Number(u[3]) : null)
-    }
-    out.set(Number(m[1]), verse)
-  }
-  return out
+/** The poetry lines of the BSB as ranges of source words
+ *  (bcv-commons/bsb-poetry-lines, pinned): one file per book. */
+const POETRY_BASE =
+  "https://huggingface.co/datasets/bcv-commons/bsb-poetry-lines/resolve/e694cfb80e8e8ce4d04a1aa6988bbbfac897d518"
+
+/** One poetry line: its first and last source word (MACULA ids, Hebrew
+ *  ones parts, inclusive), null for a line with no source words of its own
+ *  (it runs on in the line before). */
+export interface PoetryLine {
+  first: string | null
+  last: string | null
+  level: number
 }
 
 /**
- * Where a chapter's poetry lines begin in the draft (FORMAT.md section 5):
- * a line keyed `clause` begins where its clause's unit begins; any other
- * line at the first word its Hebrew word is linked to, moved back over the
- * words before it that are linked to nothing (an article, a particle), as
- * far as punctuation. Lines the alignment can't place are left out (the
- * verse then runs on); a chapter with no alignment is prose.
- *
- * The lines are keyed by the English (BSB) line breaks, and a translation
- * orders its words otherwise, so a line found that way may begin
- * mid-phrase. Each verse's lines are then moved to the nearest places a line
- * can begin (the verse's start, a clause's start, the word after
- * punctuation), keeping their order, at the least distance overall
- * (`snapLines`).
+ * Where a chapter's poetry lines begin in the draft: at the earliest draft
+ * word linked to any Hebrew word in the line's range, moved back over the
+ * words just before it that are linked to nothing (an article, "Der" before
+ * "HERR"), as far as punctuation. A line that begins with its verse's first
+ * Hebrew word begins with the verse. A line no linked word reaches, or that
+ * would begin before the line before it, runs on in that line; a chapter
+ * with no alignment is prose.
  */
 export function poetryLayout(
-  lines: Array<[string, number, string]>,
+  lines: PoetryLine[],
   chapter: number,
   keys: Record<string, string[]>,
   fnKeys: Record<string, string[]>,
   book: string,
   align: DraftAlignment,
-  units: Map<number, Map<string, number | null>> | null,
 ): PoetryLayout {
   const out: PoetryLayout = new Map()
   const linked = new Map<number, Map<string, number[]>>()
   const linksOf = (verse: number) => {
     let m = linked.get(verse)
-    if (m) return m
-    m = new Map()
-    const a = align.verses.get(verse)
-    const ref = `${book} ${chapter}:${verse}`
-    const add = (links: string | undefined, ids: string[] | undefined) => {
-      for (const part of (links ?? "").split(" ")) {
-        const l = /^(\d+):([\d,-]+)$/.exec(part)
-        const id = l && ids?.[Number(l[1])]
-        if (!id) continue
-        const pos: number[] = []
-        for (const r of l[2].split(",")) {
-          const [lo, hi = lo] = r.split("-").map(Number)
-          for (let i = lo; i <= hi; i++) pos.push(i)
-        }
-        m!.set(id, pos)
-      }
+    if (!m) {
+      m = verseWordLinks(align.verses.get(verse), keys[`${book} ${chapter}:${verse}`], fnKeys[`${book} ${chapter}:${verse}`])
+      for (const [id, pos] of m) if (!pos.length) m.delete(id)
+      linked.set(verse, m)
     }
-    add(a?.compact, keys[ref])
-    add(a?.fn, fnKeys[ref])
-    linked.set(verse, m)
     return m
   }
-  for (const [id, level, how] of lines) {
-    if (Number(id.slice(2, 5)) !== chapter) continue
-    const verse = Number(id.slice(5, 8))
-    const text = align.texts.get(verse)
-    if (text == null) continue
-    let at: number | null = null
-    if (how === "clause") at = units?.get(verse)?.get(id) ?? null
-    if (at == null) {
+  const verseOf = (id: string) => (Number(id.slice(2, 5)) === chapter ? Number(id.slice(5, 8)) : null)
+  for (const { first, last, level } of lines) {
+    if (!first || !last) continue
+    // The line begins in the first of its verses where a word is linked.
+    const from = verseOf(first) ?? (first.slice(2, 5) < String(chapter).padStart(3, "0") ? 1 : null)
+    const to = verseOf(last) ?? (last.slice(2, 5) > String(chapter).padStart(3, "0") ? 999 : null)
+    if (from == null || to == null) continue
+    // A line that begins with its verse begins where the verse does.
+    if (verseOf(first) === from && first.slice(8, 11) === "001" && align.texts.has(from)) {
+      const list = out.get(from) ?? []
+      if (!list.length) list.push({ at: 0, level })
+      out.set(from, list)
+      continue
+    }
+    for (let verse = from; verse <= to; verse++) {
+      const text = align.texts.get(verse)
+      if (text == null) continue
       const links = linksOf(verse)
-      const pos = links.get(id)
-      if (!pos?.length) continue
-      at = Math.min(...pos)
-      // Back over unlinked words that run on into this one.
+      const pos = [...links].filter(([id]) => id >= first && id <= last).flatMap(([, p]) => p)
+      if (!pos.length) continue
+      let at = Math.min(...pos)
       const taken = new Set([...links.values()].flat())
       const offsets = tokenOffsets(text)
       while (at > 0 && !taken.has(at - 1)) {
@@ -468,85 +449,97 @@ export function poetryLayout(
         if (/[^\s]/.test(gap)) break
         at--
       }
+      const list = out.get(verse) ?? []
+      if (!list.length || at > list[list.length - 1].at) list.push({ at, level })
+      out.set(verse, list)
+      break
     }
-    const list = out.get(verse) ?? []
-    list.push({ at, level })
-    out.set(verse, list)
-  }
-  for (const [verse, list] of out) {
-    list.sort((a, b) => a.at - b.at)
-    const text = align.texts.get(verse) ?? ""
-    out.set(verse, snapLines(list, lineStarts(text, units?.get(verse))))
   }
   return out
 }
 
-/** The tokens of a verse a line may begin at: its first, each clause's
- *  first, and each one after punctuation. */
-export function lineStarts(text: string, units?: Map<string, number | null>): number[] {
-  const offsets = tokenOffsets(text)
-  const at = new Set<number>([0])
-  for (const first of units?.values() ?? []) if (first != null && first < offsets.length) at.add(first)
-  for (let i = 1; i < offsets.length; i++) {
-    if (/[,;:.!?·]/.test(text.slice(offsets[i - 1], offsets[i]).replace(/^[\p{L}\p{M}]+/u, ""))) at.add(i)
-  }
-  return [...at].sort((a, b) => a - b)
-}
-
-/** Move each line to one of `starts`, in order, each to a different one,
- *  at the least total distance. Lines beyond the starts there are keep
- *  their own place. */
-export function snapLines(
-  lines: Array<{ at: number; level: number }>,
-  starts: number[],
-): Array<{ at: number; level: number }> {
-  const k = lines.length
-  const m = starts.length
-  if (!k || m < k) return lines
-  // best[i][j]: least cost of lines 0..i with line i at starts[j].
-  const best: number[][] = Array.from({ length: k }, () => new Array(m).fill(Infinity))
-  const from: number[][] = Array.from({ length: k }, () => new Array(m).fill(-1))
-  for (let j = 0; j < m; j++) best[0][j] = Math.abs(lines[0].at - starts[j])
-  for (let i = 1; i < k; i++) {
-    let low = Infinity
-    let lowAt = -1
-    for (let j = 1; j < m; j++) {
-      if (best[i - 1][j - 1] < low) {
-        low = best[i - 1][j - 1]
-        lowAt = j - 1
+/** A verse's Hebrew words (ids, in the text's order) and the draft's word
+ *  positions each is linked to ([] for a word linked to none). */
+export function verseWordLinks(
+  a: DraftVerseAlignment | undefined,
+  keys: string[] | undefined,
+  fnKeys: string[] | undefined,
+): Map<string, number[]> {
+  const m = new Map<string, number[]>()
+  for (const id of [...(keys ?? []), ...(fnKeys ?? [])].sort()) m.set(id, [])
+  const add = (links: string | undefined, ids: string[] | undefined) => {
+    for (const part of (links ?? "").split(" ")) {
+      const l = /^(\d+):([\d,-]+)$/.exec(part)
+      const id = l && ids?.[Number(l[1])]
+      if (!id) continue
+      const pos: number[] = []
+      for (const r of l[2].split(",")) {
+        const [lo, hi = lo] = r.split("-").map(Number)
+        for (let i = lo; i <= hi; i++) pos.push(i)
       }
-      if (low < Infinity) {
-        best[i][j] = low + Math.abs(lines[i].at - starts[j])
-        from[i][j] = lowAt
-      }
+      m.set(id, pos)
     }
   }
-  let j = best[k - 1].indexOf(Math.min(...best[k - 1]))
-  const out = new Array<{ at: number; level: number }>(k)
-  for (let i = k - 1; i >= 0; i--) {
-    out[i] = { at: starts[j], level: lines[i].level }
-    j = from[i][j]
+  add(a?.compact, keys)
+  add(a?.fn, fnKeys)
+  return m
+}
+
+/** The verses whose text on screen is exactly the one the alignment was
+ *  made for (a verse set as poetry is in several parts: joined). */
+export function matchingVerses(align: DraftAlignment, shown: Array<{ num: number | null; text: string }>): Set<number> {
+  const flat = (t: string) => t.replace(/\s+/g, " ").trim()
+  const parts = new Map<number, string[]>()
+  for (const v of shown) if (v.num != null) parts.set(v.num, [...(parts.get(v.num) ?? []), v.text])
+  const out = new Set<number>()
+  for (const [verse, text] of align.texts) {
+    const on = parts.get(verse)
+    if (on && flat(on.join(" ")) === flat(text)) out.add(verse)
   }
   return out
+}
+
+/** A chapter's words linked to the Hebrew, for the verses shown as the
+ *  alignment has them: verse → Hebrew word id → positions. Null when the
+ *  chapter has no alignment of this text. */
+export async function fetchDraftWordLinks(
+  d: DraftEdition,
+  book: string,
+  chapter: number,
+  shown: Array<{ num: number | null; text: string }>,
+): Promise<Map<number, Map<string, number[]>> | null> {
+  const [align, keys, fnKeys] = await Promise.all([
+    fetchDraftAlignment(d, book, chapter),
+    fetchJson<Record<string, string[]>>(`${KEYS_BASE}/${book}_keys.json`),
+    fetchJson<Record<string, string[]>>(`${KEYS_BASE}/${book}_fn_keys.json`),
+  ])
+  if (!align || !keys || !fnKeys) return null
+  const out = new Map<number, Map<string, number[]>>()
+  for (const verse of matchingVerses(align, shown)) {
+    const ref = `${book} ${chapter}:${verse}`
+    out.set(verse, verseWordLinks(align.verses.get(verse), keys[ref], fnKeys[ref]))
+  }
+  return out.size ? out : null
 }
 
 /** A chapter's poetry lines, or null when it has none or they can't be
  *  placed (no alignment for exactly its text). */
 export async function fetchDraftPoetry(d: DraftEdition, book: string, chapter: number): Promise<PoetryLayout | null> {
-  const raw = `https://raw.githubusercontent.com/${d.repo}/${d.branch}`
-  const file = await fetchJson<{ lines?: Array<[string, number, string]> }>(`${raw}/.tanakh/poetry/${book}.json`)
-  const lines = (file?.lines ?? []).filter(([id]) => Number(id.slice(2, 5)) === chapter)
-  if (!lines.length) return null
-  const url = draftChapterUrl(d, book, chapter)
-  const [align, units, keys, fnKeys] = await Promise.all([
+  const file = await fetchJson<{ lines?: PoetryLine[] }>(`${POETRY_BASE}/${book}.json`)
+  const ch = String(chapter).padStart(3, "0")
+  const lines = (file?.lines ?? []).filter((l, i, all) => {
+    // A line with no words of its own goes with the line before.
+    const id = l.first ?? all[i - 1]?.first
+    return !!id && id.slice(2, 5) === ch
+  })
+  if (!lines.some((l) => l.first)) return null
+  const [align, keys, fnKeys] = await Promise.all([
     fetchDraftAlignment(d, book, chapter),
-    fetchText(url.replace(/\.md$/, ".units")),
     fetchJson<Record<string, string[]>>(`${KEYS_BASE}/${book}_keys.json`),
     fetchJson<Record<string, string[]>>(`${KEYS_BASE}/${book}_fn_keys.json`),
   ])
   if (!align || !keys || !fnKeys) return null
-  const unitsFor = units && /^# text ([0-9a-f]{64})/m.test(units) ? parseUnits(units) : null
-  const layout = poetryLayout(lines, chapter, keys, fnKeys, book, align, unitsFor)
+  const layout = poetryLayout(lines, chapter, keys, fnKeys, book, align)
   return layout.size ? layout : null
 }
 

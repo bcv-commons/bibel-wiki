@@ -21,6 +21,7 @@
 import type { ChapterVerse } from '../sofria';
 import { getChapterParts, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
 import type { ChapterAnnotations } from './load';
+import { draftFor, fetchDraftWordLinks } from '../bw/drafts';
 import type { GilyonItem } from './model';
 
 const strip = (id: string) => id.replace(/^[a-z]/, '');
@@ -108,6 +109,37 @@ export async function anchorAnnotations(
     hint: string | null
 ): Promise<ChapterAnnotations> {
     if (!data.items.some((i) => i.verse != null)) return data;
-    const parts = await getChapterParts(iso, data.book, data.chapter, verses, hint).catch(() => null);
+    const draft = draftFor(iso);
+    const parts = draft
+        ? await draftParts(draft.code, await fetchDraftWordLinks(draft, data.book, data.chapter, verses).catch(() => null), data.book, data.chapter)
+        : await getChapterParts(iso, data.book, data.chapter, verses, hint).catch(() => null);
     return parts ? placeItems(data, parts) : data;
+}
+
+/** A draft's own alignment (its .align, see ../bw/drafts.ts) in the shape
+ *  of part-alignments: each Hebrew word its own part, linked to the
+ *  draft's words; verses numbered as the Hebrew. */
+export function draftParts(
+    code: string,
+    words: Map<number, Map<string, number[]>> | null,
+    book: string,
+    chapter: number
+): ChapterParts | null {
+    if (!words) return null;
+    const verses = new Map<number, PartsVerseLinks[]>();
+    for (const [verse, byId] of words) {
+        const ids = [...byId.keys()];
+        verses.set(verse, [
+            {
+                key: `${book} ${chapter}:${verse}`,
+                position: 0,
+                source: {
+                    units: ids.map((id, i) => [id, 'stem', '', i]),
+                    tokens: ids.map((id, i) => [id, '', 1, i])
+                } as PartsVerseLinks['source'],
+                links: new Map(ids.map((id, i) => [i, byId.get(id)!]))
+            }
+        ]);
+    }
+    return { edition: { edition: code, file: '', verseMap: '', index: '_index' }, verses };
 }

@@ -51,7 +51,7 @@
  */
 
 import { getBookById, type Book } from '../bw/bible-books';
-import { draftFor, fetchDraftAlignment } from '../bw/drafts';
+import { draftFor, fetchDraftAlignment, matchingVerses } from '../bw/drafts';
 import type { ChapterVerse } from '../sofria';
 import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
 import {
@@ -260,11 +260,10 @@ export async function getChapterAlignment(
     if (draft) {
         const al = await fetchDraftAlignment(draft, bookCode, chapter);
         if (!al) return null;
-        const shown = new Map(verses.filter((v) => v.num != null).map((v) => [v.num!, v.text.trim()]));
+        // Only verses shown exactly as aligned (poetry: its lines joined).
+        const same = matchingVerses(al, verses);
         const result = new Map<number, VerseAlignment>();
-        for (const [verse, links] of al.verses) {
-            if (shown.get(verse) === al.texts.get(verse)) result.set(verse, links);
-        }
+        for (const [verse, links] of al.verses) if (same.has(verse)) result.set(verse, links);
         if (!result.size) return null;
         // Made by people throughout, else by script and agents.
         const kind = al.profiles.length && al.profiles.every((p) => p.includes('h')) ? 'manual' : 'llm';
