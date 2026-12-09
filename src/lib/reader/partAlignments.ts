@@ -12,7 +12,11 @@
  *                                   one string per index verse, index order:
  *                                   "unit:span unit:span ..."
  *   <i>/<iso>/_fingerprints.txt     each edition's book and chapter text
- *                                   fingerprints
+ *                                   fingerprints; also, as "<dataset>/<layer
+ *                                   id>" lines, the editions that have only a
+ *                                   full-alignment layer
+ *   <i>/<iso>/_editions.json        per edition: its verse map, tokenizer
+ *                                   version and source index
  *   _index/_versification_*.json    verse key → the edition's verse, where
  *                                   they differ (the edition's `verse_map`)
  *
@@ -21,11 +25,10 @@
  * bcv-commons/bibles) must be the one the edition published. Span positions
  * count the verse's words as that same tokenizer cuts them.
  *
- * The verse keys are the source text's numbering. An edition's verse map,
- * named only in the dataset's 4 MB manifest, is kept per edition in
- * config/alignment-editions.json (scripts/update-alignment-editions.mjs);
- * an edition missing there, or made with another tokenizer version, gets
- * no alignment rather than a wrong one.
+ * The verse keys are the source text's numbering. An edition's verse map is
+ * named in its language's `_editions.json`; an edition missing there, or
+ * made with another tokenizer version, gets no alignment rather than a
+ * wrong one.
  *
  * Licence: CC BY 4.0, attribution bcv-commons; the Hebrew and Greek analysis
  * is MACULA (Clear Bible, CC BY 4.0).
@@ -36,9 +39,6 @@ import { fingerprints } from '../sofria/vendor/verse-text/text_fingerprint.mjs';
 import { TOKENIZER_VERSION } from '../sofria/vendor/verse-text/tokenize.js';
 
 export const PART_ALIGNMENTS_URL = 'https://huggingface.co/datasets/bcv-commons/part-alignments/resolve/main';
-/** The frozen compact-alignments' fingerprints: still the only list of the
- *  editions that have a full-alignment layer and no statistical alignment. */
-const COMPACT_META_URL = 'https://huggingface.co/datasets/bcv-commons/compact-alignments-meta/resolve/main';
 /** Hex digits of a chapter fingerprint in `_fingerprints.txt`. */
 const CHAPTER_FP_HEX = 5;
 
@@ -106,9 +106,9 @@ export function parseFingerprints(text: string): LanguageFingerprints {
     return editions;
 }
 
-function fingerprintsAt(base: string, iso: string): Promise<LanguageFingerprints | null> {
-    return cached(`fp:${base}:${iso}`, async () => {
-        const res = await fetch(`${base}/${iso[0]}/${iso}/_fingerprints.txt`);
+function languageFingerprints(iso: string): Promise<LanguageFingerprints | null> {
+    return cached(`fp:${iso}`, async () => {
+        const res = await fetch(`${PART_ALIGNMENTS_URL}/${iso[0]}/${iso}/_fingerprints.txt`);
         return res.ok ? parseFingerprints(await res.text()) : null;
     });
 }
@@ -130,14 +130,16 @@ export async function chapterFingerprint(chapter: number, verses: ChapterVerse[]
 
 // ── Editions ────────────────────────────────────────────────────────────────
 
-interface EditionsTable {
-    maps: string[];
-    /** iso → edition → [verse map, tokenizer version, index folder?] */
-    languages: Record<string, Record<string, [number, number, string?]>>;
-}
+/** A language's `_editions.json`: edition → how to read it. */
+type LanguageEditions = Record<
+    string,
+    { verse_map?: string | null; tokenizer_version?: number; index?: string }
+>;
 
-function editionsTable(): Promise<EditionsTable | null> {
-    return cached('editions', () => getJson<EditionsTable>('/alignment-editions.json'));
+function languageEditions(iso: string): Promise<LanguageEditions | null> {
+    return cached(`editions:${iso}`, () =>
+        getJson<LanguageEditions>(`${PART_ALIGNMENTS_URL}/${iso[0]}/${iso}/_editions.json`)
+    );
 }
 
 export interface PartsEdition {
@@ -162,20 +164,19 @@ export async function findPartsEdition(
     fp: string,
     hint: string | null
 ): Promise<PartsEdition | null> {
-    const [fps, table] = await Promise.all([fingerprintsAt(PART_ALIGNMENTS_URL, iso), editionsTable()]);
-    if (!fps || !table) return null;
-    const known = table.languages[iso] ?? {};
+    const [fps, known] = await Promise.all([languageFingerprints(iso), languageEditions(iso)]);
+    if (!fps || !known) return null;
     const matching: PartsEdition[] = [];
     for (const [edition, books] of fps) {
         const book = books.get(bookCode);
         const row = known[edition];
-        if (book?.chapters.get(chapter) !== fp || !row) continue;
-        if (row[1] !== TOKENIZER_VERSION) continue;
+        if (book?.chapters.get(chapter) !== fp || !row?.verse_map) continue;
+        if (row.tokenizer_version !== TOKENIZER_VERSION) continue;
         matching.push({
             edition,
             file: `${bookCode}_${book.fileHash}.json`,
-            verseMap: table.maps[row[0]],
-            index: row[2] ?? '_index'
+            verseMap: row.verse_map,
+            index: row.index ?? '_index'
         });
     }
     // Editions on another source index (the Hebrew New Testament) last.
@@ -189,15 +190,15 @@ export async function findPartsEdition(
 }
 
 /** The editions with only a full-alignment layer ("<dataset>/<layer id>"
- *  lines of the frozen compact fingerprints) whose text of this chapter is
- *  the one on screen. */
+ *  lines of the language's fingerprints) whose text of this chapter is the
+ *  one on screen. */
 export async function findLayerOnlyEditions(
     iso: string,
     bookCode: string,
     chapter: number,
     fp: string
 ): Promise<Array<{ edition: string; file: string }>> {
-    const fps = await fingerprintsAt(COMPACT_META_URL, iso);
+    const fps = await languageFingerprints(iso);
     const out: Array<{ edition: string; file: string }> = [];
     for (const [edition, books] of fps ?? []) {
         if (!edition.includes('/')) continue;

@@ -150,8 +150,10 @@ describe('getChapterAlignment (verified edition lookup)', () => {
             const extra = more(url);
             if (extra) return extra;
             const dir = `f/${iso}`;
-            if (url === '/alignment-editions.json')
-                return ok({ maps: ['_versification_eng.json'], languages: { [iso]: { [`${iso}_lsg`]: [0, 3], [`${iso}_other`]: [0, 3] } } });
+            if (url.includes(PA) && url.endsWith(`/${dir}/_editions.json`)) {
+                const e = { verse_map: '_versification_eng.json', tokenizer_version: 3, index: '_index' };
+                return ok({ [`${iso}_lsg`]: e, [`${iso}_other`]: e });
+            }
             if (url.includes(PA) && url.endsWith(`/${dir}/_fingerprints.txt`))
                 return ok(`${iso}_other 3JN 11111111 2026-10-12 ${otherFp}\n${iso}_lsg 3JN 6e149a85 2026-10-12 ${lsgFp}\n`);
             if (url.endsWith(`${PA}/_index/3JN_parts.json`)) return ok(parts);
@@ -192,8 +194,8 @@ describe('getChapterAlignment (verified edition lookup)', () => {
 
     it('gives nothing for an edition it has no verse map for', async () => {
         vi.stubGlobal('fetch', async (url: string) =>
-            url === '/alignment-editions.json'
-                ? ok({ maps: [], languages: {} })
+            url.endsWith('/f/fre/_editions.json')
+                ? ok({})
                 : url.endsWith('/f/fre/_fingerprints.txt')
                   ? ok('fre_lsg 3JN 6e149a85 2026-10-12 0848e\n')
                   : { ok: false }
@@ -237,11 +239,11 @@ describe('getChapterAlignment (verified edition lookup)', () => {
         expect(al?.verses.get(2)).toEqual({ compact: '1:0' });
     });
 
-    it('uses a text that only has a full alignment (listed in the compact fingerprints)', async () => {
+    it('uses a text that only has a full alignment (a "<dataset>/<layer id>" line of the fingerprints)', async () => {
         const layerId = 'frg_glt+manual+door43';
         const dataset = 'full-alignments-manual-sa';
         vi.stubGlobal('fetch', async (url: string) => {
-            if (url.includes('compact-alignments-meta') && url.endsWith('/f/frg/_fingerprints.txt'))
+            if (url.includes(PA) && url.endsWith('/f/frg/_fingerprints.txt'))
                 return ok(`${dataset}/${layerId} 3JN 6e149a85 2026-10-16 0848e\n`);
             if (url.endsWith(`${PA}/_index/3JN_parts.json`)) return ok(parts);
             if (url.includes(`/bcv-commons/${dataset}/resolve/main/manifest.json`))
@@ -258,7 +260,7 @@ describe('getChapterAlignment (verified edition lookup)', () => {
 
     it('ignores a layer-only line from a dataset we do not use', async () => {
         vi.stubGlobal('fetch', async (url: string) =>
-            url.endsWith('/f/frh/_fingerprints.txt') && url.includes('compact-alignments-meta')
+            url.endsWith('/f/frh/_fingerprints.txt') && url.includes(PA)
                 ? ok('some-other-dataset/x+manual+y 3JN 6e149a85 2026-10-16 0848e\n')
                 : { ok: false }
         );

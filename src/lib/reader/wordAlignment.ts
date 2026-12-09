@@ -234,8 +234,8 @@ export interface ChapterAlignment {
  * theirs, the edition's verse map applied. A full alignment of that same
  * text (hand-made where one exists) replaces it verse by verse: same shape,
  * function words in its `.meta.json` `fn` channel. Some texts have only a
- * full alignment (Finnish HELFI, the Door43 GLTs); the frozen
- * compact-alignments fingerprints are still where those are listed.
+ * full alignment (Finnish HELFI, the Door43 GLTs); part-alignments'
+ * fingerprints list those too, as "<dataset>/<layer id>" lines.
  */
 export async function getChapterAlignment(
     iso: string,

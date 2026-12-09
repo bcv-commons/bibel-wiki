@@ -12,7 +12,6 @@
     "fetch:data": "node scripts/fetch-data.mjs",
     "update-pkf-langs": "node scripts/update-pkf-langs.mjs",
     "update-country-languages": "node scripts/update-country-languages.mjs",
-    "update-alignment-editions": "node scripts/update-alignment-editions.mjs",
     "sync:sofria": "node scripts/sync-sofria-render.mjs",
     "prebuild": "node scripts/fetch-data.mjs",
     "build": "astro build",
