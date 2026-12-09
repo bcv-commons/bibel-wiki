@@ -49,11 +49,15 @@ also_languages = ["en"]
 # Bibles that also get the notes worded in a close language, where there are
 # none in their own: the Bible's language (three-letter, as in its address)
 # and the notes' languages (two-letter), nearest first. Danish notes read
-# well beside a Norwegian Bible.
+# well beside a Norwegian Bible. A draft text (config/drafts.toml) goes by
+# its language's code.
 [near_languages]
 nor = ["da"]
 nob = ["da"]
 nno = ["da"]
+# Bernese Swiss German and Palatine German (the Tanakh drafts): German notes.
+gsw = ["de"]
+pfl = ["de"]
 
 # Collections shown or not in every preset, by the collection's key (the
 # last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).
