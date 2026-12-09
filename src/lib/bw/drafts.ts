@@ -405,6 +405,13 @@ export function parseUnits(text: string): Map<number, Map<string, number | null>
  * words before it that are linked to nothing (an article, a particle), as
  * far as punctuation. Lines the alignment can't place are left out (the
  * verse then runs on); a chapter with no alignment is prose.
+ *
+ * The lines are keyed by the English (BSB) line breaks, and a translation
+ * orders its words otherwise, so a line found that way may begin
+ * mid-phrase. Each verse's lines are then moved to the nearest places a line
+ * can begin (the verse's start, a clause's start, the word after
+ * punctuation), keeping their order, at the least distance overall
+ * (`snapLines`).
  */
 export function poetryLayout(
   lines: Array<[string, number, string]>,
@@ -466,7 +473,60 @@ export function poetryLayout(
     list.push({ at, level })
     out.set(verse, list)
   }
-  for (const list of out.values()) list.sort((a, b) => a.at - b.at)
+  for (const [verse, list] of out) {
+    list.sort((a, b) => a.at - b.at)
+    const text = align.texts.get(verse) ?? ""
+    out.set(verse, snapLines(list, lineStarts(text, units?.get(verse))))
+  }
+  return out
+}
+
+/** The tokens of a verse a line may begin at: its first, each clause's
+ *  first, and each one after punctuation. */
+export function lineStarts(text: string, units?: Map<string, number | null>): number[] {
+  const offsets = tokenOffsets(text)
+  const at = new Set<number>([0])
+  for (const first of units?.values() ?? []) if (first != null && first < offsets.length) at.add(first)
+  for (let i = 1; i < offsets.length; i++) {
+    if (/[,;:.!?·]/.test(text.slice(offsets[i - 1], offsets[i]).replace(/^[\p{L}\p{M}]+/u, ""))) at.add(i)
+  }
+  return [...at].sort((a, b) => a - b)
+}
+
+/** Move each line to one of `starts`, in order, each to a different one,
+ *  at the least total distance. Lines beyond the starts there are keep
+ *  their own place. */
+export function snapLines(
+  lines: Array<{ at: number; level: number }>,
+  starts: number[],
+): Array<{ at: number; level: number }> {
+  const k = lines.length
+  const m = starts.length
+  if (!k || m < k) return lines
+  // best[i][j]: least cost of lines 0..i with line i at starts[j].
+  const best: number[][] = Array.from({ length: k }, () => new Array(m).fill(Infinity))
+  const from: number[][] = Array.from({ length: k }, () => new Array(m).fill(-1))
+  for (let j = 0; j < m; j++) best[0][j] = Math.abs(lines[0].at - starts[j])
+  for (let i = 1; i < k; i++) {
+    let low = Infinity
+    let lowAt = -1
+    for (let j = 1; j < m; j++) {
+      if (best[i - 1][j - 1] < low) {
+        low = best[i - 1][j - 1]
+        lowAt = j - 1
+      }
+      if (low < Infinity) {
+        best[i][j] = low + Math.abs(lines[i].at - starts[j])
+        from[i][j] = lowAt
+      }
+    }
+  }
+  let j = best[k - 1].indexOf(Math.min(...best[k - 1]))
+  const out = new Array<{ at: number; level: number }>(k)
+  for (let i = k - 1; i >= 0; i--) {
+    out[i] = { at: starts[j], level: lines[i].level }
+    j = from[i][j]
+  }
   return out
 }
 

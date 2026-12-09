@@ -141,6 +141,24 @@ describe("a draft's poetry", () => {
     ])
   })
 
+  it("moves lines to where a line can begin, in order", async () => {
+    const { lineStarts, snapLines } = await import("./drafts")
+    // Psalm 23:2 in Bernese: the lines found at "la" (6) and "füert" (12).
+    const text = "Uf grüene Weide lat er mi la lige, a ds stille Wasser füert er mi."
+    const starts = lineStarts(text, new Map([["a", 0], ["b", 8]]))
+    expect(starts).toEqual([0, 8])
+    expect(snapLines([{ at: 6, level: 1 }, { at: 12, level: 2 }], starts)).toEqual([
+      { at: 0, level: 1 },
+      { at: 8, level: 2 },
+    ])
+    // 23:1: found at "Hirt" (8) and "nüüt" (11); begins at 4 and 9.
+    const v1 = "E Psalm vom David. Der HERR isch my Hirt, mir fählt nüüt."
+    expect(snapLines([{ at: 8, level: 1 }, { at: 11, level: 2 }], lineStarts(v1))).toEqual([
+      { at: 4, level: 1 },
+      { at: 9, level: 2 },
+    ])
+  })
+
   it("renders one paragraph a line, prose where there are none", async () => {
     const parsed = parseDraftChapter("# T\n## H\n23:1\tE Psalm. Der HERR isch my Hirt, mir fählt nüüt.\n23:2\tProsa.\n")
     const layout = new Map([[1, [{ at: 2, level: 1 }, { at: 7, level: 2 }]]])
