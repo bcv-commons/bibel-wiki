@@ -141,6 +141,10 @@ describe('getChapterAlignment (verified edition lookup)', () => {
         '3JN 1:2': { units: [['640010020011', 'stem', 'c', 0], ['640010020021', 'stem', 'd', 1]], tokens: [['64001002001', '3', 1, 0], ['64001002002', '4', 1, 1]] }
     };
     const PA = 'bcv-commons/part-alignments/resolve/main';
+    // The index as published since 2026-12-10: tokens and each unit's token.
+    const split = Object.fromEntries(
+        Object.entries(parts).map(([k, v]) => [k, { tokens: v.tokens, unit_token: v.units.map((u) => u[3]) }])
+    );
     const ok = (body: unknown) => ({ ok: true, json: async () => body, text: async () => String(body) });
 
     function stubHub(iso: string, lsgFp: string, otherFp = '99999', more: (url: string) => unknown = () => null) {
@@ -156,7 +160,7 @@ describe('getChapterAlignment (verified edition lookup)', () => {
             }
             if (url.includes(PA) && url.endsWith(`/${dir}/_fingerprints.txt`))
                 return ok(`${iso}_other 3JN 11111111 2026-10-12 ${otherFp}\n${iso}_lsg 3JN 6e149a85 2026-10-12 ${lsgFp}\n`);
-            if (url.endsWith(`${PA}/_index/3JN_parts.json`)) return ok(parts);
+            if (url.endsWith(`${PA}/_index/3JN.json`)) return ok(split);
             if (url.endsWith(`${PA}/_index/_versification_eng.json`)) return ok({ map: {} });
             if (url.endsWith(`${PA}/${dir}/${iso}_lsg/3JN_6e149a85.json`)) return ok(['0:1', '1:0']);
             if (url.endsWith(`${PA}/${dir}/${iso}_other/3JN_11111111.json`)) return ok(['9:9', '9:9']);
@@ -245,7 +249,7 @@ describe('getChapterAlignment (verified edition lookup)', () => {
         vi.stubGlobal('fetch', async (url: string) => {
             if (url.includes(PA) && url.endsWith('/f/frg/_fingerprints.txt'))
                 return ok(`${dataset}/${layerId} 3JN 6e149a85 2026-10-16 0848e\n`);
-            if (url.endsWith(`${PA}/_index/3JN_parts.json`)) return ok(parts);
+            if (url.endsWith(`${PA}/_index/3JN.json`)) return ok(split);
             if (url.includes(`/bcv-commons/${dataset}/resolve/main/manifest.json`))
                 return ok({ languages: { frg: { layers: { [layerId]: { edition: 'frg_glt', source: 'door43', license: 'CC-BY-SA-4.0', books: { '3JN': '3JN_6e149a85.json' } } } } } });
             if (url.endsWith(`/${dataset}/resolve/main/f/frg/${layerId}/3JN_6e149a85.json`)) return ok(['0:1', '1:0']);
@@ -270,5 +274,27 @@ describe('getChapterAlignment (verified edition lookup)', () => {
     it('gives nothing when no edition has exactly our text', async () => {
         stubHub('frc', 'fffff');
         expect(await (await fresh()).getChapterAlignment('frc', lsg, 'lsg', 64, 1)).toBeNull();
+    });
+});
+
+describe('the split parts index (2026-12-10)', () => {
+    it('folds to the same words as the one-file index', async () => {
+        const { fromSplitIndex, foldWords, parseLinks } = await import('./partAlignments');
+        const old = {
+            units: [
+                ['430010010011', 'particle', 'Ἐν', 0],
+                ['430010010021', 'stem', 'ἀρχ', 1],
+                ['430010010022', 'ending', 'ῇ', 1]
+            ] as [string, string, string, number][],
+            tokens: [
+                ['43001001001', 'G1722', 0, 0],
+                ['43001001002', 'G746', 1, 1]
+            ] as [string, string, number, number][]
+        };
+        const split = fromSplitIndex({ 'JHN 1:1': { tokens: old.tokens, unit_token: [0, 1, 1] } })!;
+        const links = parseLinks('0:0 1:1 2:2');
+        const v = (source: typeof old) => ({ key: 'JHN 1:1', position: 0, source, links });
+        expect(foldWords(v(split['JHN 1:1']))).toEqual(foldWords(v(old)));
+        expect(fromSplitIndex({ 'JHN 1:1': { tokens: [] } as never })).toBeNull();
     });
 });

@@ -5,9 +5,15 @@
  * translation. It replaces compact-alignments, frozen since 2026-11-23.
  * Card: https://huggingface.co/datasets/bcv-commons/part-alignments
  *
- *   _index/<BOOK>_parts.json        per verse key ("JOS 1:1"): units [part id,
- *                                   kind, text, token] and tokens [word id,
- *                                   lexeme, content, carrier unit]
+ *   _index/<BOOK>.json              per verse key ("JOS 1:1"): tokens [word
+ *                                   id, lexeme, content, carrier unit] and
+ *                                   unit_token (each unit's token); the
+ *                                   units' kinds and letters are in
+ *                                   <BOOK>_units.json, which the reader
+ *                                   doesn't need (it folds parts to words)
+ *   _index/<BOOK>_parts.json        the same in one file, up to 2026-12-09:
+ *                                   read, pinned, where <BOOK>.json is not
+ *                                   there yet
  *   <i>/<iso>/<edition>/<BOOK>_<fp8>.json
  *                                   one string per index verse, index order:
  *                                   "unit:span unit:span ..."
@@ -208,12 +214,41 @@ export async function findLayerOnlyEditions(
     return out;
 }
 
-/** A book's source index (`_index/<BOOK>_parts.json`), shared by every
- *  edition on that index. */
+/** The last revision with the old one-file index (`<BOOK>_parts.json`),
+ *  before it was split (2026-12-10). */
+const OLD_INDEX_REVISION = 'ba87e308bbcb58e8a51f563c9b6faa933e939156';
+
+/** One verse of the new index (`<BOOK>.json`). */
+interface SplitIndexVerse {
+    tokens: PartToken[];
+    unit_token: number[];
+}
+
+/** The new index in the reader's shape: each unit is known by its token
+ *  only, which is all folding to words needs (unit ids, kinds and letters
+ *  stay in `<BOOK>_units.json`). Null when it isn't in that layout. */
+export function fromSplitIndex(raw: Record<string, SplitIndexVerse> | null): PartsIndex | null {
+    if (!raw) return null;
+    const out: PartsIndex = {};
+    for (const [key, v] of Object.entries(raw)) {
+        if (!Array.isArray(v?.tokens) || !Array.isArray(v?.unit_token)) return null;
+        out[key] = { tokens: v.tokens, units: v.unit_token.map((t): PartUnit => ['', '', '', t]) };
+    }
+    return out;
+}
+
+/** A book's source index, shared by every edition on that index: the split
+ *  layout's `<BOOK>.json`, else the old `<BOOK>_parts.json` (pinned). */
 export function partsIndex(bookCode: string, index = '_index'): Promise<PartsIndex | null> {
-    return cached(`index:${index}:${bookCode}`, () =>
-        getJson<PartsIndex>(`${PART_ALIGNMENTS_URL}/${index}/${bookCode}_parts.json`)
-    );
+    return cached(`index:${index}:${bookCode}`, async () => {
+        const split = fromSplitIndex(
+            await getJson<Record<string, SplitIndexVerse>>(`${PART_ALIGNMENTS_URL}/${index}/${bookCode}.json`).catch(() => null)
+        );
+        if (split) return split;
+        return getJson<PartsIndex>(
+            `${PART_ALIGNMENTS_URL.replace(/\/resolve\/main$/, `/resolve/${OLD_INDEX_REVISION}`)}/${index}/${bookCode}_parts.json`
+        );
+    });
 }
 
 function verseMapFile(name: string): Promise<Record<string, string> | null> {
