@@ -150,6 +150,7 @@ export const sw = {
     draftTitle: "Rasimu",
     draftWarning: "Maandishi haya ni rasimu. Hayajakaguliwa na yanaweza kuwa na makosa.",
     draftPartial: "Ni mistari hii tu iliyoandikwa hadi sasa",
+    draftReview: "Saidia kupitia sura hii",
     noChapters: "hakuna sura",
     chaptersShort: "sura",
     prevChapter: "Sura iliyotangulia",

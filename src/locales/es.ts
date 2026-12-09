@@ -150,6 +150,7 @@ export const es = {
     draftTitle: "Borrador",
     draftWarning: "Este texto es un borrador. No ha sido revisado y puede contener errores.",
     draftPartial: "Por ahora solo están redactados estos versículos",
+    draftReview: "Ayuda a revisar este capítulo",
     noChapters: "sin capítulos",
     chaptersShort: "cap.",
     prevChapter: "Capítulo anterior",

@@ -51,6 +51,7 @@
  */
 
 import { getBookById, type Book } from '../bw/bible-books';
+import { draftFor, fetchDraftAlignment } from '../bw/drafts';
 import type { ChapterVerse } from '../sofria';
 import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
 import {
@@ -196,6 +197,7 @@ const LAYER_SOURCES: Record<string, string> = {
     'bsb-tables': 'Berean Standard Bible translation tables',
     helfi: 'HELFI, University of Helsinki',
     sword: 'SWORD',
+    'global-tanakh': 'Global Tanakh drafts (CC0)',
     door43: 'unfoldingWord® / Door43 contributors'
 };
 
@@ -205,6 +207,9 @@ export function layerCredit(layer: AlignmentLayer): string {
     // "CC-BY-SA-4.0" -> "CC BY-SA 4.0"
     const name = layer.license?.replace(/^CC-/, 'CC ').replace(/-(\d)/, ' $1');
     const license = name && layer.license !== 'Public Domain' ? ` (${name})` : '';
+    // A draft's alignment is the draft's own, made with it by script and
+    // agents and reviewed with the text: no model check to speak of.
+    if (layer.source === 'global-tanakh') return who;
     return layer.kind === 'llm' ? `${who}, model-checked` : `${who}${license}`;
 }
 
@@ -247,6 +252,28 @@ export async function getChapterAlignment(
     const book: Book | undefined = getBookById(bookId);
     if (!book) return null;
     const bookCode = book.code;
+
+    // A draft text (drafts.ts) brings its own alignment, made for exactly
+    // its text: the `.align` beside the chapter, checked against the text by
+    // its checksum, and each verse against the text on screen.
+    const draft = draftFor(iso);
+    if (draft) {
+        const al = await fetchDraftAlignment(draft, bookCode, chapter);
+        if (!al) return null;
+        const shown = new Map(verses.filter((v) => v.num != null).map((v) => [v.num!, v.text.trim()]));
+        const result = new Map<number, VerseAlignment>();
+        for (const [verse, links] of al.verses) {
+            if (shown.get(verse) === al.texts.get(verse)) result.set(verse, links);
+        }
+        if (!result.size) return null;
+        // Made by people throughout, else by script and agents.
+        const kind = al.profiles.length && al.profiles.every((p) => p.includes('h')) ? 'manual' : 'llm';
+        return {
+            verses: result,
+            edition: draft.code,
+            layer: { id: `${draft.code}+${kind}+global-tanakh`, kind, source: 'global-tanakh', license: 'CC0-1.0' }
+        };
+    }
 
     const parts = await getChapterParts(iso, bookCode, chapter, verses, hint);
     if (parts) {

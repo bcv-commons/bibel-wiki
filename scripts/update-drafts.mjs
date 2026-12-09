@@ -37,7 +37,7 @@ export function bookNameOf(title) {
   return (t.includes(",") ? t.replace(/,[^,]*$/, "") : t.replace(/\s+\d+\s*$/, "")).trim()
 }
 
-async function readDraft({ repo, branch = "main", code }) {
+async function readDraft({ repo, branch = "main", code, review }) {
   const name = repo.split("/")[1]
   const raw = `https://raw.githubusercontent.com/${repo}/${branch}`
   const [tree, language] = await Promise.all([
@@ -71,6 +71,7 @@ async function readDraft({ repo, branch = "main", code }) {
       name: language.name,
       native: language.native ?? language.name,
       draftWord,
+      review: review ? review.replaceAll("{repo}", name) : null,
       books,
     },
   ]
@@ -83,12 +84,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const editions = {}
   for (const d of config.draft ?? []) {
     try {
-      const [code, entry] = await readDraft(d)
+      const [code, entry] = await readDraft({ review: config.review, ...d })
       editions[code] = entry
       const n = Object.values(entry.books).reduce((s, b) => s + b.chapters.length, 0)
       console.log(`  ✓ ${code}: ${Object.keys(entry.books).length} books, ${n} chapters`)
     } catch (e) {
       const kept = Object.entries(before.editions ?? {}).find(([, v]) => v.repo === d.repo)
+      if (kept && config.review) kept[1].review = (d.review ?? config.review).replaceAll("{repo}", d.repo.split("/")[1])
       if (kept) editions[kept[0]] = kept[1]
       console.warn(`  ! ${d.repo}: ${e.message}${kept ? " (kept as it was)" : " (left out)"}`)
     }

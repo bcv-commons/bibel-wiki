@@ -152,6 +152,7 @@ export const fr = {
     draftTitle: "Brouillon",
     draftWarning: "Ce texte est un brouillon. Il n’a pas été vérifié et peut contenir des erreurs.",
     draftPartial: "Seuls ces versets sont rédigés pour l’instant",
+    draftReview: "Aider à relire ce chapitre",
     noChapters: "aucun chapitre",
     chaptersShort: "ch.",
     prevChapter: "Chapitre précédent",

@@ -10,7 +10,7 @@
         type PinchCustomEvent
     } from 'svelte-gestures';
     import { chapterCount, chapterNumbers, nearestChapter, type Catalog, type CatalogDoc } from './catalog';
-    import { draftFor, draftNames, fetchDraftChapter, type DraftStatus } from '../bw/drafts';
+    import { draftFor, draftNames, draftReviewUrl, fetchDraftChapter, type DraftStatus } from '../bw/drafts';
     import { loadReaderCatalog } from './readerCatalog';
     import { loadDocSet, isLoaded } from './store';
     import { renderChapterHtml, injectPlacementVideos, verseLabelIncludes, verseLabelStart, chapterVerses, type ChapterVerse, type RenderResult } from '../sofria';
@@ -1091,6 +1091,17 @@
                                 <dd>{f.value}</dd>
                             {/each}
                         </dl>
+                        {#if currentBook && draftReviewUrl(draft, currentBook.bookCode, currentChapter)}
+                            <a
+                                class="reader-draft-review"
+                                lang={uiLang}
+                                href={draftReviewUrl(draft, currentBook.bookCode, currentChapter)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                {tr('draftReview')} ↗
+                            </a>
+                        {/if}
                     </details>
                 {/if}
             </div>

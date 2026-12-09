@@ -14,6 +14,10 @@
  *   <BOOK>/<BOOK>_<CCC>.md    front matter (book, chapter, status, partial),
  *                             "# title", "## heading" lines, and one verse a
  *                             line: "chapter:verse<TAB>text"
+ *   <BOOK>/<BOOK>_<CCC>.align its word alignment to the Hebrew, a row a
+ *                             verse: "verse<TAB>content links<TAB>function
+ *                             links<TAB>profile"; "# text <sha256>" of the
+ *                             .md's verse lines, so a stale one is refused
  *
  * The format is the repositories' FORMAT.md.
  */
@@ -33,6 +37,8 @@ export interface DraftEdition {
   native: string
   /** "Draft" in the language (the chapters' own maturity word), if known. */
   draftWord: string | null
+  /** Where a chapter is reviewed, "{book}" and "{chapter}" to fill in. */
+  review: string | null
   books: Record<string, { name: string; chapters: number[] }>
 }
 
@@ -158,26 +164,103 @@ export function draftChapterUrl(d: DraftEdition, book: string, chapter: number):
   return `https://raw.githubusercontent.com/${d.repo}/${d.branch}/${book}/${book}_${String(chapter).padStart(3, "0")}.md`
 }
 
-/** Where people read and review the chapter. */
+/** The chapter in the review site, where anyone can help review it. */
+export function draftReviewUrl(d: DraftEdition, book: string, chapter: number): string | null {
+  return d.review ? d.review.replaceAll("{book}", book).replaceAll("{chapter}", String(chapter)) : null
+}
+
+/** Where people read the chapter's file. */
 export function draftChapterPage(d: DraftEdition, book: string, chapter: number): string {
   return `https://github.com/${d.repo}/blob/${d.branch}/${book}/${book}_${String(chapter).padStart(3, "0")}.md`
 }
 
-const chapterCache = new Map<string, Promise<DraftChapter | null>>()
+const textCache = new Map<string, Promise<string | null>>()
 
-/** One chapter of a draft, or null when it isn't drafted (yet). */
-export function fetchDraftChapter(d: DraftEdition, book: string, chapter: number): Promise<DraftChapter | null> {
-  const url = draftChapterUrl(d, book, chapter)
-  let p = chapterCache.get(url)
+/** A file of a draft repository as text, once per visit; null when it
+ *  isn't there. */
+function fetchText(url: string): Promise<string | null> {
+  let p = textCache.get(url)
   if (!p) {
     p = fetch(url)
       .then((r) => (r.ok ? r.text() : null))
-      .then((md) => {
-        const parsed = md ? parseDraftChapter(md) : null
-        return parsed?.lines.some((l) => "verse" in l) ? parsed : null
-      })
       .catch(() => null)
-    chapterCache.set(url, p)
+    textCache.set(url, p)
+  }
+  return p
+}
+
+/** One chapter of a draft, or null when it isn't drafted (yet). */
+export async function fetchDraftChapter(d: DraftEdition, book: string, chapter: number): Promise<DraftChapter | null> {
+  const md = await fetchText(draftChapterUrl(d, book, chapter))
+  const parsed = md ? parseDraftChapter(md) : null
+  return parsed?.lines.some((l) => "verse" in l) ? parsed : null
+}
+
+// ── Its alignment ──────────────────────────────────────────────────────────
+
+/** One verse's links, in the shape the parallel view reads
+ *  (wordAlignment.ts VerseAlignment): content links by the Hebrew content
+ *  word's ordinal, function links by the function word's. The ordinals are
+ *  the same as part-alignments' (one MACULA index). */
+export interface DraftVerseAlignment {
+  compact: string
+  fn?: string
+}
+
+export interface DraftAlignment {
+  /** Verse number → its links. */
+  verses: Map<number, DraftVerseAlignment>
+  /** Verse number → its verse text, as the alignment counts its words. */
+  texts: Map<number, string>
+  /** The profile letters of every verse: a script, b agent, h a person,
+   *  j a model's judgement, s moved after an edit (unchecked). */
+  profiles: string[]
+}
+
+/** The `# text` checksum of a chapter: SHA-256 of its verse lines as
+ *  "chapter:verse:text", joined by newlines (FORMAT.md section 2). */
+async function textHash(md: string): Promise<string | null> {
+  if (typeof crypto === "undefined" || !crypto.subtle) return null
+  const lines = md
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((l) => /^\d+:\d+[a-z]?\t/.test(l))
+    .map((l) => l.replace("\t", ":"))
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lines.join("\n")))
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+/** Parse an `.align` against its `.md`: null when either is missing or the
+ *  alignment was made for another version of the text. */
+export async function parseDraftAlignment(md: string, align: string): Promise<DraftAlignment | null> {
+  const want = /^# text ([0-9a-f]{64})\s*$/m.exec(align)?.[1]
+  if (!want || (await textHash(md)) !== want) return null
+  const texts = new Map<number, string>()
+  for (const line of parseDraftChapter(md).lines) if ("verse" in line) texts.set(parseInt(line.verse, 10), line.text)
+  const verses = new Map<number, DraftVerseAlignment>()
+  const profiles: string[] = []
+  for (const row of align.split("\n")) {
+    if (!row || row.startsWith("#")) continue
+    const [verse, main = "", fn = "", profile = ""] = row.split("\t")
+    const n = parseInt(verse, 10)
+    if (!Number.isFinite(n) || !texts.has(n)) continue
+    verses.set(n, fn.trim() ? { compact: main.trim(), fn: fn.trim() } : { compact: main.trim() })
+    if (profile.trim()) profiles.push(profile.trim())
+  }
+  return { verses, texts, profiles }
+}
+
+const alignCache = new Map<string, Promise<DraftAlignment | null>>()
+
+/** A chapter's alignment, when the draft has one for exactly its text. */
+export function fetchDraftAlignment(d: DraftEdition, book: string, chapter: number): Promise<DraftAlignment | null> {
+  const url = draftChapterUrl(d, book, chapter)
+  let p = alignCache.get(url)
+  if (!p) {
+    p = Promise.all([fetchText(url), fetchText(url.replace(/\.md$/, ".align"))])
+      .then(([md, align]) => (md && align ? parseDraftAlignment(md, align) : null))
+      .catch(() => null)
+    alignCache.set(url, p)
   }
   return p
 }

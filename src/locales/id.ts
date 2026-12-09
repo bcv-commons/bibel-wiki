@@ -143,6 +143,7 @@ export const id = {
     draftTitle: "Draf",
     draftWarning: "Teks ini masih draf. Belum diperiksa dan mungkin mengandung kesalahan.",
     draftPartial: "Baru ayat-ayat ini yang sudah didraf",
+    draftReview: "Bantu tinjau pasal ini",
     noChapters: "tanpa pasal",
     chaptersShort: "ps.",
     prevChapter: "Pasal sebelumnya",

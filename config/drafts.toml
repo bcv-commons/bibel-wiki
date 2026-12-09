@@ -11,11 +11,17 @@
 # which writes src/data/draft-editions.json. To add a language, add its
 # repository below.
 #
-# Fields:
+# Where people review a draft: the address of one chapter in the review
+# site, {repo} being the repository's name (gsw-be), {book} the book code
+# (GEN) and {chapter} its number. The reader's draft warning links to it.
+review = "https://review.bibel.wiki/edit/{repo}/{book}/{chapter}"
+
+# Fields, per draft:
 #   repo     owner/name on GitHub
 #   branch   "main" (the working text, default) or "approved"
 #   code     the entry's code in addresses (/dan-x-tanakh/b/gen/20);
 #            default: <repository name>-x-tanakh
+#   review   this draft's review address, when not the one above
 
 [[draft]]
 repo = "global-tanakh/gsw-be"

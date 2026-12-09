@@ -142,6 +142,7 @@ export const zh = {
     draftTitle: "草稿",
     draftWarning: "本文为草稿，尚未经过审校，可能有错误。",
     draftPartial: "目前只起草了这些经节",
+    draftReview: "帮助审校本章",
     noChapters: "没有章节",
     chaptersShort: "章",
     prevChapter: "上一章",

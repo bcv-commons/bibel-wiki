@@ -142,6 +142,7 @@ export const ar = {
     draftTitle: "مسودة",
     draftWarning: "هذا النص مسودة. لم تتم مراجعته وقد يحتوي على أخطاء.",
     draftPartial: "هذه الآيات فقط هي المُعدّة حتى الآن",
+    draftReview: "ساعد في مراجعة هذا الأصحاح",
     noChapters: "لا توجد إصحاحات",
     chaptersShort: "إص.",
     prevChapter: "الإصحاح السابق",

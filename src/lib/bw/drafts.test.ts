@@ -81,3 +81,28 @@ describe("addresses of an entry with a suffix", () => {
     expect(isReaderPath("/settings/notes")).toBe(false)
   })
 })
+
+describe("a draft's alignment", () => {
+  const md = "---\nbook: GEN\nchapter: 1\n---\n# T\n\n## H\n1:1\tAm Aafang het Gott\n1:2\tD Ärde\n"
+  const hash = async (s: string) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+
+  it("is read when its checksum is the text's", async () => {
+    const { parseDraftAlignment } = await import("./drafts")
+    const sum = await hash("1:1:Am Aafang het Gott\n1:2:D Ärde")
+    const al = await parseDraftAlignment(md, `# full alignment\n# text ${sum}\n1\t0:1 1:3\t2:0\ta\n2\t0:1 !1\t\tb\n`)
+    expect(al?.verses.get(1)).toEqual({ compact: "0:1 1:3", fn: "2:0" })
+    expect(al?.verses.get(2)).toEqual({ compact: "0:1 !1" })
+    expect(al?.texts.get(2)).toBe("D Ärde")
+    expect(al?.profiles).toEqual(["a", "b"])
+  })
+
+  it("is refused when the text has changed since", async () => {
+    const { parseDraftAlignment } = await import("./drafts")
+    const sum = await hash("1:1:Am Aafang het Gott\n1:2:D Ärde (old)")
+    expect(await parseDraftAlignment(md, `# text ${sum}\n1\t0:1\t\ta\n`)).toBeNull()
+    expect(await parseDraftAlignment(md, "1\t0:1\t\ta\n")).toBeNull()
+  })
+})

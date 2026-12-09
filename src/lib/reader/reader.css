@@ -573,3 +573,17 @@ html[data-ui-level="2"] .reader-audio-bottom {
 .reader-draft-warning dd {
     margin: 0;
 }
+.reader-draft-review {
+    display: inline-block;
+    margin-top: 0.6rem;
+    padding: 0.45rem 0.9rem;
+    font-weight: 600;
+    color: #fff;
+    background: #8a5a00;
+    border-radius: 999px;
+    text-decoration: none;
+}
+.reader-draft-review:hover,
+.reader-draft-review:focus-visible {
+    background: #6b4500;
+}

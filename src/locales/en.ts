@@ -150,6 +150,7 @@ export const en = {
     draftTitle: "Draft",
     draftWarning: "This text is a draft. It has not been checked and may contain errors.",
     draftPartial: "Only these verses are drafted so far",
+    draftReview: "Help review this chapter",
     noChapters: "no chapters",
     chaptersShort: "ch.",
     prevChapter: "Previous chapter",

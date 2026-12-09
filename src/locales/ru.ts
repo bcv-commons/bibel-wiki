@@ -143,6 +143,7 @@ export const ru = {
     draftTitle: "Черновик",
     draftWarning: "Этот текст — черновик. Он не проверен и может содержать ошибки.",
     draftPartial: "Пока готовы только эти стихи",
+    draftReview: "Помочь проверить эту главу",
     noChapters: "нет глав",
     chaptersShort: "гл.",
     prevChapter: "Предыдущая глава",
