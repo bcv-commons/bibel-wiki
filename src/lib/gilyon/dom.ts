@@ -375,8 +375,10 @@ function togglePanel(mark: HTMLElement, root: HTMLElement): void {
     panel.className = 'gil-panel';
     panel.dataset.gilFor = key;
     panel.innerHTML = groupsHtml(items, readerView()!, false);
-    // Under the paragraph, after any panel already open there.
-    let after: Element = blockOf(mark, root);
+    // Right after the verse, so it opens where it was asked for: a
+    // paragraph may run for a whole section (a draft's prose). After any
+    // panel already open there.
+    let after: Element = mark.closest('.seltxt') ?? blockOf(mark, root);
     while (after.nextElementSibling?.classList.contains('gil-panel')) after = after.nextElementSibling;
     after.after(panel);
     mark.setAttribute('aria-expanded', 'true');
