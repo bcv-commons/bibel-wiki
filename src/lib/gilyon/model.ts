@@ -95,6 +95,13 @@ export interface GilyonItem {
     /** A person, place or speaker's name, in the language chosen. */
     label: string | null;
     selectorType: string;
+    /** The selector's source word ids: Words' words, Range's first and last,
+     *  Point's after and before. */
+    sourceIds: { words?: string[]; first?: string; last?: string; after?: string; before?: string };
+    /** Where it sits in the translation on screen, when an alignment places
+     *  it there (anchor.ts): the verse and the word positions in it (a
+     *  Point: the words it follows). */
+    placed?: { verse: number; positions: number[]; point: boolean };
     anchoring: { status: string; tier?: string; method?: string };
     /** The collection wants it shown in the text itself (presentation). */
     inline: boolean;
@@ -176,6 +183,14 @@ export function toItems(
             refs,
             label: pickLabel(named?.label, lang),
             selectorType: sel.type,
+            sourceIds:
+                sel.type === 'Words'
+                    ? { words: sel.words ?? [] }
+                    : sel.type === 'Range'
+                      ? { first: sel.first, last: sel.last }
+                      : sel.type === 'Point'
+                        ? { after: sel.after, before: sel.before }
+                        : {},
             anchoring: {
                 status: a.target.anchoring?.status ?? 'authored',
                 tier: a.target.anchoring?.tier,

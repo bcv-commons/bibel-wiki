@@ -166,3 +166,34 @@
     margin: 0;
     font-size: 0.9em;
 }
+
+/* Words an annotation is on (alignment, src/lib/gilyon/words.ts): shown
+   while their verse's panel is open; the one pointed out stronger. */
+.reader-root .gil-w.gil-on {
+    text-decoration: underline dotted var(--gil-accent, #2f6fb0);
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+.reader-root .gil-w.gil-focus {
+    background: color-mix(in srgb, var(--gil-accent, #2f6fb0) 18%, transparent);
+    border-radius: 0.2em;
+    text-decoration-style: solid;
+}
+.reader-root .gil-panel [data-gil-item] {
+    cursor: pointer;
+    border-radius: 0.3em;
+    transition: background 150ms ease;
+}
+.reader-root .gil-panel .gil-item.gil-focus,
+.reader-root .gil-panel .gil-name.gil-focus {
+    background: color-mix(in srgb, var(--gil-accent, #2f6fb0) 14%, transparent);
+}
+.reader-root .gil-tw {
+    font-weight: 600;
+    margin-inline-end: 0.35em;
+}
+.reader-root .gil-tw + .gil-words {
+    font-size: 0.95em;
+    opacity: 0.7;
+}

@@ -1,7 +1,7 @@
 {
   "repo": "bcv-commons/bibles",
-  "commit": "172f53bbf3d0c9a01857a2813253eb6a398cb4b4",
-  "fetchedAt": "2026-10-21",
+  "commit": "c6c33bb8595c0fa8e9906afd9ab02666a11d0ae1",
+  "fetchedAt": "2026-12-09",
   "files": {
     "render.js": {
       "upstream": "tools/sofria-render/src/render.js",
@@ -29,11 +29,11 @@
     },
     "verse-text/tokenize.js": {
       "upstream": "tools/verse-text/js/tokenize.js",
-      "sha256": "667cf0ff0e68556391f3640ddaa644cdca6271258e24af42026720e84c44edf9"
+      "sha256": "ab333dee83cac25ef4e92938218bd928636726e75401f1c376282b7887b7c87d"
     },
     "verse-text/text_fingerprint.mjs": {
       "upstream": "tools/verse-text/js/text_fingerprint.mjs",
-      "sha256": "643822fff5adff7c4ee265b6afeba725626f7d3af1a698b84120725442033359"
+      "sha256": "0b3f0fd9a96e40c1a737e40a55a3bbc8d7d7a798eb5531b694462ed7065218f3"
     }
   }
 }

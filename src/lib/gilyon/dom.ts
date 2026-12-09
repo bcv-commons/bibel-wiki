@@ -17,6 +17,7 @@ import { esc } from './html';
 import type { ChapterAnnotations, CollectionInfo } from './load';
 import type { GilyonItem } from './model';
 import { parseRef, refLabel } from './refs';
+import { markWords, unmarkWords, verseWords, wordsText } from './words';
 
 export interface GilyonLabels {
     chapterNotes: string;
@@ -37,6 +38,9 @@ export interface GilyonContext {
     bookName: (code: string) => string | null;
     /** Open a chapter, highlighting verses. */
     openRef: (book: string, chapter: number, verses: number[]) => void;
+    /** The text of one verse of the Bible on screen (the text the alignment
+     *  was checked against), for finding its words in the page. */
+    verseText?: (verse: number) => string | null;
     /** Does a phrase label ("2-3") include this verse. */
     verseIncludes: (label: string, verse: number) => boolean;
 }
@@ -46,11 +50,49 @@ const PARTS = '.gil-mark, .gil-panel, .gil-chapter, .gil-sources';
 /** Items behind each marker, by its key. */
 let byMarker = new Map<string, GilyonItem[]>();
 let current: { data: ChapterAnnotations; ctx: GilyonContext } | null = null;
+/** Each item's id (data-gil-item / data-gil-items), and the words of the
+ *  translation it is on. */
+let itemIds = new Map<GilyonItem, string>();
+let itemWords = new Map<GilyonItem, string>();
 
 export function clearGilyon(root: ParentNode): void {
     root.querySelectorAll(PARTS).forEach((el) => el.remove());
+    unmarkWords(root);
     byMarker = new Map();
+    itemIds = new Map();
+    itemWords = new Map();
     current = null;
+}
+
+/** Mark the words each placed item is on, verse by verse. A verse whose
+ *  page text doesn't match the aligned text word for word gets none. */
+function placeWords(root: HTMLElement, data: ChapterAnnotations, ctx: GilyonContext): void {
+    if (!ctx.verseText) return;
+    const byVerse = new Map<number, GilyonItem[]>();
+    for (const item of data.items) {
+        if (!item.placed?.positions.length || item.chapter !== data.chapter) continue;
+        const list = byVerse.get(item.placed.verse) ?? [];
+        list.push(item);
+        byVerse.set(item.placed.verse, list);
+    }
+    for (const [verse, items] of byVerse) {
+        const text = ctx.verseText(verse);
+        const phrases = [...root.querySelectorAll<HTMLElement>(`.seltxt[data-verse="${verse}"]`)];
+        const words = text && phrases.length ? verseWords(phrases, text) : null;
+        if (!words) continue;
+        const marks = new Map<number, string[]>();
+        for (const item of items) {
+            const positions = item.placed!.positions.filter((p) => p < words.length);
+            if (!positions.length) continue;
+            itemWords.set(item, wordsText(words, positions));
+            for (const p of positions) {
+                const ids = marks.get(p) ?? [];
+                ids.push(itemIds.get(item)!);
+                marks.set(p, ids);
+            }
+        }
+        markWords(words, marks);
+    }
 }
 
 /** A collection's title in the Bible's language, else the interface's. */
@@ -74,6 +116,10 @@ const KIND_ORDER = new Map(GILYON_KINDS.map((k, i) => [k, i]));
 function itemHtml(item: GilyonItem, ctx: GilyonContext, at: string | null): string {
     const parts: string[] = [];
     if (at) parts.push(`<span class="gil-at">${esc(at)}</span>`);
+    const onWords = itemWords.get(item);
+    if (onWords && item.kind !== 'speech') {
+        parts.push(`<span class="gil-tw">${item.placed?.point ? '↳ ' : ''}${esc(onWords)}</span>`);
+    }
     if (item.kind === 'speech') {
         parts.push(`<span class="gil-label">${esc(ctx.labels.speaker)}: ${esc(item.label ?? '')}</span>`);
     } else if (item.words.length && (item.kind === 'note' || item.kind === 'crossref')) {
@@ -84,7 +130,7 @@ function itemHtml(item: GilyonItem, ctx: GilyonContext, at: string | null): stri
     if (item.html) parts.push(`<div class="gil-body">${item.html}</div>`);
     if (item.machine) parts.push(`<span class="gil-machine">${esc(ctx.labels.machine)}</span>`);
     if (item.refs.length) parts.push(`<div class="gil-refs">${item.refs.map((r) => refHtml(r, ctx)).join('')}</div>`);
-    return `<div class="gil-item gil-kind-${item.kind}" data-anchoring="${esc(item.anchoring.status)}${
+    return `<div class="gil-item gil-kind-${item.kind}" data-gil-item="${itemIds.get(item) ?? ''}" data-anchoring="${esc(item.anchoring.status)}${
         item.anchoring.tier ? `-${esc(item.anchoring.tier)}` : ''
     }">${parts.join(' ')}</div>`;
 }
@@ -98,7 +144,11 @@ function groupsHtml(items: GilyonItem[], ctx: GilyonContext, shown: Map<string, 
             .filter((i) => i.collection === key)
             .sort((a, b) => (KIND_ORDER.get(a.kind)! - KIND_ORDER.get(b.kind)!) || (a.verse ?? 0) - (b.verse ?? 0));
         if (!mine.length) continue;
-        const names = [...new Set(mine.filter((i) => i.kind === 'entity' && i.label).map((i) => i.label!))];
+        const entities = mine.filter((i) => i.kind === 'entity' && i.label);
+        const names = [...new Set(entities.map((i) => i.label!))].map((name) => {
+            const ids = entities.filter((i) => i.label === name).map((i) => itemIds.get(i)).join(' ');
+            return `<span class="gil-name" data-gil-item="${ids}">${esc(name)}</span>`;
+        });
         const rest = mine.filter((i) => i.kind !== 'entity');
         const body = rest
             .map((i) => {
@@ -111,9 +161,7 @@ function groupsHtml(items: GilyonItem[], ctx: GilyonContext, shown: Map<string, 
             })
             .join('');
         const namesHtml = names.length
-            ? `<div class="gil-item gil-kind-entity"><span class="gil-label">${esc(ctx.labels.names)}:</span> ${names
-                  .map(esc)
-                  .join(' · ')}</div>`
+            ? `<div class="gil-item gil-kind-entity"><span class="gil-label">${esc(ctx.labels.names)}:</span> ${names.join(' · ')}</div>`
             : '';
         out.push(
             `<section class="gil-group" data-gil-collection="${esc(key)}"><div class="gil-group-title">${esc(
@@ -138,6 +186,8 @@ export function decorateGilyon(root: HTMLElement, data: ChapterAnnotations, ctx:
     clearGilyon(root);
     if (!data.items.length) return;
     current = { data, ctx };
+    data.items.forEach((item, i) => itemIds.set(item, String(i)));
+    placeWords(root, data, ctx);
 
     const phrases = [...root.querySelectorAll<HTMLElement>('.seltxt[data-verse]')];
     const atPhrase = new Map<HTMLElement, GilyonItem[]>();
@@ -204,6 +254,7 @@ function togglePanel(mark: HTMLElement, root: HTMLElement): void {
     if (open) {
         open.remove();
         mark.setAttribute('aria-expanded', 'false');
+        showWords(root, byMarker.get(key) ?? [], false);
         return;
     }
     const items = byMarker.get(key);
@@ -217,6 +268,43 @@ function togglePanel(mark: HTMLElement, root: HTMLElement): void {
     while (after.nextElementSibling?.classList.contains('gil-panel')) after = after.nextElementSibling;
     after.after(panel);
     mark.setAttribute('aria-expanded', 'true');
+    showWords(root, items, true);
+}
+
+/** The words of a set of items, by their ids. */
+function wordSpans(root: HTMLElement, ids: string[]): HTMLElement[] {
+    const want = new Set(ids);
+    return [...root.querySelectorAll<HTMLElement>('span.gil-w')].filter((s) =>
+        (s.dataset.gilItems ?? '').split(' ').some((id) => want.has(id))
+    );
+}
+
+/** While a verse's panel is open its items' words are shown (gil-on). */
+function showWords(root: HTMLElement, items: GilyonItem[], on: boolean): void {
+    const ids = items.map((i) => itemIds.get(i)!).filter(Boolean);
+    for (const span of wordSpans(root, ids)) {
+        if (on) span.classList.add('gil-on');
+        else {
+            // Still on for another open panel?
+            const still = [...root.querySelectorAll<HTMLElement>('.gil-panel [data-gil-item]')].some((el) =>
+                (el.dataset.gilItem ?? '').split(' ').some((id) => (span.dataset.gilItems ?? '').split(' ').includes(id))
+            );
+            if (!still) span.classList.remove('gil-on', 'gil-focus');
+        }
+    }
+}
+
+/** Point out one item: its words in the text and its entry in the panel. */
+function focusItems(root: HTMLElement, ids: string[], scrollTo: 'words' | 'entry' | null): void {
+    root.querySelectorAll('.gil-focus').forEach((el) => el.classList.remove('gil-focus'));
+    const spans = wordSpans(root, ids);
+    spans.forEach((s) => s.classList.add('gil-focus'));
+    const entries = [...root.querySelectorAll<HTMLElement>('.gil-panel [data-gil-item]')].filter((el) =>
+        (el.dataset.gilItem ?? '').split(' ').some((id) => ids.includes(id))
+    );
+    entries.forEach((el) => el.classList.add('gil-focus'));
+    const target = scrollTo === 'words' ? spans[0] : scrollTo === 'entry' ? entries[0] : null;
+    target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 /** The reader's click handler calls this first; true when it was a Gilyon
@@ -227,6 +315,13 @@ export function handleGilyonClick(target: HTMLElement, root: HTMLElement, e: Eve
         e.preventDefault();
         e.stopPropagation();
         togglePanel(mark, root);
+        return true;
+    }
+    // A word of an open panel's item: point out its entry.
+    const word = target.closest<HTMLElement>('span.gil-w.gil-on');
+    if (word) {
+        e.preventDefault();
+        focusItems(root, (word.dataset.gilItems ?? '').split(' '), 'entry');
         return true;
     }
     const link = target.closest<HTMLElement>('a.gil-ref[data-gil-ref]');
@@ -241,6 +336,12 @@ export function handleGilyonClick(target: HTMLElement, root: HTMLElement, e: Eve
             }
             current.ctx.openRef(r.book, r.chapter, verses);
         }
+        return true;
+    }
+    // An entry of a panel: point out its words.
+    const entry = target.closest<HTMLElement>('.gil-panel [data-gil-item]');
+    if (entry && !target.closest('a')) {
+        focusItems(root, (entry.dataset.gilItem ?? '').split(' '), 'words');
         return true;
     }
     return !!target.closest('.gil-panel, .gil-chapter, .gil-sources');

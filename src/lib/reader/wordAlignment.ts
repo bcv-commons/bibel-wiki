@@ -8,34 +8,33 @@
  * did) and reworked to drop shoresh as a dependency (see below).
  *
  * Drives the parallel view's "hover a word, see its aligned counterpart
- * highlighted in the other panel" feature. Data coverage caveat (inherited
- * unchanged from the example app): only ~200 of ~1256 known translation
- * editions currently have a published compact-alignments edition — every
- * lookup here degrades to `null`/no-highlight rather than an error when a
- * translation isn't covered, by design.
+ * highlighted in the other panel" feature. The data is bcv-commons/
+ * part-alignments (bcv-commons/anaf; it replaced compact-alignments, frozen
+ * since 2026-11-23), read in partAlignments.ts and folded here to the
+ * whole-word view, plus the full-alignment layers. A translation with no
+ * published alignment gets `null`/no-highlight rather than an error, by
+ * design.
  *
  * Which edition's alignment belongs to the text on screen is VERIFIED, never
  * guessed: alignment positions index the exact tokens of one text, so an
  * alignment computed for a different edition (or an older printing of the
- * same one) produces confident-looking but WRONG matches. compact-alignments
- * names each book file by a fingerprint of its text (README "The text
- * fingerprint", text fingerprint v1 on tokenizer v2 — bibles' verse-text tools,
- * vendored under ../sofria/vendor/verse-text), and publishes per language
- * every edition's latest chapter fingerprints (`<l>/<iso>/_fingerprints.txt`
- * in compact-alignments-meta). So: fingerprint the displayed chapter from the
- * same verse text the panel shows (`chapterVerses`, bibles' extraction rule),
- * and use the edition whose published fingerprint for this book/chapter is
- * the same — the source's own edition id (helloAO/DBT id, PKF docSet such as
- * `ind_C01`) only breaks a tie. No match: no alignment, plain text.
+ * same one) produces confident-looking but WRONG matches. The displayed
+ * chapter is fingerprinted from the same verse text the panel shows
+ * (`chapterVerses`, bibles' extraction rule; text fingerprint v1 on
+ * tokenizer v3, vendored under ../sofria/vendor/verse-text) and the edition
+ * whose published fingerprint for this book/chapter is the same is used —
+ * the source's own edition id (helloAO/DBT id, PKF docSet such as `ind_C01`)
+ * only breaks a tie. No match: no alignment, plain text. See
+ * partAlignments.ts.
  *
  * Deliberately shoresh-free: the example app matched translation tokens to
  * shoresh's own Hebrew/Greek word ids by walking both word lists in lockstep
  * and comparing Strong's numbers, all-or-nothing per verse on any mismatch —
- * fragile, since shoresh isn't the same pipeline compact-alignments' own
- * lexemes.json was built against, and a single mismatched word blanked out
+ * fragile, since shoresh isn't the same pipeline the alignments' own
+ * source index was built against, and a single mismatched word blanked out
  * an entire verse for BOTH panels. That reconciliation step was never
  * actually necessary: every edition's `compact` string already references
- * positions in the SAME shared per-book lexemes.json, so two independent
+ * positions in the SAME shared per-book source index, so two independent
  * editions' `srcOrdinal`s for one verse are already directly comparable —
  * `sourceKey()` below just packages (book, chapter, verse, ordinal) as the
  * shared match key, no shoresh reconciliation required. Shoresh now only
@@ -54,24 +53,27 @@
 import { getBookById, type Book } from '../bw/bible-books';
 import type { ChapterVerse } from '../sofria';
 import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
-import { fingerprints } from '../sofria/vendor/verse-text/text_fingerprint.mjs';
+import {
+    chapterFingerprint,
+    compactView,
+    decodeSpan,
+    findLayerOnlyEditions,
+    getChapterParts,
+    partsIndex
+} from './partAlignments';
 
 export { tokenize };
+export { chapterFingerprint, decodeSpan, parseFingerprints } from './partAlignments';
 
-const HF_BASE_URL = 'https://huggingface.co/datasets/bcv-commons/compact-alignments/resolve/main';
-const HF_META_URL = 'https://huggingface.co/datasets/bcv-commons/compact-alignments-meta/resolve/main';
 /** Full-alignment datasets, best first: hand-made (the share-alike Door43
  *  layers are a dataset of their own), then model-checked. Same paths and
- *  file names as compact-alignments (a layer folder per edition). Licences
+ *  file names as part-alignments (a layer folder per edition). Licences
  *  needing attribution are credited in the parallel view (layerCredit). */
 const FULL_LAYER_DATASETS = [
     'https://huggingface.co/datasets/bcv-commons/full-alignments-manual/resolve/main',
     'https://huggingface.co/datasets/bcv-commons/full-alignments-manual-sa/resolve/main',
     'https://huggingface.co/datasets/bcv-commons/full-alignments-llm/resolve/main'
 ];
-/** Hex digits of a chapter fingerprint in `_fingerprints.txt`. */
-const CHAPTER_FP_HEX = 5;
-
 /** Function-word ordinals (`_index/<BOOK>_fn.json`, full-alignment layers'
  *  `fn` channel) share one ordinal space with content ordinals, offset by this. */
 export const FN_ORDINAL_BASE = 500;
@@ -112,107 +114,12 @@ const cachedFetch = <T>(cache: Map<string, Promise<T | null>>, key: string, load
     return p;
 };
 
-/** One book's line in a `_fingerprints.txt`: the latest version's file hash
- *  and its chapter fingerprints (first 5 hex). */
-export interface BookFingerprints {
-    fileHash: string;
-    chapters: Map<number, string>;
-}
-
-/** edition folder ("eng_BSB", "INDTSI", …) -> book code -> its fingerprints. */
-export type LanguageFingerprints = Map<string, Map<string, BookFingerprints>>;
-
-/** Parse a language's `_fingerprints.txt`: "<edition> <BOOK> <file hash>
- *  <date> <chapter fp>…", the chapter fingerprints in chapter order, "n:xxxxx"
- *  where the sequence breaks. */
-export function parseFingerprints(text: string): LanguageFingerprints {
-    const editions: LanguageFingerprints = new Map();
-    for (const line of text.split('\n')) {
-        const [edition, book, fileHash, _date, ...fps] = line.trim().split(/\s+/);
-        if (!edition || !book || !fileHash) continue;
-        const chapters = new Map<number, string>();
-        let chapter = 0;
-        for (const fp of fps) {
-            const [n, hex] = fp.includes(':') ? fp.split(':') : [String(chapter + 1), fp];
-            chapter = Number(n);
-            chapters.set(chapter, hex);
-        }
-        if (!editions.has(edition)) editions.set(edition, new Map());
-        editions.get(edition)!.set(book, { fileHash, chapters });
-    }
-    return editions;
-}
-
-/** Every edition's fingerprints for one language, in one file; null (404)
- *  when the language has no alignments. */
-const fingerprintsCache = new Map<string, Promise<LanguageFingerprints | null>>();
-function languageFingerprints(iso: string): Promise<LanguageFingerprints | null> {
-    return cachedFetch(fingerprintsCache, iso, async () => {
-        const response = await fetch(`${HF_META_URL}/${iso[0]}/${iso}/_fingerprints.txt`);
-        return response.ok ? parseFingerprints(await response.text()) : null;
-    });
-}
-
-/** The chapter fingerprint (first 5 hex) of the verses a panel shows: verse
- *  text by its first verse number (a "2-3" range counts under 2), tokenized
- *  with tokenizer v2 — the same definition compact-alignments publishes.
- *  Null when the chapter has no tokens at all. */
-export async function chapterFingerprint(chapter: number, verses: ChapterVerse[]): Promise<string | null> {
-    const byVerse = new Map<string, string>();
-    for (const v of verses) {
-        if (v.num == null) continue;
-        const key = `${chapter}:${v.num}`;
-        const prev = byVerse.get(key);
-        byVerse.set(key, prev ? `${prev} ${v.text}` : v.text);
-    }
-    const { chapters } = await fingerprints(byVerse);
-    return chapters[chapter]?.slice(0, CHAPTER_FP_HEX) ?? null;
-}
-
-/** The edition (and its book file name) whose latest published text of this
- *  chapter is exactly ours, or null. When several editions have the same
- *  text, `hint` — the source's own edition id — decides. */
-async function findAlignedEdition(
-    iso: string,
-    bookCode: string,
-    chapter: number,
-    fp: string,
-    hint: string | null
-): Promise<{ edition: string; file: string } | null> {
-    const editions = await languageFingerprints(iso);
-    if (!editions) return null;
-    const matching: Array<{ edition: string; file: string }> = [];
-    for (const [edition, books] of editions) {
-        const book = books.get(bookCode);
-        if (book?.chapters.get(chapter) === fp) matching.push({ edition, file: `${bookCode}_${book.fileHash}.json` });
-    }
-    // Compact editions before "<dataset>/<layer id>" lines (editions that only
-    // have a full-alignment layer); the hint compares the edition part.
-    matching.sort((a, b) => Number(a.edition.includes('/')) - Number(b.edition.includes('/')));
-    const editionOf = (m: { edition: string }) => m.edition.split('/').pop()!.split('+')[0];
-    return matching.find((m) => hint && (editionOf(m) === hint || editionOf(m) === `${iso}_${hint}`)) ?? matching[0] ?? null;
-}
-
-// verse ref ("BOOK C:V") -> ordered lexeme-number array, published once per
-// book and shared by every language/edition that aligns to it — cached by
-// book only, never by language.
-// `_index/<BOOK>_lexemes.json` (content words) and `_fn.json` (function
-// words): verse ref -> the source words' Strong's numbers, in ordinal order.
-const indexCache = new Map<string, Promise<Record<string, string[]> | null>>();
-function getBookIndex(bookCode: string, kind: 'lexemes' | 'fn'): Promise<Record<string, string[]> | null> {
-    return cachedFetch(indexCache, `${bookCode}_${kind}`, async () => {
-        const response = await fetch(`${HF_BASE_URL}/_index/${bookCode}_${kind}.json`);
-        return response.ok ? response.json() : null;
-    });
-}
-const getBookLexemes = (bookCode: string) => getBookIndex(bookCode, 'lexemes');
-
-/** One verse's ordered lexeme-code sequence (e.g. ["H1254a", "H853", ...]) —
- *  reuses the whole-book cache, so this is free after the first call for any
- *  verse in that book. `fn`: the function words' sequence instead. */
+/** One verse's source lexemes in ordinal order (content words; `fn`: the
+ *  function words), from part-alignments' index of the book. Keyed by the
+ *  source text's verse numbers. */
 export async function getVerseLexemes(bookCode: string, chapter: number, verse: number, fn = false): Promise<string[] | null> {
-    const lexemesByRef = await getBookIndex(bookCode, fn ? 'fn' : 'lexemes');
-    return lexemesByRef?.[`${bookCode} ${chapter}:${verse}`] ?? null;
+    const v = (await partsIndex(bookCode))?.[`${bookCode} ${chapter}:${verse}`];
+    return v ? v.tokens.filter((t) => (t[2] === 1) !== fn).map((t) => t[1]) : null;
 }
 
 const jsonCache = new Map<string, Promise<any>>();
@@ -318,16 +225,17 @@ export interface ChapterAlignment {
 /**
  * One chapter's alignment strings for the text a panel shows, keyed by verse
  * number — only when a published edition's text of this chapter is verified
- * identical to `verses` (see the module doc); null otherwise, and callers
+ * identical to `verses` (see partAlignments.ts); null otherwise, and callers
  * render plain, unaligned text. `hint` is the source's own edition id
  * (chapter-doc's `getChapterSource().id`), which breaks ties.
  *
- * A full alignment of that same text (every word, function words included;
- * hand-made where one exists) replaces the statistical compact file: same
- * format, same file name, function words in its `.meta.json` `fn` channel.
- *
- * `_index/{book}_lexemes.json` is fetched only to learn the ORDER of verse
- * refs (the position that lines each verse up with its entry in the file).
+ * The statistical alignment comes from part-alignments, folded to whole
+ * words (`compactView`): content words by their rank, function words by
+ * theirs, the edition's verse map applied. A full alignment of that same
+ * text (hand-made where one exists) replaces it verse by verse: same shape,
+ * function words in its `.meta.json` `fn` channel. Some texts have only a
+ * full alignment (Finnish HELFI, the Door43 GLTs); the frozen
+ * compact-alignments fingerprints are still where those are listed.
  */
 export async function getChapterAlignment(
     iso: string,
@@ -340,48 +248,67 @@ export async function getChapterAlignment(
     if (!book) return null;
     const bookCode = book.code;
 
+    const parts = await getChapterParts(iso, bookCode, chapter, verses, hint);
+    if (parts) {
+        const { edition, file } = parts.edition;
+        const full = await findFullLayer(iso, edition, file, bookCode).catch(() => null);
+        const folder = full ? `${full.base}/${iso[0]}/${iso}/${full.layer.id}` : null;
+        const [main, meta] = folder
+            ? await Promise.all([
+                  fetchJson(`${folder}/${file}`) as Promise<string[] | null>,
+                  fetchJson(`${folder}/${file.replace(/\.json$/, '.meta.json')}`) as Promise<{ fn?: string[] | null } | null>
+              ])
+            : [null, null];
+        const result = new Map<number, VerseAlignment>();
+        for (const [verse, list] of parts.verses) {
+            // A verse the edition makes of two source verses keeps the first:
+            // ordinals count within one source verse.
+            const v = list[0];
+            const layerMain = main?.[v.position];
+            const layerFn = meta?.fn?.[v.position];
+            if (layerMain || layerFn) {
+                result.set(verse, layerFn ? { compact: layerMain ?? '', fn: layerFn } : { compact: layerMain ?? '' });
+                continue;
+            }
+            // A layer can leave verses out (Clear's Hindi gold: 128 of 1533
+            // Genesis verses); those take the statistical alignment.
+            const view = compactView(v);
+            result.set(verse, view.fn ? { compact: view.compact, fn: view.fn } : { compact: view.compact });
+        }
+        return { verses: result, edition, layer: full && main ? full.layer : null };
+    }
+
+    // A text with only a full alignment.
     const fp = await chapterFingerprint(chapter, verses);
     if (!fp) return null;
-    const found = await findAlignedEdition(iso, bookCode, chapter, fp, hint);
-    if (!found) return null;
-
-    const layerOnly = found.edition.includes('/');
-    const full = layerOnly
-        ? await layerOnlyEdition(iso, found.edition, found.file, bookCode).catch(() => null)
-        : await findFullLayer(iso, found.edition, found.file, bookCode).catch(() => null);
-    if (layerOnly && !full) return null;
-    const folder = full
-        ? `${full.base}/${iso[0]}/${iso}/${full.layer.id}`
-        : `${HF_BASE_URL}/${iso[0]}/${iso}/${found.edition}`;
-    // A layer can leave verses out entirely (Clear's Hindi gold: 128 of 1533
-    // Genesis verses); those take the statistical alignment of the same text.
-    const statistical = full && !layerOnly ? `${HF_BASE_URL}/${iso[0]}/${iso}/${found.edition}/${found.file}` : null;
-    const [verseRefIndex, main, meta, fallback] = await Promise.all([
-        getBookLexemes(bookCode),
-        fetchJson(`${folder}/${found.file}`) as Promise<string[] | null>,
-        full ? (fetchJson(`${folder}/${found.file.replace(/\.json$/, '.meta.json')}`) as Promise<{ fn?: string[] | null } | null>) : null,
-        statistical ? (fetchJson(statistical) as Promise<string[] | null>) : null
-    ]);
-    if (!verseRefIndex || !main) return null;
-
-    const refs = Object.keys(verseRefIndex);
-    const result = new Map<number, VerseAlignment>();
-    for (let i = 0; i < refs.length; i++) {
-        const match = /^\S+ (\d+):(\d+)$/.exec(refs[i]);
-        if (!match || Number(match[1]) !== chapter) continue;
-        const fn = meta?.fn?.[i];
-        const verse = Number(match[2]);
-        if (!main[i] && !fn && fallback?.[i]) result.set(verse, { compact: fallback[i] });
-        else result.set(verse, fn ? { compact: main[i] ?? '', fn } : { compact: main[i] ?? '' });
+    for (const found of await findLayerOnlyEditions(iso, bookCode, chapter, fp)) {
+        const full = await layerOnlyEdition(iso, found.edition, found.file, bookCode).catch(() => null);
+        if (!full) continue;
+        const folder = `${full.base}/${iso[0]}/${iso}/${full.layer.id}`;
+        const [index, main, meta] = await Promise.all([
+            partsIndex(bookCode),
+            fetchJson(`${folder}/${found.file}`) as Promise<string[] | null>,
+            fetchJson(`${folder}/${found.file.replace(/\.json$/, '.meta.json')}`) as Promise<{ fn?: string[] | null } | null>
+        ]);
+        if (!index || !main) continue;
+        // No verse map is published for these texts: the source's verse
+        // numbers are taken as theirs.
+        const result = new Map<number, VerseAlignment>();
+        Object.keys(index).forEach((ref, i) => {
+            const match = /^\S+ (\d+):(\d+)$/.exec(ref);
+            if (!match || Number(match[1]) !== chapter) return;
+            const fn = meta?.fn?.[i];
+            result.set(Number(match[2]), fn ? { compact: main[i] ?? '', fn } : { compact: main[i] ?? '' });
+        });
+        return { verses: result, edition: full.edition, layer: full.layer };
     }
-    const edition = (full as { edition?: string } | null)?.edition ?? found.edition;
-    return { verses: result, edition, layer: full?.layer ?? null };
+    return null;
 }
 
 /**
  * A verse's text as display pieces, in order (rejoined they give the text
  * back), each with the target-token positions it covers — positions as
- * compact-alignments counts them: tokenizer v2 (`tokenize`, vendored), where
+ * the alignments count them: tokenizer v3 (`tokenize`, vendored), where
  * a token is a run of letters/marks with combining marks stripped, and
  * unspaced scripts are split further (Han per character, Japanese at kana/
  * script boundaries, Myanmar per syllable). Such a split run is shown as one
@@ -397,20 +324,6 @@ export function displayPieces(text: string): Array<{ text: string; tokens: numbe
         } else {
             out.push({ text: run, tokens: toks.map(() => next++) });
         }
-    }
-    return out;
-}
-
-/** Target positions of a span: `5`, `5-7`, `5,9`, `1,4-5`, an ordered list
- *  `L3,1,2`; `!` (explicitly no target word) and `~` (unplaced) give none. */
-export function decodeSpan(span: string): number[] {
-    const out: number[] = [];
-    for (const part of span.replace(/^L/, '').split(',')) {
-        const m = /^(\d+)(?:-(\d+))?$/.exec(part);
-        if (!m) continue;
-        const lo = Number(m[1]);
-        const hi = m[2] === undefined ? lo : Number(m[2]);
-        for (let i = lo; i <= hi; i++) out.push(i);
     }
     return out;
 }
@@ -431,7 +344,7 @@ export function parseCompactString(compact: string): Map<number, string> {
  * Whether a verse's own `compact` string has an entry for `ordinal` — i.e.
  * whether THIS edition aligns that particular original-language word to
  * anything at all. Both sides of a comparison reference the exact same
- * per-verse ordinal sequence (the shared lexemes.json), so this single
+ * per-verse ordinal sequence (the shared source index), so this single
  * membership check is the whole cross-panel confirmation: given the ordinal
  * a hovered token aligns to on one side, checking the OTHER side's compact
  * string for that same ordinal is both necessary and sufficient — no need

@@ -59,6 +59,8 @@ export interface ChapterAnnotations {
     /** The collections shown, by key. */
     shown: Map<string, CollectionInfo>;
     items: GilyonItem[];
+    /** The part-alignments edition that placed items on words, if any. */
+    aligned?: string;
 }
 
 const cache = new Map<string, Promise<unknown>>();

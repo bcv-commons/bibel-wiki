@@ -12,10 +12,10 @@
     import { chapterCount, type Catalog, type CatalogDoc } from './catalog';
     import { loadReaderCatalog } from './readerCatalog';
     import { loadDocSet, isLoaded } from './store';
-    import { renderChapterHtml, injectPlacementVideos, verseLabelIncludes, verseLabelStart, type RenderResult } from '../sofria';
+    import { renderChapterHtml, injectPlacementVideos, verseLabelIncludes, verseLabelStart, chapterVerses, type ChapterVerse, type RenderResult } from '../sofria';
     import { pkfRenderOptions } from '../sofria/pkf';
     import { captionModeFor } from '../data/figureCaptions';
-    import { loadChapterDoc } from '../bw/chapter-doc';
+    import { loadChapterDoc, getChapterSource } from '../bw/chapter-doc';
     import { resolveTextEditions } from '../bw/text-edition';
     import type { PkfAssets } from '../bw/pkf-info';
     import { ensureSabStyles, clearSabLangStyles } from '../sofria/styles';
@@ -44,6 +44,7 @@
     import { biblePath, isReaderPath, parseBiblePath } from './bible-url';
     import { t, localeCode } from '../bw/ui-locales';
     import { loadChapterAnnotations, type ChapterAnnotations } from '../gilyon/load';
+    import { anchorAnnotations } from '../gilyon/anchor';
     import { gilyonPrefs, gilyonCollections } from '../gilyon/prefs';
     import { clearGilyon, decorateGilyon, handleGilyonClick, type GilyonContext } from '../gilyon/dom';
     import '../gilyon/gilyon.css';
@@ -306,6 +307,9 @@
         try {
             const [res] = await Promise.all([loadChapterDoc(iso, book.bookCode, ch), appCfgReady]);
             rendered = res ? renderChapter(res.doc, book.bookCode, ch) : null;
+            chapterText = res
+                ? { book: book.bookCode, chapter: ch, verses: chapterVerses(res.doc), hint: getChapterSource(iso, book.bookCode, ch)?.id ?? null }
+                : null;
         } catch (e) {
             renderError = e instanceof Error ? e.message : String(e);
         } finally {
@@ -592,17 +596,26 @@
     // fetched when the chapter or the choices change, then placed in the
     // rendered text, again each time it is rendered.
     let gilyon = $state<ChapterAnnotations | null>(null);
+    // The verse text of the chapter on screen (and its source edition), for
+    // placing annotations on its words where an alignment of exactly this
+    // text is published (src/lib/gilyon/anchor.ts).
+    let chapterText = $state<{ book: string; chapter: number; verses: ChapterVerse[]; hint: string | null } | null>(null);
     $effect(() => {
         const book = currentBook?.bookCode;
         const chapter = currentChapter;
         const prefs = $gilyonPrefs;
+        const text = chapterText;
         if (!browser || !book) return;
         let alive = true;
         loadChapterAnnotations(iso, book, chapter, prefs)
-            .then((data) => {
+            .then(async (data) => {
                 if (!alive) return;
+                // At the verses first, then on the words when they can be.
                 gilyon = data;
                 gilyonCollections.set(data.available);
+                if (!data.items.length || !text || text.book !== book || text.chapter !== chapter) return;
+                const placed = await anchorAnnotations(data, iso, text.verses, text.hint);
+                if (alive && placed !== data) gilyon = placed;
             })
             .catch(() => {});
         return () => {
@@ -630,6 +643,12 @@
             openBookChapter(doc, chapter).then(() => {
                 if (verses.length) highlightVersesInDom(verses);
             });
+        },
+        verseText: (verse) => {
+            const text = chapterText;
+            if (!text) return null;
+            const parts = text.verses.filter((v) => v.label === String(verse)).map((v) => v.text);
+            return parts.length ? parts.join(' ') : null;
         },
         verseIncludes: verseLabelIncludes
     };

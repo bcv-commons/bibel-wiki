@@ -133,51 +133,87 @@ describe('displayPieces / tokensForVerse (tokenizer v2 positions)', () => {
 describe('getChapterAlignment (verified edition lookup)', () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    // Book 64 = 3JN. Two editions; only <iso>_lsg's published chapter 1 is
-    // `lsgFp`. A different iso per test: the module caches per language.
-    function stubHub(iso: string, lsgFp: string, otherFp = '99999') {
+    // Book 64 = 3JN. Two verses of two source words each, every word one
+    // content part. part-alignments has two editions; only <iso>_lsg's
+    // published chapter 1 is `lsgFp`.
+    const parts = {
+        '3JN 1:1': { units: [['640010010011', 'stem', 'a', 0], ['640010010021', 'stem', 'b', 1]], tokens: [['64001001001', '1', 1, 0], ['64001001002', '2', 1, 1]] },
+        '3JN 1:2': { units: [['640010020011', 'stem', 'c', 0], ['640010020021', 'stem', 'd', 1]], tokens: [['64001002001', '3', 1, 0], ['64001002002', '4', 1, 1]] }
+    };
+    const PA = 'bcv-commons/part-alignments/resolve/main';
+    const ok = (body: unknown) => ({ ok: true, json: async () => body, text: async () => String(body) });
+
+    function stubHub(iso: string, lsgFp: string, otherFp = '99999', more: (url: string) => unknown = () => null) {
         const calls: string[] = [];
         vi.stubGlobal('fetch', async (url: string) => {
             calls.push(url);
-            const ok = (body: unknown) => ({ ok: true, json: async () => body, text: async () => String(body) });
+            const extra = more(url);
+            if (extra) return extra;
             const dir = `f/${iso}`;
-            if (url.endsWith(`/${dir}/_fingerprints.txt`))
+            if (url === '/alignment-editions.json')
+                return ok({ maps: ['_versification_eng.json'], languages: { [iso]: { [`${iso}_lsg`]: [0, 3], [`${iso}_other`]: [0, 3] } } });
+            if (url.includes(PA) && url.endsWith(`/${dir}/_fingerprints.txt`))
                 return ok(`${iso}_other 3JN 11111111 2026-10-12 ${otherFp}\n${iso}_lsg 3JN 6e149a85 2026-10-12 ${lsgFp}\n`);
-            if (url.endsWith('/_index/3JN_lexemes.json')) return ok({ '3JN 1:1': [], '3JN 1:2': [] });
-            if (url.endsWith(`/${dir}/${iso}_lsg/3JN_6e149a85.json`)) return ok(['0:1', '1:0']);
-            if (url.endsWith(`/${dir}/${iso}_other/3JN_11111111.json`)) return ok(['9:9', '9:9']);
+            if (url.endsWith(`${PA}/_index/3JN_parts.json`)) return ok(parts);
+            if (url.endsWith(`${PA}/_index/_versification_eng.json`)) return ok({ map: {} });
+            if (url.endsWith(`${PA}/${dir}/${iso}_lsg/3JN_6e149a85.json`)) return ok(['0:1', '1:0']);
+            if (url.endsWith(`${PA}/${dir}/${iso}_other/3JN_11111111.json`)) return ok(['9:9', '9:9']);
             return { ok: false };
         });
         return calls;
     }
 
+    async function fresh() {
+        vi.resetModules(); // the modules cache per language and per file
+        return import('./wordAlignment');
+    }
+
     it('uses the edition whose published chapter fingerprint equals ours', async () => {
         const calls = stubHub('fra', '0848e');
-        const al = await getChapterAlignment('fra', lsg, null, 64, 1);
+        const al = await (await fresh()).getChapterAlignment('fra', lsg, null, 64, 1);
         expect(al?.verses.get(1)).toEqual({ compact: '0:1' });
         expect(al?.verses.get(2)).toEqual({ compact: '1:0' });
         expect(al?.layer).toBeNull();
+        expect(al?.edition).toBe('fra_lsg');
         // one fingerprint file for the whole language, no folder listing
-        expect(calls.filter((u) => u.includes('_fingerprints.txt'))).toHaveLength(1);
+        expect(calls.filter((u) => u.includes(PA) && u.includes('_fingerprints.txt'))).toHaveLength(1);
         expect(calls.some((u) => u.includes('/api/'))).toBe(false);
     });
 
     it('lets the source edition decide when several editions have our text', async () => {
         stubHub('frb', '0848e', '0848e');
-        expect((await getChapterAlignment('frb', lsg, 'lsg', 64, 1))?.verses.get(1)).toEqual({ compact: '0:1' });
+        expect((await (await fresh()).getChapterAlignment('frb', lsg, 'lsg', 64, 1))?.verses.get(1)).toEqual({ compact: '0:1' });
     });
 
     it('gives nothing for a language without alignments (404)', async () => {
         stubHub('frd', '0848e');
-        expect(await getChapterAlignment('xyz', lsg, null, 64, 1)).toBeNull();
+        expect(await (await fresh()).getChapterAlignment('xyz', lsg, null, 64, 1)).toBeNull();
+    });
+
+    it('gives nothing for an edition it has no verse map for', async () => {
+        vi.stubGlobal('fetch', async (url: string) =>
+            url === '/alignment-editions.json'
+                ? ok({ maps: [], languages: {} })
+                : url.endsWith('/f/fre/_fingerprints.txt')
+                  ? ok('fre_lsg 3JN 6e149a85 2026-10-12 0848e\n')
+                  : { ok: false }
+        );
+        expect(await (await fresh()).getChapterAlignment('fre', lsg, null, 64, 1)).toBeNull();
+    });
+
+    it('applies the edition’s verse map', async () => {
+        stubHub('frm', '0848e', '99999', (url) =>
+            url.endsWith('/_index/_versification_eng.json') ? ok({ map: { '3JN 1:2': '3JN 1:1', '3JN 1:1': '3JN 1:title' } }) : null
+        );
+        const al = await (await fresh()).getChapterAlignment('frm', lsg, null, 64, 1);
+        // key 1:2's links are the edition's verse 1; key 1:1 has no verse there
+        expect(al?.verses.get(1)).toEqual({ compact: '1:0' });
+        expect(al?.verses.has(2)).toBe(false);
     });
 
     it('prefers a full-alignment layer of exactly that file, CC0 before CC BY', async () => {
-        stubHub('frf', '0848e');
-        const stubbed = globalThis.fetch;
         const layer = (license: string, books: Record<string, string>) => ({ edition: 'frf_lsg', source: license === 'CC0-1.0' ? 'bsb-tables' : 'clear', license, books });
-        vi.stubGlobal('fetch', async (url: string) => {
-            const ok = (body: unknown) => ({ ok: true, json: async () => body });
+        stubHub('frf', '0848e', '99999', (url) => {
             if (url.includes('full-alignments-manual/resolve/main/manifest.json'))
                 return ok({
                     languages: {
@@ -192,56 +228,45 @@ describe('getChapterAlignment (verified edition lookup)', () => {
                 });
             if (url.endsWith('/f/frf/frf_lsg+manual+tables/3JN_6e149a85.json')) return ok(['0:1-2', '']);
             if (url.endsWith('/f/frf/frf_lsg+manual+tables/3JN_6e149a85.meta.json')) return ok({ fn: ['0:3 !1', ''] });
-            if (url.endsWith('/f/frf/frf_lsg/3JN_6e149a85.json')) return ok(['0:9', '1:0']);
-            return stubbed(url);
+            return null;
         });
-        vi.resetModules(); // earlier tests cached "no manifest"
-        const fresh = await import('./wordAlignment');
-        const al = await fresh.getChapterAlignment('frf', lsg, null, 64, 1);
+        const al = await (await fresh()).getChapterAlignment('frf', lsg, null, 64, 1);
         expect(al?.layer).toEqual({ id: 'frf_lsg+manual+tables', kind: 'manual', source: 'bsb-tables', license: 'CC0-1.0' });
         expect(al?.verses.get(1)).toEqual({ compact: '0:1-2', fn: '0:3 !1' });
         // verse 2 is empty in the layer: the statistical alignment fills it
         expect(al?.verses.get(2)).toEqual({ compact: '1:0' });
     });
 
-    it('uses an edition that only has a full-alignment layer ("<dataset>/<layer id>" line)', async () => {
-        vi.resetModules();
-        const fresh = await import('./wordAlignment');
+    it('uses a text that only has a full alignment (listed in the compact fingerprints)', async () => {
         const layerId = 'frg_glt+manual+door43';
-        const manifest = (books: Record<string, string>) => ({
-            languages: { frg: { layers: { [layerId]: { edition: 'frg_glt', source: 'door43', license: 'CC-BY-SA-4.0', books } } } }
+        const dataset = 'full-alignments-manual-sa';
+        vi.stubGlobal('fetch', async (url: string) => {
+            if (url.includes('compact-alignments-meta') && url.endsWith('/f/frg/_fingerprints.txt'))
+                return ok(`${dataset}/${layerId} 3JN 6e149a85 2026-10-16 0848e\n`);
+            if (url.endsWith(`${PA}/_index/3JN_parts.json`)) return ok(parts);
+            if (url.includes(`/bcv-commons/${dataset}/resolve/main/manifest.json`))
+                return ok({ languages: { frg: { layers: { [layerId]: { edition: 'frg_glt', source: 'door43', license: 'CC-BY-SA-4.0', books: { '3JN': '3JN_6e149a85.json' } } } } } });
+            if (url.endsWith(`/${dataset}/resolve/main/f/frg/${layerId}/3JN_6e149a85.json`)) return ok(['0:1', '1:0']);
+            if (url.endsWith(`/${dataset}/resolve/main/f/frg/${layerId}/3JN_6e149a85.meta.json`)) return ok({ fn: null });
+            return { ok: false };
         });
-        const run = async (books: Record<string, string>, dataset = 'full-alignments-manual-sa') => {
-            vi.stubGlobal('fetch', async (url: string) => {
-                const ok = (body: unknown) => ({ ok: true, json: async () => body, text: async () => String(body) });
-                if (url.endsWith('/f/frg/_fingerprints.txt')) return ok(`${dataset}/${layerId} 3JN 6e149a85 2026-10-16 0848e\n`);
-                if (url.endsWith('/_index/3JN_lexemes.json')) return ok({ '3JN 1:1': [], '3JN 1:2': [] });
-                if (url.includes(`/bcv-commons/${dataset}/resolve/main/manifest.json`)) return ok(manifest(books));
-                if (url.endsWith(`/${dataset}/resolve/main/f/frg/${layerId}/3JN_6e149a85.json`)) return ok(['0:1', '1:0']);
-                if (url.endsWith(`/${dataset}/resolve/main/f/frg/${layerId}/3JN_6e149a85.meta.json`)) return ok({ fn: null });
-                return { ok: false };
-            });
-            return fresh.getChapterAlignment('frg', lsg, null, 64, 1);
-        };
-        const al = await run({ '3JN': '3JN_6e149a85.json' });
+        const al = await (await fresh()).getChapterAlignment('frg', lsg, null, 64, 1);
         expect(al?.edition).toBe('frg_glt');
         expect(al?.layer).toEqual({ id: layerId, kind: 'manual', source: 'door43', license: 'CC-BY-SA-4.0' });
         expect(al?.verses.get(1)).toEqual({ compact: '0:1' });
     });
 
     it('ignores a layer-only line from a dataset we do not use', async () => {
-        vi.resetModules();
-        const fresh = await import('./wordAlignment');
-        vi.stubGlobal('fetch', async (url: string) => {
-            const ok = (body: unknown) => ({ ok: true, json: async () => body, text: async () => String(body) });
-            if (url.endsWith('/f/frh/_fingerprints.txt')) return ok('some-other-dataset/x+manual+y 3JN 6e149a85 2026-10-16 0848e\n');
-            return { ok: false };
-        });
-        expect(await fresh.getChapterAlignment('frh', lsg, null, 64, 1)).toBeNull();
+        vi.stubGlobal('fetch', async (url: string) =>
+            url.endsWith('/f/frh/_fingerprints.txt') && url.includes('compact-alignments-meta')
+                ? ok('some-other-dataset/x+manual+y 3JN 6e149a85 2026-10-16 0848e\n')
+                : { ok: false }
+        );
+        expect(await (await fresh()).getChapterAlignment('frh', lsg, null, 64, 1)).toBeNull();
     });
 
     it('gives nothing when no edition has exactly our text', async () => {
         stubHub('frc', 'fffff');
-        expect(await getChapterAlignment('frc', lsg, 'lsg', 64, 1)).toBeNull();
+        expect(await (await fresh()).getChapterAlignment('frc', lsg, 'lsg', 64, 1)).toBeNull();
     });
 });

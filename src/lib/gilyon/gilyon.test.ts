@@ -90,3 +90,54 @@ describe('resolvePrefs', () => {
         expect(p.collections.eng_tsk).toBe(false);
     });
 });
+
+describe('placeItem (alignment → words)', async () => {
+    const { placeItem } = await import('./anchor');
+    const { parseLinks } = await import('../reader/partAlignments');
+    // Joshua 1:1 in Folkbibeln: "När Herrens tjänare Mose var död sade Herren …"
+    const links = {
+        key: 'JOS 1:1',
+        position: 0,
+        source: {
+            units: [
+                ['0600100100111', 'particle', 'וַ', 0],
+                ['0600100100121', 'prefix', 'יְ', 1],
+                ['0600100100122', 'stem', 'הִי', 1],
+                ['0600100100311', 'stem', 'מוֹת', 2],
+                ['0600100100411', 'stem', 'מֹשֶׁה', 3],
+                ['0600100100511', 'stem', 'עֶבֶד', 4],
+                ['0600100100611', 'stem', 'יְהוָה', 5]
+            ] as [string, string, string, number][],
+            tokens: [
+                ['060010010011', '2050b', 0, 0],
+                ['060010010012', '1961', 1, 2],
+                ['060010010031', '4194', 1, 3],
+                ['060010010041', '4872', 1, 4],
+                ['060010010051', '5650', 1, 5],
+                ['060010010061', '3068', 1, 6]
+            ] as [string, string, number, number][]
+        },
+        links: parseLinks('0:0 2:4 3:5 4:3 5:2 6:1')
+    };
+    const byKey = new Map([['JOS 1:1', { verse: 1, links }]]);
+    const item = (sourceIds: object, tier?: string) =>
+        ({ chapter: 1, verse: 1, sourceIds, anchoring: { status: 'derived', tier } }) as never;
+
+    it('puts Words on the words they are linked to', () => {
+        expect(placeItem(item({ words: ['o060010010041'] }), byKey, 'JOS')).toEqual({ verse: 1, positions: [3], point: false });
+        expect(placeItem(item({ words: ['o060010010051', 'o060010010061'] }), byKey, 'JOS')?.positions).toEqual([1, 2]);
+    });
+
+    it('a Range takes every word from first to last', () => {
+        expect(placeItem(item({ first: 'o060010010031', last: 'o060010010051' }), byKey, 'JOS')?.positions).toEqual([2, 3, 5]);
+    });
+
+    it('a Point goes after its `after` word, never for a low tier', () => {
+        expect(placeItem(item({ after: 'o060010010051' }, 'high'), byKey, 'JOS')).toEqual({ verse: 1, positions: [2], point: true });
+        expect(placeItem(item({ after: 'o060010010051' }, 'low'), byKey, 'JOS')?.positions).toEqual([]);
+    });
+
+    it('a verse the alignment has no key for stays where it is', () => {
+        expect(placeItem({ ...item({ words: ['o060010020011'] }), verse: 2 } as never, byKey, 'JOS')).toBeNull();
+    });
+});
