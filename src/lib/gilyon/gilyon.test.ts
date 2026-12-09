@@ -152,8 +152,14 @@ describe('placeItem (alignment → words)', async () => {
     });
 
     it('a Point goes after its `after` word, never for a low tier', () => {
-        expect(placeItem(item({ after: 'o060010010051' }, 'high'), byKey, 'JOS')).toEqual({ verse: 1, positions: [2], point: true });
+        expect(placeItem(item({ after: 'o060010010012' }, 'high'), byKey, 'JOS')).toEqual({ verse: 1, positions: [4], point: true });
+        // "Moses, servant" is "tjänare Mose" here: after both, not between.
+        expect(placeItem(item({ after: 'o060010010051' }, 'high'), byKey, 'JOS')?.positions).toEqual([3]);
         expect(placeItem(item({ after: 'o060010010051' }, 'low'), byKey, 'JOS')?.positions).toEqual([]);
+        // Between two words the translation has in the same order: placed.
+        expect(placeItem(item({ after: 'o060010010051', before: 'o060010010031' }, 'high'), byKey, 'JOS')?.positions).toEqual([3]);
+        // In the other order there: no such place, it stays at the verse.
+        expect(placeItem(item({ after: 'o060010010051', before: 'o060010010061' }, 'high'), byKey, 'JOS')).toEqual({ verse: 1, positions: [], point: false });
     });
 
     it('a verse the alignment has no key for stays where it is', () => {

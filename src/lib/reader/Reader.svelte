@@ -947,7 +947,7 @@
         // Gilyon markers, panels and their references (a button's Enter
         // arrives as a click as well, so keys are left to that).
         const contentRoot = document.getElementById('content');
-        if (isKey ? target.closest('.gil-mark, .gil-panel, .gil-chapter, .gil-sources') : contentRoot && handleGilyonClick(target, contentRoot, e))
+        if (isKey ? target.closest('.gil-mark, .gil-panel, .gil-chapter, .gil-sources, .gil-inline') : contentRoot && handleGilyonClick(target, contentRoot, e))
             return;
 
         const videoBlock = target.closest<HTMLElement>('.video-block[data-video-id]');

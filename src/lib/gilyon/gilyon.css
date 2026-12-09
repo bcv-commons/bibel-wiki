@@ -197,3 +197,24 @@
     font-size: 0.95em;
     opacity: 0.7;
 }
+
+/* Notes written in the text itself (a collection's inline notes): the Bible
+   text stays as it is, the note beside it is smaller and in the accent
+   colour. */
+.reader-root .gil-inline {
+    font-size: 0.86em;
+    font-weight: 400;
+    font-style: normal;
+    color: var(--gil-accent, #2f6fb0);
+}
+.reader-root .gil-inline-block {
+    display: block;
+    margin: 0.5em 0 0.7em;
+    line-height: 1.5;
+    text-indent: 0;
+    text-align: start;
+}
+.reader-root .gil-inline a.gil-ref {
+    color: inherit;
+    text-decoration: underline;
+}

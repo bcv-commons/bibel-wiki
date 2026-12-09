@@ -34,6 +34,31 @@ function rangePositions(v: PartsVerseLinks, first: string, last: string): number
     return positionsOfWords(v, ids.slice(a, b + 1));
 }
 
+/** How far on a swapped neighbour may be for a point to move past it. */
+const SWAP_REACH = 2;
+
+/**
+ * The translation word a point follows: the place between the source words
+ * `after` and `before`. Null when the translation has no such place.
+ *
+ *  - Where it has the two the other way round, there is none.
+ *  - Where it has swapped `after` with the source word before it ("servant-of
+ *    Moses" → "Moses' servant"), the point follows both, never between them.
+ */
+function pointPlace(v: PartsVerseLinks, after: string, before?: string): number | null {
+    const at = positionsOfWords(v, [after]);
+    if (!at.length) return null;
+    let last = at[at.length - 1];
+    const ids = v.source.tokens.map((t) => t[0]);
+    const prev = ids[ids.indexOf(strip(after)) - 1];
+    if (prev) {
+        const swapped = positionsOfWords(v, [prev]).filter((p) => p > last && p <= last + SWAP_REACH);
+        if (swapped.length) last = swapped[swapped.length - 1];
+    }
+    const next = before ? positionsOfWords(v, [before]) : [];
+    return next.length && next[0] <= last ? null : last;
+}
+
 /** Where one item goes, by the alignment; null to leave it at its verse. */
 export function placeItem(
     item: GilyonItem,
@@ -49,9 +74,9 @@ export function placeItem(
     if (ids.words?.length) positions = positionsOfWords(at.links, ids.words);
     else if (ids.first && ids.last) positions = rangePositions(at.links, ids.first, ids.last);
     else if (ids.after && item.anchoring.tier !== 'low') {
-        const after = positionsOfWords(at.links, [ids.after]);
-        if (after.length) {
-            positions = [after[after.length - 1]];
+        const place = pointPlace(at.links, ids.after, ids.before);
+        if (place != null) {
+            positions = [place];
             point = true;
         }
     }

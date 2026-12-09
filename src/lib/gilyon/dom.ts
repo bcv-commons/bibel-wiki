@@ -1,8 +1,13 @@
 /**
  * Placing Gilyon items in the rendered chapter (the reader's #content).
  *
- *  - a verse with items gets a small marker at its end; tapping it opens a
- *    panel with the items under the paragraph, and tapping again closes it;
+ *  - a note its collection wants in the text itself (`inline`) is written
+ *    there, in brackets: after the word it follows where an alignment places
+ *    it, else at the end of its verse; a long one is a block of its own
+ *    after the verse (the expanded text of Svenska Kärnbibeln);
+ *  - a verse with other items gets a small marker at its end; tapping it
+ *    opens a panel with the items under the paragraph, and tapping again
+ *    closes it;
  *  - items about the chapter as a whole (and any whose verse isn't on the
  *    page) go in a "Notes on this chapter" block above the text, so nothing
  *    is ever left out unseen;
@@ -45,7 +50,10 @@ export interface GilyonContext {
     verseIncludes: (label: string, verse: number) => boolean;
 }
 
-const PARTS = '.gil-mark, .gil-panel, .gil-chapter, .gil-sources';
+const PARTS = '.gil-mark, .gil-panel, .gil-chapter, .gil-sources, .gil-inline';
+/** An inline note longer than this (characters of its wording) is a block
+ *  after its verse, not part of the sentence. */
+const INLINE_BLOCK_FROM = 220;
 
 /** Items behind each marker, by its key. */
 let byMarker = new Map<string, GilyonItem[]>();
@@ -197,6 +205,58 @@ function blockOf(el: Element, root: Element): Element {
     return node;
 }
 
+/** A note's wording as part of a line: its paragraphs run together. */
+function inlineHtml(html: string): string {
+    return html
+        .replace(/<\/p>\s*<p>/g, ' ')
+        .replace(/<\/?(p|ul)>/g, '')
+        .replace(/<li>/g, ' · ')
+        .replace(/<\/li>/g, '');
+}
+
+function inlineNote(item: GilyonItem, block: boolean): HTMLElement {
+    const el = document.createElement('span');
+    el.className = block ? 'gil-inline gil-inline-block' : 'gil-inline';
+    el.dataset.gilItem = itemIds.get(item) ?? '';
+    el.dataset.anchoring = `${item.anchoring.status}${item.anchoring.tier ? `-${item.anchoring.tier}` : ''}`;
+    el.innerHTML = `${block ? '' : ' '}[${inlineHtml(item.html)}]`;
+    return el;
+}
+
+/** Write the inline notes into the text. `phraseOf` gives a verse's last
+ *  phrase. Returns the items it placed. */
+function placeInline(
+    root: HTMLElement,
+    items: GilyonItem[],
+    phraseOf: (verse: number) => HTMLElement | undefined
+): Set<GilyonItem> {
+    const done = new Set<GilyonItem>();
+    /** The last note written after a word or a verse: the next one follows it. */
+    const last = new Map<Element, Element>();
+    const after = (anchor: Element, el: HTMLElement) => {
+        (last.get(anchor) ?? anchor).after(el);
+        last.set(anchor, el);
+    };
+    for (const item of items) {
+        const phrase = phraseOf(item.verse!);
+        if (!phrase) continue;
+        const block = item.html.replace(/<[^>]*>/g, '').length >= INLINE_BLOCK_FROM;
+        const word = block || !item.placed?.point ? undefined : wordSpans(root, [itemIds.get(item)!]).at(-1);
+        if (word) after(word, inlineNote(item, false));
+        else {
+            // The end of the verse: after its text, and any note already there.
+            const el = inlineNote(item, block);
+            el.classList.add('gil-inline-end');
+            const prev = last.get(phrase);
+            if (prev) prev.after(el);
+            else phrase.append(el);
+            last.set(phrase, el);
+        }
+        done.add(item);
+    }
+    return done;
+}
+
 export const MARK_ICON =
     '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path d="M3 2.5h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H8l-3 2.5V11.5H3a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 5.5h6M5 8h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 
@@ -209,15 +269,23 @@ export function decorateGilyon(root: HTMLElement, data: ChapterAnnotations, ctx:
     placeWords(root, data, ctx);
 
     const phrases = [...root.querySelectorAll<HTMLElement>('.seltxt[data-verse]')];
+    // The verse's last phrase: a verse spread over paragraphs ends there.
+    const phraseOf = (verse: number) => phrases.filter((p) => ctx.verseIncludes(p.dataset.verse ?? '', verse)).at(-1);
+    const inText = placeInline(
+        root,
+        data.items.filter((i) => i.inline && !!i.html && i.chapter === data.chapter && i.verse != null),
+        phraseOf
+    );
+
     const atPhrase = new Map<HTMLElement, GilyonItem[]>();
     const chapterLevel: GilyonItem[] = [];
     for (const item of data.items) {
+        if (inText.has(item)) continue;
         if (item.chapter !== data.chapter || item.verse == null) {
             chapterLevel.push(item);
             continue;
         }
-        // The verse's last phrase: a verse spread over paragraphs ends there.
-        const phrase = phrases.filter((p) => ctx.verseIncludes(p.dataset.verse ?? '', item.verse!)).at(-1);
+        const phrase = phraseOf(item.verse);
         if (!phrase) {
             chapterLevel.push(item);
             continue;
@@ -238,7 +306,8 @@ export function decorateGilyon(root: HTMLElement, data: ChapterAnnotations, ctx:
         mark.setAttribute('aria-expanded', 'false');
         mark.setAttribute('aria-label', `${ctx.labels.verseNotes} ${phrase.dataset.verse ?? ''}`);
         mark.innerHTML = MARK_ICON;
-        phrase.appendChild(mark);
+        // Before the notes written at the verse's end.
+        phrase.insertBefore(mark, phrase.querySelector(':scope > .gil-inline-end'));
     }
 
     const view = readerView()!;
@@ -377,5 +446,5 @@ export function handleGilyonClick(target: HTMLElement, root: HTMLElement, e: Eve
         focusItems(root, (entry.dataset.gilItem ?? '').split(' '), 'words');
         return true;
     }
-    return !!target.closest('.gil-panel, .gil-chapter, .gil-sources');
+    return !!target.closest('.gil-panel, .gil-chapter, .gil-sources, .gil-inline');
 }

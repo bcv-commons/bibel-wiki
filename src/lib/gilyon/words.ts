@@ -12,7 +12,7 @@
 import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
 
 /** Elements inside a verse that are not its text. */
-const NOT_TEXT = '.v, .vsp, .c, .c-drop, [hidden], .meta-content, .footnote-caller, .gil-mark, .caller';
+const NOT_TEXT = '.v, .vsp, .c, .c-drop, [hidden], .meta-content, .footnote-caller, .gil-mark, .gil-inline, .caller';
 
 interface Segment {
     node: Text;
