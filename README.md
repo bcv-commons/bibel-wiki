@@ -15,8 +15,10 @@ What it uses from there:
 | bcv-commons repo | What this app takes from it |
 |---|---|
 | **[bibles](https://github.com/bcv-commons/bibles)** | The discovery layer for all Bible content: which languages and editions exist across DBT, PKF, helloAO and openbible, how they overlap, where the text and audio are, verse timing, book names, language names, OBS media. Published at `cdn.bibel.wiki`; start at its [`doc/README.md`](https://github.com/bcv-commons/bibles/blob/main/doc/README.md). We also vendor its Sofria renderer and verse-text tools (see below). |
-| **[anaf](https://github.com/bcv-commons/anaf)** (formerly lexeme-aligner) | Word alignments between translations and the Hebrew/Greek original (Hugging Face datasets `bcv-commons/part-alignments`, `full-alignments-*`; MACULA, Clear Bible), used to link words in the parallel view and to place Gilyon notes on their words. |
+| **[anaf](https://github.com/bcv-commons/anaf)** (formerly lexeme-aligner) | Word alignments between translations and the Hebrew/Greek original (Hugging Face datasets `bcv-commons/part-alignments`, `full-alignments-*`; MACULA, Clear Bible), used to link words in the parallel view and to place Gilyon notes on their words. An edition is matched to the text on screen by its chapter fingerprint, never guessed. |
+| **[geza](https://github.com/bcv-commons/geza)** | `bcv-commons/bsb-poetry-lines` (Hugging Face): the BSB's poetry lines as ranges of Hebrew/Greek words, used to lay out poetry in the draft texts through their word alignment. |
 | **[Gilyon](https://gilyon.org)** | Annotation collections on the Hebrew/Greek text (study and translation notes, cross-references, people and places), shown inside the Bible text where a collection covers the chapter. |
+| **[global-tanakh](https://github.com/global-tanakh)** | Draft translations of the Hebrew Bible, one repository per language (Bernese and Palatine German, Danish), with their own word alignments and notes. Shown as draft editions; reviewed at [review.bibel.wiki](https://review.bibel.wiki). |
 | **[audio-sync](https://github.com/bcv-commons/audio-sync)** | Verse timing for Bible and OBS audio, published through bibles' CDN. |
 | **[video-sync](https://github.com/bcv-commons/video-sync)** | Timing for OBS videos, worked out from the video frames: when each story picture is on screen. Published through bibles' CDN as `obs-video/<iso>/<story>_timing.json` and used to sync the YouTube videos in OBS stories. |
 | **[bible-story-builder](https://github.com/bcv-commons/bible-story-builder)** | Where the story templates (OBS, John, TGS…) come from. They're now kept in this repo under `src/lib/templates/content/`. |
@@ -29,17 +31,38 @@ training). See the [bcv-commons overview](https://github.com/bcv-commons) for th
 
 - **Bible reader**: chapter by chapter, for every language with text from any
   source. Audio with verse-synced highlighting, footnotes, cross-references and
-  glossary popovers, figures and placement videos, and a
-  Hebrew/Greek parallel view with word alignment.
+  glossary popovers, figures and placement videos.
+- **Views**: each chapter can be shown as text only, with notes (the presets
+  Reading, Study and Translator, or Custom on `/settings/notes`), or in the
+  parallel view.
+- **Parallel view**: the Hebrew/Greek original (or another language) beside
+  the translation, with word alignment: hovering a word shows its
+  counterpart, and the alignment's source is credited under the text.
+- **Notes (Gilyon)**: study notes, cross-references, people, places and
+  speakers in the text, placed on their words where an alignment allows.
+  Collections that ask for it (e.g. Swedish, Danish and German svk) are
+  written into the text itself, as on karnbibeln.se. A Bible with no notes
+  in its own language can get them in a close one (`[near_languages]` in
+  `config/gilyon.toml`: Danish for Norwegian, German for Bernese and
+  Palatine).
+- **Draft texts**: Tanakh drafts from global-tanakh, each its own entry in
+  the language picker. They are shown on a grey background under a warning,
+  with the chapter's status, a button to review it on review.bibel.wiki,
+  the draft's own notes at the end of the chapter, poetry set as poetry, and
+  their own word alignment in the parallel view and for notes.
 - **Bible stories**: OBS, John, TGS and DBS templates with text, pictures and
   verse-synced audio in many languages. OBS and John stories also have a video
   toggle (YouTube, or the Jesus Film Project's Arclight streams for John). Audio
   is the default.
 - **Language picker**: search across all known languages, with primary and
-  secondary languages.
+  secondary languages, and languages suggested from the visitor's browser and
+  country (`config/country-languages.json`, from Unicode CLDR).
 - **Regions**: landing pages and subdomains per region (`config/regions/*.toml`:
   Mexico, India and its states, Indonesia, Kenya, Tanzania, Zambia, South
   Africa, Mali and more).
+- **Web addresses**: one deploy serves several addresses; `config/sites.toml`
+  sets what each shows (a region, which story collections, stories only, a
+  fixed interface level). Try one locally with `?site=<host>`.
 - **UI levels**: Simple, Standard and Study. Study mode is limited to 10 languages.
 
 ## Where the data comes from
@@ -59,9 +82,12 @@ bibles' catalogs from `cdn.bibel.wiki` (see bibles'
 
 The bibles files the app reads:
 
-- `catalog/overlap.json`, `catalog/index.json`, `catalog/text.json`, read at
-  build time by `scripts/fetch-data.mjs`: which edition and source to use for
-  each language and testament.
+- `catalog/index.json`, `catalog/langs.json`, `catalog/langs-mini.json`, read at
+  build time by `scripts/fetch-data.mjs`: which languages have text, and the
+  language list.
+- `catalog/<iso[0]>/<iso>/text-route.json` and `overlap.json`, read in the
+  browser per language: which edition and source to read for each testament,
+  and how (`src/lib/bw/text-route.ts`, `text-edition.ts`).
 - `dbt/_app/language-names.json`, `dbt/_app/audio-only.json`, `catalog/langs.json`:
   language names and the language picker.
 - `dbt/<iso>/availability.json`, `dbt/<iso>/media.json`, `dbt/_app/media-index.json`:
@@ -73,6 +99,20 @@ The bibles files the app reads:
 
 Every chapter, whatever its source, becomes one Sofria document and is rendered
 by bibles' own renderer into SAB's DOM and stylesheets.
+
+Other data the reader reads in the browser:
+
+| Data | From | Used for |
+|---|---|---|
+| Word alignments | `huggingface.co/datasets/bcv-commons/part-alignments` (per language `_editions.json`, `_fingerprints.txt`; per book `_index/<BOOK>.json`) and `full-alignments-*` | parallel view, placing notes on words (`src/lib/reader/partAlignments.ts`, `wordAlignment.ts`) |
+| Original text | `PUBLIC_SHORESH_API_URL` (interlinear) | the Hebrew/Greek panel of the parallel view |
+| Notes | `gilyon.org/collections/index.json` and the collections it lists | notes in the text (`src/lib/gilyon/`) |
+| Draft texts | `raw.githubusercontent.com/global-tanakh/<repo>`: `<BOOK>/<BOOK>_<CCC>.md`, `.align`, `.notes` | draft editions (`src/lib/bw/drafts.ts`) |
+| Draft alignment index | `bcv-commons/compact-alignments` `_index/<BOOK>_keys.json`, `_fn_keys.json` (pinned) | reading a draft's `.align` |
+| Poetry lines | `bcv-commons/bsb-poetry-lines` (pinned) | poetry layout in drafts |
+
+A draft's alignment is used only when its checksum matches the chapter's
+text, and per verse only where the text on screen is the one aligned.
 
 ## Vendored code from bibles
 
@@ -106,16 +146,38 @@ Our own code imports only `src/lib/sofria/index.ts`, which wraps them.
   languages without build cost.
 - Regions are at `/r/<code>/` and on their own subdomains (`netlify.toml`).
 
+## Configuration
+
+Everything a maintainer is expected to change is in `config/`:
+
+| File | What |
+|---|---|
+| `sites.toml` | what each web address shows |
+| `regions/*.toml` | regions: their languages, landing pages and subdomains |
+| `gilyon.toml` | notes: the default preset, the presets, close languages, collections to hide |
+| `drafts.toml` | the draft repositories, and the review site's address |
+| `prerender-isos.json` | languages with pre-rendered pages |
+| `country-languages.json` | languages per country, for suggestions (`pnpm update-country-languages`) |
+| `pkf-langs.json` | PKF languages (`pnpm update-pkf-langs`) |
+| `licenses.json`, `figure_captions.json`, `icons/` | licence texts, figure captions, icons |
+
+`scripts/update-drafts.mjs` (run before every build, or `pnpm update-drafts`)
+reads each draft repository's books, chapters, language and names, and writes
+`src/data/draft-editions.json`. To add a draft language, add its repository
+to `config/drafts.toml`.
+
 ## Setup
 
 ```bash
 pnpm install
 cp .env.example .env   # API hosts; see the comments in it
 pnpm fetch:data         # catalogs from cdn.bibel.wiki (also runs before every build)
+pnpm update-drafts      # draft editions from global-tanakh (also runs before every build)
 ```
 
 Set `PUBLIC_PKF_BASE_URL=https://cdn.bibel.wiki` to read PKF data from the CDN
-instead of downloading it. `SKIP_DATA_FETCH=1` skips the fetch.
+instead of downloading it. `SKIP_DATA_FETCH=1` skips the fetch. `PUBLIC_SHORESH_API_URL` (in `.env.example`
+and `netlify.toml`) gives the parallel view its Hebrew/Greek text.
 
 ## Development
 
@@ -128,25 +190,29 @@ pnpm test               # vitest
 ## Build
 
 ```bash
-pnpm build              # outputs to dist/
+pnpm build              # runs fetch:data and update-drafts first; outputs to dist/
 ```
 
 ## Project structure
 
 ```
 src/
-  pages/             # Astro routes: [iso]/ (pre-rendered), l/ (fallback), r/ (regions)
+  pages/             # Astro routes: [iso]/ (pre-rendered), l/ (fallback), r/ (regions),
+                     # settings/notes, and generated JSON (suggested languages, chapter stories)
   components/        # React islands (stories, language picker)
+  data/              # generated at build time (draft-editions.json)
   lib/
     sofria/          # one Sofria pipeline for all text; vendor/ = bibles' code
     reader/          # Svelte reader, parallel view, word alignment
-    bw/              # sources, audio, timing, OBS, story video, Arclight
+    gilyon/          # notes: loading, placing on words, showing in the text
+    bw/              # sources, text routes, drafts, audio, timing, OBS, story video, Arclight
+    data/            # sites and regions
     templates/       # story templates (OBS, John, TGS, DBS, test)
   stores/            # nanostores (language, audio, video, UI level, …)
   layouts/           # BaseLayout with the audio/video UI (focus panel, mini player)
   styles/            # global and feature CSS
-config/              # prerender ISOs, regions, licenses, PKF languages
-scripts/             # data fetch, PKF language list, Sofria vendor sync
+config/              # sites, regions, notes, drafts, prerender ISOs, licenses, PKF languages
+scripts/             # data fetch, drafts, country languages, PKF language list, Sofria vendor sync
 netlify/functions/   # dbt-proxy, arclight-proxy
 public/              # static assets, manifest
 ```
