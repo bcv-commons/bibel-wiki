@@ -45,7 +45,7 @@ kinds = ["intro", "crossref"]
 kinds = ["intro", "crossref", "speech"]
 
 [presets.study]
-kinds = ["intro", "crossref", "note", "entity", "speech"]
+kinds = ["intro", "crossref", "note", "entity"]
 
 [presets.translator]
 kinds = ["intro", "crossref", "note", "translation", "speech"]
