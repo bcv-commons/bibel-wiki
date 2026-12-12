@@ -257,6 +257,19 @@ export function BiblePickerSheet() {
   const bookLabel = vernacularLabel(vern, "biblePicker.bookTab", t(lang, "biblePicker.bookTab"))
   const chapterLabel = vernacularLabel(vern, "biblePicker.chapterTab", t(lang, "biblePicker.chapterTab"))
   const verseLabel = vernacularLabel(vern, "biblePicker.verseTab", t(lang, "biblePicker.verseTab"))
+  // Only the books and chapters this Bible has (a draft may have a few).
+  const shownGroups = verseData
+    ? groups
+        .map((g) => ({ ...g, books: g.books.filter((b) => verseData.has(b.code)) }))
+        .filter((g) => g.books.length)
+    : groups
+  const chaptersOf = (b: PickerBook): number[] => {
+    const nums = Object.keys(verseData?.get(b.code) ?? {})
+      .map((n) => parseInt(n, 10))
+      .filter((n) => Number.isFinite(n))
+      .sort((x, y) => x - y)
+    return nums.length ? nums : Array.from({ length: b.chapters }, (_, i) => i + 1)
+  }
   const pickedBookEntry = groups.flatMap((g) => g.books).find((b) => b.code === pickedBook) ?? null
   const verseKeys = pickedBook && pickedChapter
     ? verseData?.get(pickedBook)?.[String(pickedChapter)]
@@ -323,7 +336,7 @@ export function BiblePickerSheet() {
             <p className="bible-picker-empty">{t(lang, "biblePicker.loading")}</p>
           )}
 
-          {tab === "book" && groups.map((g) => (
+          {tab === "book" && shownGroups.map((g) => (
             <section key={g.section} className="bible-picker-group">
               <h3 className="bible-picker-section">{sectionLabel(g.section, sectionLang)}</h3>
               <div className="bible-picker-grid">
@@ -344,7 +357,7 @@ export function BiblePickerSheet() {
 
           {tab === "chapter" && pickedBookEntry && (
             <div className="bible-picker-grid bible-picker-grid-chapters">
-              {Array.from({ length: pickedBookEntry.chapters }, (_, i) => i + 1).map((ch) => {
+              {chaptersOf(pickedBookEntry).map((ch) => {
                 const active = current?.book === pickedBook && current?.chapter === ch
                 return (
                   <button

@@ -48,6 +48,7 @@ function speakerKey(item: GilyonItem): string {
 
 function speakerName(item: GilyonItem, labels: SpeechLabels): { text: string; hbo: boolean } {
     const s = item.speech!;
+    if (s.speakerLocal) return { text: s.speakerLocal, hbo: false };
     if (s.speakerName) return { text: s.speakerName, hbo: false };
     if (s.speakerHbo) return { text: s.speakerHbo, hbo: true };
     return { text: labels.someone, hbo: false };
@@ -56,7 +57,7 @@ function speakerName(item: GilyonItem, labels: SpeechLabels): { text: string; hb
 function tipText(item: GilyonItem, labels: SpeechLabels): string {
     const s = item.speech!;
     const who = speakerName(item, labels).text;
-    const to = [...new Set(s.hearerNames)].join(', ');
+    const to = s.hearerLocal ?? [...new Set(s.hearerNames)].join(', ');
     return to ? `${who} → ${to}` : who;
 }
 

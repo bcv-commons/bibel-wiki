@@ -37,6 +37,11 @@ preset = "reading"
 # in this order; add or change them freely.
 
 [presets.reading]
+kinds = ["intro", "crossref"]
+
+# Reading, and who is speaking: each speech tinted by its speaker, with the
+# row of the chapter's speakers above the text.
+[presets.voices]
 kinds = ["intro", "crossref", "speech"]
 
 [presets.study]
@@ -57,9 +62,11 @@ also_languages = ["en"]
 nor = ["da"]
 nob = ["da"]
 nno = ["da"]
-# Bernese Swiss German and Palatine German (the Tanakh drafts): German notes.
+# Bernese Swiss German, Palatine German and Viennese (the Tanakh drafts):
+# German notes.
 gsw = ["de"]
 pfl = ["de"]
+bar = ["de"]
 
 # Collections shown or not in every preset, by the collection's key (the
 # last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).

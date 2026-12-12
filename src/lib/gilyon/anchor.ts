@@ -22,7 +22,8 @@ import type { ChapterVerse } from '../sofria';
 import { getChapterParts, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
 import type { ChapterAnnotations } from './load';
 import { draftFor, fetchDraftWordLinks } from '../bw/drafts';
-import type { GilyonItem, SpeechSpan } from './model';
+import type { GilyonItem, SpeechInfo, SpeechSpan } from './model';
+import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
 
 const strip = (id: string) => id.replace(/^[a-z]/, '');
 
@@ -128,18 +129,119 @@ export function speechSpans(
     return out;
 }
 
+type ByKey = Map<string, { verse: number; links: PartsVerseLinks }>;
+
+/** Where each token the alignment counts is in a verse's text. */
+function tokenSpans(text: string): Array<[number, number]> {
+    const out: Array<[number, number]> = [];
+    let at = 0;
+    for (const t of tokenize(text) as string[]) {
+        const i = text.indexOf(t, at);
+        if (i < 0) break;
+        out.push([i, i + t.length]);
+        at = i + t.length;
+    }
+    return out;
+}
+
+/**
+ * The translation's words for some Hebrew words, as its text has them: the
+ * words each is linked to, runs of them a few words apart cut from the verse
+ * as they stand (a hyphen or "and" between kept). Null where none is linked.
+ * After bcv-commons/gilyon examples/code/js/speakers_in_edition.mjs.
+ */
+export function renderedWords(
+    wordIds: string[],
+    byKey: ByKey,
+    book: string,
+    chapter: number,
+    texts: Map<number, string>
+): string | null {
+    const byVerse = new Map<number, Set<number>>();
+    for (const w of wordIds) {
+        const v = verseOfId(w, chapter);
+        const at = v == null ? undefined : byKey.get(`${book} ${chapter}:${v}`);
+        if (!at) continue;
+        const set = byVerse.get(at.verse) ?? new Set<number>();
+        for (const p of positionsOfWords(at.links, [w])) set.add(p);
+        byVerse.set(at.verse, set);
+    }
+    const out: string[] = [];
+    for (const [verse, set] of byVerse) {
+        const text = texts.get(verse);
+        if (!set.size || !text) continue;
+        const spans = tokenSpans(text);
+        const runs: Array<[number, number]> = [];
+        for (const p of [...set].sort((a, b) => a - b)) {
+            const last = runs[runs.length - 1];
+            if (last && p - last[1] <= 4) last[1] = p;
+            else runs.push([p, p]);
+        }
+        for (const [a, b] of runs) if (spans[a] && spans[b]) out.push(text.slice(spans[a][0], spans[b][1]));
+    }
+    return out.join(' ').replace(/^[\s,.;:“”„"'’‘«»]+|[\s,.;:“”„"'’‘«»]+$/g, '') || null;
+}
+
+/** A speaker's or hearer's name in the Bible's own words: how it names
+ *  the same person elsewhere in the chapter (the most frequent; for a
+ *  named person, or when the words naming them here are not linked), else
+ *  its words for the words naming them here, else a label in its language. */
+function localName(
+    who: { entity: string | null; named: boolean; words: string[]; labels: Record<string, string> },
+    render: (ids: string[]) => string | null,
+    mentions: Map<string, string[]> | undefined,
+    lang: string | null
+): string | null {
+    const here = who.words.length ? render(who.words) : null;
+    const elsewhere = who.entity ? mentions?.get(who.entity) : undefined;
+    if (elsewhere?.length && (who.named || !here)) {
+        const seen = new Map<string, number>();
+        for (const w of elsewhere) {
+            const r = render([w]);
+            if (r) seen.set(r, (seen.get(r) ?? 0) + 1);
+        }
+        if (seen.size) return [...seen].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    }
+    if (here) return here;
+    return (lang && who.labels[lang]) || null;
+}
+
+/** A speech's speaker and hearer named in the Bible's own words. */
+function localNames(s: SpeechInfo, render: (ids: string[]) => string | null, data: ChapterAnnotations): SpeechInfo {
+    const speakerLocal = localName(
+        { entity: s.speakerEntity, named: s.speakerNamed, words: s.speakerWords, labels: s.speakerLabels },
+        render,
+        data.mentions,
+        data.lang
+    );
+    const hearerLocal =
+        s.hearerWords.length || s.hearerEntity
+            ? localName(
+                  { entity: s.hearerEntity, named: s.hearerNamed, words: s.hearerWords, labels: s.hearerLabels },
+                  render,
+                  data.mentions,
+                  data.lang
+              )
+            : null;
+    return { ...s, speakerLocal, hearerLocal };
+}
+
 /** The chapter's items with their places in the translation, where an
- *  alignment gives them. The input is left as it was. */
-export function placeItems(data: ChapterAnnotations, parts: ChapterParts): ChapterAnnotations {
+ *  alignment gives them. The input is left as it was. `texts`: the verse
+ *  texts the alignment was checked on, by verse, for names in its words. */
+export function placeItems(data: ChapterAnnotations, parts: ChapterParts, texts?: Map<number, string>): ChapterAnnotations {
     // Hebrew/Greek verse key → the edition's verse and its links.
     const byKey = new Map<string, { verse: number; links: PartsVerseLinks }>();
     for (const [verse, list] of parts.verses) for (const links of list) byKey.set(links.key, { verse, links });
     const items = data.items.map((item) => {
         if (parts.edition.index !== '_index') return item;
-        // A speech is tinted, not marked word by word.
+        // A speech is tinted, not marked word by word; its speaker and hearer
+        // are named in the Bible's own words where it can be done.
         if (item.speech?.role === 'quotation') {
             const spans = speechSpans(item, byKey, data.book, data.chapter);
-            return spans.length ? { ...item, speechSpans: spans } : item;
+            const render = (ids: string[]) => (texts ? renderedWords(ids, byKey, data.book, data.chapter, texts) : null);
+            const speech = localNames(item.speech, render, data);
+            return spans.length ? { ...item, speech, speechSpans: spans } : { ...item, speech };
         }
         const placed = placeItem(item, byKey, data.book);
         if (!placed) return item;
@@ -162,7 +264,11 @@ export async function anchorAnnotations(
     const parts = draft
         ? await draftParts(draft.code, await fetchDraftWordLinks(draft, data.book, data.chapter, verses).catch(() => null), data.book, data.chapter)
         : await getChapterParts(iso, data.book, data.chapter, verses, hint).catch(() => null);
-    return parts ? placeItems(data, parts) : data;
+    if (!parts) return data;
+    // The verse texts (a verse set as poetry is in parts: joined).
+    const texts = new Map<number, string>();
+    for (const v of verses) if (v.num != null) texts.set(v.num, texts.has(v.num) ? `${texts.get(v.num)} ${v.text}` : v.text);
+    return placeItems(data, parts, texts);
 }
 
 /** A draft's own alignment (its .align, see ../bw/drafts.ts) in the shape

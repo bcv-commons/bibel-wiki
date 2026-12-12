@@ -153,8 +153,8 @@ function itemHtml(item: GilyonItem, view: GilyonView, at: string | null): string
     }
     if (item.speech) {
         const s = item.speech;
-        const who = s.speakerName ?? s.speakerHbo ?? ctx.labels.someone;
-        const to = [...new Set(s.hearerNames)].join(', ');
+        const who = s.speakerLocal ?? s.speakerName ?? s.speakerHbo ?? ctx.labels.someone;
+        const to = s.hearerLocal ?? [...new Set(s.hearerNames)].join(', ');
         parts.push(`<span class="gil-label">${esc(ctx.labels.speaker)}: ${esc(who)}${to ? ` → ${esc(to)}` : ''}</span>`);
     } else if (item.kind === 'speech') {
         parts.push(`<span class="gil-label">${esc(ctx.labels.speaker)}: ${esc(item.label ?? '')}</span>`);

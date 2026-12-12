@@ -101,6 +101,7 @@ export const ru = {
     gilyonView: "Вид",
     gilyonNoneHere: "Для этой книги примечаний пока нет",
     gilyonPreset_reading: "Чтение",
+    gilyonPreset_voices: "Голоса",
     gilyonPreset_study: "Изучение",
     gilyonPreset_translator: "Переводчик",
     gilyonCustom: "Свои",

@@ -110,6 +110,7 @@ export const fr = {
     gilyonView: "Affichage",
     gilyonNoneHere: "Pas encore de notes pour ce livre",
     gilyonPreset_reading: "Lecture",
+    gilyonPreset_voices: "Voix",
     gilyonPreset_study: "Étude",
     gilyonPreset_translator: "Traducteur",
     gilyonCustom: "Personnalisé",

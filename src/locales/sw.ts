@@ -108,6 +108,7 @@ export const sw = {
     gilyonView: "Mwonekano",
     gilyonNoneHere: "Bado hakuna maelezo kwa kitabu hiki",
     gilyonPreset_reading: "Kusoma",
+    gilyonPreset_voices: "Sauti",
     gilyonPreset_study: "Kujifunza",
     gilyonPreset_translator: "Mtafsiri",
     gilyonCustom: "Maalum",

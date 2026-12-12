@@ -11,7 +11,7 @@
  */
 
 import { GILYON_CATALOGUE, GILYON_NEAR_LANGUAGES, type GilyonPrefs } from './config';
-import { hasContent, joinSpeeches, toItems, wordNames, type GilyonItem, type RawAnnotationFile, type RawBodyFile, forTranslators } from './model';
+import { explicitMentions, hasContent, joinSpeeches, toItems, wordNames, type GilyonItem, type RawAnnotationFile, type RawBodyFile, forTranslators } from './model';
 import { parseRef } from './refs';
 
 /** One collection, as the catalogue describes it. */
@@ -63,6 +63,9 @@ export interface ChapterAnnotations {
     items: GilyonItem[];
     /** The part-alignments edition that placed items on words, if any. */
     aligned?: string;
+    /** Entity → the words naming it explicitly in the chapter, for speakers'
+     *  names in the Bible's own words (anchor.ts). */
+    mentions?: Map<string, string[]>;
 }
 
 const cache = new Map<string, Promise<unknown>>();
@@ -227,6 +230,14 @@ export async function loadChapterAnnotations(
     }
     // Speeches with their hearers, and names for both from the entities of
     // any collection loaded (also when people and places aren't shown).
-    const names = wordNames(perCollection.flatMap((r) => r?.items ?? []));
-    return { book, chapter, lang, available, shown, items: joinSpeeches(items, names) };
+    const all = perCollection.flatMap((r) => r?.items ?? []);
+    return {
+        book,
+        chapter,
+        lang,
+        available,
+        shown,
+        items: joinSpeeches(items, wordNames(all)),
+        mentions: explicitMentions(all)
+    };
 }

@@ -101,6 +101,7 @@ export const id = {
     gilyonView: "Tampilan",
     gilyonNoneHere: "Belum ada catatan untuk kitab ini",
     gilyonPreset_reading: "Membaca",
+    gilyonPreset_voices: "Suara",
     gilyonPreset_study: "Studi",
     gilyonPreset_translator: "Penerjemah",
     gilyonCustom: "Khusus",

@@ -86,7 +86,9 @@ describe('presets', async () => {
     const { GILYON_PRESETS, GILYON_CHOICES, GILYON_DEFAULT_CHOICE } = await import('./config');
 
     it('offers Off, the presets and Custom; translation notes only for translators', () => {
-        expect(GILYON_CHOICES).toEqual(['off', 'reading', 'study', 'translator', 'custom']);
+        expect(GILYON_CHOICES).toEqual(['off', 'reading', 'voices', 'study', 'translator', 'custom']);
+        expect(GILYON_PRESETS.reading.kinds.speech).toBe(false);
+        expect(GILYON_PRESETS.voices.kinds.speech).toBe(true);
         expect(GILYON_DEFAULT_CHOICE).toBe('reading');
         expect(GILYON_PRESETS.reading.kinds.translation).toBe(false);
         expect(GILYON_PRESETS.study.kinds.translation).toBe(false);
@@ -248,5 +250,27 @@ describe('speeches', () => {
             { verse: 2, from: null, to: null },
             { verse: 3, from: null, to: 1 }
         ]);
+    });
+});
+
+describe('names in the Bible’s own words', () => {
+    it('cuts the linked words from the verse as they stand', async () => {
+        const { renderedWords } = await import('./anchor');
+        const { parseLinks } = await import('../reader/partAlignments');
+        // "Maka orang-orang Israel berkata kepada orang Hewi itu" — Israel (w2) → 1-3, Hivite (w4) → 6-7.
+        const links = {
+            key: 'JOS 9:7',
+            position: 0,
+            source: {
+                units: [['0600900700211', 'stem', '', 0], ['0600900700411', 'stem', '', 1]] as [string, string, string, number][],
+                tokens: [['060090070021', '', 1, 0], ['060090070041', '', 1, 1]] as [string, string, number, number][]
+            },
+            links: parseLinks('0:1-3 1:6-7')
+        };
+        const byKey = new Map([['JOS 9:7', { verse: 7, links }]]);
+        const texts = new Map([[7, 'Maka orang-orang Israel berkata kepada orang Hewi itu']]);
+        expect(renderedWords(['o060090070021'], byKey, 'JOS', 9, texts)).toBe('orang-orang Israel');
+        expect(renderedWords(['o060090070041'], byKey, 'JOS', 9, texts)).toBe('orang Hewi');
+        expect(renderedWords(['o060090080011'], byKey, 'JOS', 9, texts)).toBeNull();
     });
 });

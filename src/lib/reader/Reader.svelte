@@ -245,7 +245,9 @@
         // chapter this Bible doesn't have falls through to the usual start.
         const urlRef = initialUrlRef;
         const urlDoc = urlRef?.iso === iso ? catalog?.documents.find((d) => d.bookCode === urlRef.book) : null;
-        if (urlRef && urlDoc && chapterNumbers(urlDoc).includes(urlRef.chapter)) {
+        // A book this Bible has, at a chapter it hasn't (a draft's few),
+        // opens at the nearest chapter it has.
+        if (urlRef && urlDoc && chapterNumbers(urlDoc).length) {
             openBookChapter(urlDoc, urlRef.chapter);
         } else if (catalog) {
             let want = loadLastPosition();

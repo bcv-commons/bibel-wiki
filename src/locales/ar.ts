@@ -100,6 +100,7 @@ export const ar = {
     gilyonView: "العرض",
     gilyonNoneHere: "لا توجد ملاحظات لهذا السفر بعد",
     gilyonPreset_reading: "قراءة",
+    gilyonPreset_voices: "الأصوات",
     gilyonPreset_study: "دراسة",
     gilyonPreset_translator: "مترجم",
     gilyonCustom: "مخصّص",

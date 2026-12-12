@@ -26,6 +26,9 @@
         // an open book
         reading:
             '<path d="M2.5 5.5c3-1.2 6-1 9.5 1 3.5-2 6.5-2.2 9.5-1v13c-3-1.2-6-1-9.5 1-3.5-2-6.5-2.2-9.5-1z"/><path d="M12 6.5v13"/>',
+        // two speech bubbles
+        voices:
+            '<path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h9A1.5 1.5 0 0 1 15 5.5v5a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3h-1A1.5 1.5 0 0 1 3 10.5z"/><path d="M17.5 9H19.5A1.5 1.5 0 0 1 21 10.5v5a1.5 1.5 0 0 1-1.5 1.5h-1v3L15 17h-4.5A1.5 1.5 0 0 1 9 15.5V15"/>',
         // lines under a magnifying glass
         study: '<path d="M4 5h10M4 9h7M4 13h4"/><circle cx="15" cy="14.5" r="4"/><path d="m18 17.5 3 3"/>',
         // "A" and a character: languages

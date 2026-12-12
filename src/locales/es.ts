@@ -108,6 +108,7 @@ export const es = {
     gilyonView: "Vista",
     gilyonNoneHere: "Aún no hay notas para este libro",
     gilyonPreset_reading: "Lectura",
+    gilyonPreset_voices: "Voces",
     gilyonPreset_study: "Estudio",
     gilyonPreset_translator: "Traductor",
     gilyonCustom: "Personalizado",

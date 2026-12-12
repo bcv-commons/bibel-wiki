@@ -31,3 +31,6 @@ repo = "global-tanakh/dan"
 
 [[draft]]
 repo = "global-tanakh/pfl"
+
+[[draft]]
+repo = "global-tanakh/bar-wien"

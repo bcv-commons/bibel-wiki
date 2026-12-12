@@ -100,6 +100,7 @@ export const zh = {
     gilyonView: "视图",
     gilyonNoneHere: "本卷书暂无注释",
     gilyonPreset_reading: "阅读",
+    gilyonPreset_voices: "声音",
     gilyonPreset_study: "研读",
     gilyonPreset_translator: "译者",
     gilyonCustom: "自定义",

@@ -98,6 +98,10 @@ export interface GilyonItem {
     label: string | null;
     /** The ACAI id of the person or place named, when the item has one. */
     entityAcai?: string | null;
+    /** Its bcv-entity id, and how the word names it (entity mentions'
+     *  `source.kind`: explicit, pronominal, subject, other). */
+    entityId?: string | null;
+    mention?: string | null;
     selectorType: string;
     /** The selector's source word ids: Words' words, Range's first and last,
      *  Point's after and before. */
@@ -148,6 +152,19 @@ export interface SpeechInfo {
     hearerWords: string[];
     /** The speaker is God (the source's `divine`). */
     divine: boolean;
+    /** For names in the Bible's own words (anchor.ts): each one's entity
+     *  (bcv-entity:…), whether it is a named person or group (an ACAI
+     *  name), and their labels by language. */
+    speakerEntity: string | null;
+    speakerNamed: boolean;
+    speakerLabels: Record<string, string>;
+    hearerEntity: string | null;
+    hearerNamed: boolean;
+    hearerLabels: Record<string, string>;
+    /** The names as the Bible on screen words them, where its alignment
+     *  gives them. */
+    speakerLocal?: string | null;
+    hearerLocal?: string | null;
 }
 
 /** A speech's details from its links and source fields. */
@@ -198,8 +215,23 @@ function speechOf(a: RawAnnotation, cats: string[]): SpeechInfo | undefined {
         hearerAcai: acai(hearers),
         hearerNames: enEach(hearers.filter((l) => l.entity)).length ? enEach(hearers.filter((l) => l.entity)) : en(hearers).slice(0, 1),
         hearerWords: words(hearers),
-        divine: src.divine === true
+        divine: src.divine === true,
+        speakerEntity: speakers.find((l) => l.entity?.startsWith('bcv-entity:'))?.entity ?? null,
+        speakerNamed: speakers.some((l) => l['x-labelBasis'] === 'acai'),
+        speakerLabels: labelsOf(speakers),
+        hearerEntity: hearers.find((l) => l.entity?.startsWith('bcv-entity:'))?.entity ?? null,
+        hearerNamed: hearers.some((l) => l['x-labelBasis'] === 'acai'),
+        hearerLabels: labelsOf(hearers)
     };
+}
+
+/** The links' labels by language, a name before a description. */
+function labelsOf(links: RawLink[]): Record<string, string> {
+    const out: Record<string, string> = {};
+    const rank = (l: RawLink) => (l['x-labelBasis'] === 'acai' ? 0 : l.entity ? 1 : 2);
+    for (const l of [...links].sort((a, b) => rank(a) - rank(b)))
+        for (const [lang, text] of Object.entries(l.label ?? {})) if (text && !(lang in out)) out[lang] = text;
+    return out;
 }
 
 /** Which kind an annotation is shown as. */
@@ -282,6 +314,8 @@ export function toItems(
             refs,
             label: pickLabel(named?.label, lang),
             entityAcai: a.links?.find((l) => l.rel === 'denotes' && l.entity?.startsWith('acai:'))?.entity ?? null,
+            entityId: a.links?.find((l) => l.rel === 'denotes' && l.entity?.startsWith('bcv-entity:'))?.entity ?? null,
+            mention: typeof a.source?.kind === 'string' ? a.source.kind : null,
             selectorType: sel.type,
             sourceIds:
                 sel.type === 'Words'
@@ -351,7 +385,13 @@ export function joinSpeeches(
             hearerNames: row?.hearerNames.length
                 ? row.hearerNames
                 : (row?.hearerWords ?? []).map((w) => names.get(w)?.name).filter((n): n is string => !!n),
-            hearerWords: row?.hearerWords ?? []
+            hearerWords: row?.hearerWords ?? [],
+            speakerEntity: s.speakerEntity ?? row?.speakerEntity ?? null,
+            speakerNamed: s.speakerNamed || !!row?.speakerNamed,
+            speakerLabels: { ...(row?.speakerLabels ?? {}), ...s.speakerLabels },
+            hearerEntity: row?.hearerEntity ?? null,
+            hearerNamed: !!row?.hearerNamed,
+            hearerLabels: row?.hearerLabels ?? {}
         };
         if (speech.speakerId && speech.speakerName)
             bySpeaker.set(speech.speakerId, { acai: speech.speakerAcai, name: speech.speakerName });
@@ -390,12 +430,28 @@ export function joinSpeeches(
                 speakerAcai: k.speakerAcai ?? o.speakerAcai,
                 hearerAcai: k.hearerAcai.length ? k.hearerAcai : o.hearerAcai,
                 hearerNames: k.hearerNames.length ? k.hearerNames : o.hearerNames,
+                hearerWords: k.hearerWords.length ? k.hearerWords : o.hearerWords,
+                hearerEntity: k.hearerEntity ?? o.hearerEntity,
+                hearerNamed: k.hearerNamed || o.hearerNamed,
+                hearerLabels: Object.keys(k.hearerLabels).length ? k.hearerLabels : o.hearerLabels,
+                speakerEntity: k.speakerEntity ?? o.speakerEntity,
                 divine: k.divine || o.divine
             }
         };
     }
     kept.sort((a, b) => (range(a)[0] < range(b)[0] ? -1 : 1));
     return [...items.filter((i) => i.kind !== 'speech'), ...kept];
+}
+
+/** Entity (bcv-entity:…) → the words that name it explicitly in the
+ *  chapter (a name or noun, not a pronoun), from entity mentions. */
+export function explicitMentions(items: GilyonItem[]): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    for (const i of items) {
+        if (i.kind !== 'entity' || !i.entityId || i.mention !== 'explicit') continue;
+        out.set(i.entityId, [...(out.get(i.entityId) ?? []), ...(i.sourceIds.words ?? [])]);
+    }
+    return out;
 }
 
 /** Word id → the entity it names (ACAI id and name), from entity items. */

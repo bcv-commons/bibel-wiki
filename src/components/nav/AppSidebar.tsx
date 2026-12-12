@@ -120,6 +120,8 @@ export function AppSidebar({ iso: isoProp, storyTree: allStories, bibleBooks }: 
   const [activeBiblePos, setActiveBiblePos] = useState<{ book: string; chapter: number } | null>(null)
   const [localizedBookNames, setLocalizedBookNames] = useState<Map<string, string>>(new Map())
   const [availableBooks, setAvailableBooks] = useState<Set<string> | null>(null)
+  // Each book's chapters as the Bible has them (a draft may have only some).
+  const [availableChapters, setAvailableChapters] = useState<Map<string, number[]> | null>(null)
   const [shared, setShared] = useState(false)
   const [vern, setVern] = useState<VernacularStrings | null>(null)
   const sidebarRef = useRef<HTMLElement>(null)
@@ -174,13 +176,20 @@ export function AppSidebar({ iso: isoProp, storyTree: allStories, bibleBooks }: 
     function applyCatalog(catalog: { documents?: any[] }) {
       const names = new Map<string, string>()
       const codes = new Set<string>()
+      const chapters = new Map<string, number[]>()
       for (const doc of catalog.documents ?? []) {
         if (doc.bookCode) {
           codes.add(doc.bookCode)
           if (doc.h) names.set(doc.bookCode, doc.h)
+          const nums = Object.keys(doc.versesByChapters ?? {})
+            .map((n) => parseInt(n, 10))
+            .filter((n) => Number.isFinite(n))
+            .sort((a, b) => a - b)
+          if (nums.length) chapters.set(doc.bookCode, nums)
         }
       }
       if (codes.size > 0) setAvailableBooks(codes)
+      setAvailableChapters(chapters.size > 0 ? chapters : null)
       if (names.size > 0) setLocalizedBookNames(names)
     }
 
@@ -348,7 +357,7 @@ export function AppSidebar({ iso: isoProp, storyTree: allStories, bibleBooks }: 
   // --- Bible tree rendering ---
 
   function renderBibleChapters(book: BibleBookEntry) {
-    const chapters = Array.from({ length: book.chapters }, (_, i) => i + 1)
+    const chapters = chaptersOf(book)
     return (
       <div className="app-sidebar-bible-chapters">
         {chapters.map((ch) => {
@@ -368,6 +377,12 @@ export function AppSidebar({ iso: isoProp, storyTree: allStories, bibleBooks }: 
     )
   }
 
+  /** The chapters the Bible has of a book: from its catalog, else 1 to the
+   *  book's last. */
+  function chaptersOf(book: BibleBookEntry): number[] {
+    return availableChapters?.get(book.code) ?? Array.from({ length: book.chapters }, (_, i) => i + 1)
+  }
+
   function renderBibleBook(book: BibleBookEntry, allBooksInTestament: BibleBookEntry[]) {
     const nodeId = `bible-${book.code}`
     const bookOpen = expanded.has(nodeId)
@@ -381,14 +396,14 @@ export function AppSidebar({ iso: isoProp, storyTree: allStories, bibleBooks }: 
           type="button"
           onClick={() => {
             setExpanded((prev) => exclusiveOpen(prev, nodeId, siblingIds))
-            if (!bookOpen) navigateToBibleChapter(book.code, 1)
+            if (!bookOpen) navigateToBibleChapter(book.code, chaptersOf(book)[0] ?? 1)
           }}
           style={{ paddingLeft: "1.7rem" }}
           aria-expanded={bookOpen}
         >
           <span className={`app-sidebar-arrow ${bookOpen ? "open" : ""}`}>›</span>
           <span className="app-sidebar-tree-label">{bookDisplayName(book)}</span>
-          <span className="app-sidebar-tree-count">{book.chapters}</span>
+          <span className="app-sidebar-tree-count">{chaptersOf(book).length}</span>
         </button>
         {bookOpen && renderBibleChapters(book)}
       </li>
