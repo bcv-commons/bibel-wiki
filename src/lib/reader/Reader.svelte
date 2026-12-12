@@ -623,17 +623,25 @@
         const text = chapterText;
         if (!browser || !book) return;
         let alive = true;
-        loadChapterAnnotations(draft?.language ?? iso, book, chapter, prefs)
-            .then(async (data) => {
-                if (!alive) return;
-                // At the verses first, then on the words when they can be.
-                gilyon = data;
-                gilyonCollections.set(data.available);
-                if (!data.items.length || !text || text.book !== book || text.chapter !== chapter) return;
-                const placed = await anchorAnnotations(data, iso, text.verses, text.hint);
-                if (alive && placed !== data) gilyon = placed;
-            })
-            .catch(() => {});
+        // Twice: without the collections an adapter reads (a whole book of
+        // notes to download), then with them, so the others need not wait.
+        // The first never replaces the second.
+        let complete = false;
+        const show = (withAdapted: boolean) =>
+            loadChapterAnnotations(draft?.language ?? iso, book, chapter, prefs, { adapted: withAdapted })
+                .then(async (data) => {
+                    if (!alive || (!withAdapted && complete)) return;
+                    if (withAdapted) complete = true;
+                    // At the verses first, then on the words when they can be.
+                    gilyon = data;
+                    gilyonCollections.set(data.available);
+                    if (!data.items.length || !text || text.book !== book || text.chapter !== chapter) return;
+                    const placed = await anchorAnnotations(data, iso, text.verses, text.hint);
+                    if (alive && placed !== data && (withAdapted || !complete)) gilyon = placed;
+                })
+                .catch(() => {});
+        show(false);
+        show(true);
         return () => {
             alive = false;
         };

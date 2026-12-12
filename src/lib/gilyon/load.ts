@@ -213,7 +213,10 @@ export async function loadChapterAnnotations(
     iso: string,
     book: string,
     chapter: number,
-    prefs: GilyonPrefs
+    prefs: GilyonPrefs,
+    /** adapted: false leaves out the collections an adapter reads (they
+     *  download a whole book): for showing the others first. */
+    opts: { adapted?: boolean } = {}
 ): Promise<ChapterAnnotations> {
     const { collections, twoLetter } = await loadCatalogue();
     // The Bible's language, two-letter: by the catalogue, else by an adapted
@@ -231,6 +234,7 @@ export async function loadChapterAnnotations(
 
     const chosen = available.filter(
         (c) =>
+            (opts.adapted !== false || !c.adapted) &&
             prefs.collections[c.key] !== false &&
             (prefs.otherLanguages ||
                 !c.languages.length ||
