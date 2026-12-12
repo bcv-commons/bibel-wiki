@@ -68,6 +68,21 @@ gsw = ["de"]
 pfl = ["de"]
 bar = ["de"]
 
+# Collections read from their publisher's own files and converted to Gilyon
+# in the browser by an adapter of bcv-commons/gilyon (adapters/js), shown
+# like the catalogue's. Each by a key of its own (for [collections] and
+# Custom): the adapter, the publisher's resource, the books it covers, and
+# its languages (two-letter, as the reader's) with the publisher's code
+# for each. Its notes are in its own language as well, fetched with them.
+[adapted.aquifer_study]
+adapter = "aquifer"
+resource = "AquiferOpenStudyNotes"
+title = { en = "Aquifer Open Study Notes" }
+license = "CC-BY-SA-4.0"
+attribution = "Aquifer Open Study Notes © 2026 Mission Mutual (missionmutual.org), CC BY-SA 4.0, an adaptation of Tyndale Open Study Notes © 2023 Tyndale House Publishers, CC BY-SA 4.0"
+books = "all"
+languages = { en = "eng", ar = "arb", fr = "fra", hi = "hin", id = "ind", pt = "por", ru = "rus", es = "spa", sw = "swh", zh = "zht" }
+
 # Collections shown or not in every preset, by the collection's key (the
 # last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).
 # A collection not listed is shown. Custom can still turn one on.

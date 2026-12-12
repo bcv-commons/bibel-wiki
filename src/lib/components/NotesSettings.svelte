@@ -19,7 +19,7 @@
         setGilyonOtherLanguages,
         resetGilyonPrefs
     } from '../gilyon/prefs';
-    import { loadCatalogue, type CollectionInfo } from '../gilyon/load';
+    import { adaptedCollections, loadCatalogue, type CollectionInfo } from '../gilyon/load';
     import { choiceLabel, NOTES_RETURN_KEY } from '../gilyon/labels';
     import { setParallelView } from '../../stores/parallel-view-store';
 
@@ -32,7 +32,7 @@
 
     onMount(() => {
         loadCatalogue()
-            .then((c) => (collections = c.collections))
+            .then((c) => (collections = [...c.collections, ...adaptedCollections()]))
             .catch(() => (failed = true));
     });
 

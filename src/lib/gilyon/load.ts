@@ -8,9 +8,15 @@
  * language chosen. Every file is checked against the checksum its manifest
  * gives, and one that does not match is left out (reported in the console).
  * Everything is fetched once per visit.
+ *
+ * Collections listed under [adapted] in the config are not in the
+ * catalogue: their publisher keeps them in a format of its own, and an
+ * adapter of bcv-commons/gilyon (vendor/) reads a whole book of them and
+ * converts it in the browser. They are then read like the others, from
+ * memory.
  */
 
-import { GILYON_CATALOGUE, GILYON_NEAR_LANGUAGES, type GilyonPrefs } from './config';
+import { GILYON_ADAPTED, GILYON_CATALOGUE, GILYON_NEAR_LANGUAGES, type AdaptedConfig, type GilyonPrefs } from './config';
 import { explicitMentions, hasContent, joinSpeeches, toItems, wordNames, type GilyonItem, type RawAnnotationFile, type RawBodyFile, forTranslators } from './model';
 import { parseRef } from './refs';
 
@@ -27,6 +33,8 @@ export interface CollectionInfo {
      *  only), which counts as every language. */
     languages: string[];
     books: string[];
+    /** Read by an adapter (config [adapted]), not from the catalogue. */
+    adapted?: AdaptedConfig;
 }
 
 interface Catalogue {
@@ -147,6 +155,44 @@ export function loadCatalogue(): Promise<Catalogue> {
     return cataloguePromise;
 }
 
+/** The collections read by an adapter (config [adapted]); `books` empty
+ *  for one that covers every book. */
+export function adaptedCollections(): CollectionInfo[] {
+    return GILYON_ADAPTED.map((a) => ({
+        key: a.key,
+        id: a.key,
+        manifest: 'manifest.json',
+        title: a.title,
+        license: a.license,
+        attribution: a.attribution,
+        languages: Object.keys(a.languages),
+        books: a.books ?? [],
+        adapted: a
+    }));
+}
+
+/** An adapted collection's book, converted, once per visit and language:
+ *  read(path) gives its files. Null when the publisher has no notes on it. */
+function adaptedBook(a: AdaptedConfig, book: string, lang: string | null): Promise<((path: string) => unknown) | null> {
+    const code = (lang && a.languages[lang]) || null;
+    const url = `adapted:${a.key}/${book}/${code ?? ''}`;
+    let p = cache.get(url) as Promise<((path: string) => unknown) | null> | undefined;
+    if (!p) {
+        p = (async () => {
+            try {
+                const { load } = await import('./vendor/aquifer.mjs');
+                const c = await load({ resource: a.resource, book, languages: code ? [code] : [] });
+                return (path: string) => c.files.get(path) ?? null;
+            } catch (e) {
+                console.warn(`[gilyon] ${a.key} ${book}: not read`, e);
+                return null;
+            }
+        })();
+        cache.set(url, p);
+    }
+    return p;
+}
+
 /** Does a manifest file hold annotations for this chapter? A book-level
  *  file ("JOS") counts for the book's first chapter. */
 function coversChapter(f: ManifestFile, book: string, chapter: number): boolean {
@@ -170,11 +216,17 @@ export async function loadChapterAnnotations(
     prefs: GilyonPrefs
 ): Promise<ChapterAnnotations> {
     const { collections, twoLetter } = await loadCatalogue();
-    const lang = twoLetter[iso] ?? null;
+    // The Bible's language, two-letter: by the catalogue, else by an adapted
+    // collection's languages (their publisher's codes are three-letter too).
+    const lang =
+        twoLetter[iso] ??
+        GILYON_ADAPTED.flatMap((a) => Object.entries(a.languages)).find(([, code]) => code === iso)?.[0] ??
+        null;
     // Close languages whose notes this Bible also gets (config).
     const near = GILYON_NEAR_LANGUAGES[iso] ?? [];
     const empty: ChapterAnnotations = { book, chapter, lang, available: [], shown: new Map(), items: [] };
-    const available = collections.filter((c) => c.books.includes(book));
+    const adapted = adaptedCollections().filter((c) => !c.adapted!.books || c.books.includes(book));
+    const available = [...collections.filter((c) => c.books.includes(book)), ...adapted];
     if (!prefs.enabled || !available.length) return { ...empty, available };
 
     const chosen = available.filter(
@@ -189,9 +241,21 @@ export async function loadChapterAnnotations(
 
     const perCollection = await Promise.all(
         chosen.map(async (c) => {
-            const manifest = await getJson<Manifest>(c.manifest);
-            if (!manifest) return null;
+            // An adapted collection: its book converted in memory, in the
+            // reader's language (or a near one) where it has it.
+            const inMemory = c.adapted
+                ? await adaptedBook(
+                      c.adapted,
+                      book,
+                      (lang && c.languages.includes(lang) && lang) || near.find((l) => c.languages.includes(l)) || null
+                  )
+                : null;
+            if (c.adapted && !inMemory) return null;
+            const read = <T,>(path: string, sha?: string): Promise<T | null> =>
+                inMemory ? Promise.resolve(inMemory(path) as T | null) : getJson<T>(base + path, sha);
             const base = c.manifest.replace(/[^/]*$/, '');
+            const manifest = await read<Manifest>(c.adapted ? 'manifest.json' : c.manifest.slice(base.length));
+            if (!manifest) return null;
             // The wording's language: the reader's, else the collection's own.
             const bodyLangs = Object.keys(manifest.languages ?? {});
             const bodyLang =
@@ -206,8 +270,8 @@ export async function loadChapterAnnotations(
                     files.map(async (f) => {
                         const body = bodyLang ? f.bodies?.[bodyLang] : undefined;
                         const [file, bodies] = await Promise.all([
-                            getJson<RawAnnotationFile>(base + f.path, f.sha256),
-                            body ? getJson<RawBodyFile>(base + body.path, body.sha256) : Promise.resolve(null)
+                            read<RawAnnotationFile>(f.path, f.sha256),
+                            body ? read<RawBodyFile>(body.path, body.sha256) : Promise.resolve(null)
                         ]);
                         return file ? toItems(c.key, file, bodies, bodyLang ?? lang) : [];
                     })

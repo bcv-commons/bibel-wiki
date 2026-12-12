@@ -27,7 +27,7 @@ describe('bodyToHtml', () => {
         expect(bodyToHtml('<script>alert(1)</script>', 'text/markdown')).toBe(
             '<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>'
         );
-        expect(bodyToHtml('<b>x</b> y', 'text/html')).toBe('<p>x y</p>');
+        expect(bodyToHtml('<b>x</b> y', 'text/html')).toBe('<b>x</b> y');
     });
 
     it('turns Bible references and web addresses into links, nothing else', () => {
@@ -272,5 +272,18 @@ describe('names in the Bible’s own words', () => {
         expect(renderedWords(['o060090070021'], byKey, 'JOS', 9, texts)).toBe('orang-orang Israel');
         expect(renderedWords(['o060090070041'], byKey, 'JOS', 9, texts)).toBe('orang Hewi');
         expect(renderedWords(['o060090080011'], byKey, 'JOS', 9, texts)).toBeNull();
+    });
+});
+
+describe('HTML bodies', () => {
+    it('keeps the allowed elements and Bible links, and nothing else', async () => {
+        const { bodyToHtml } = await import('./markdown');
+        const html = bodyToHtml(
+            '<p class="x" onclick="evil()"><strong>Rahab</strong> hid them (<a href="bible:JOS.2:4-6">2:4-6</a>; <a href="javascript:alert(1)">x</a>).</p><script>alert(1)</script><img src=x onerror=alert(1)> a &amp; b < c',
+            'text/html'
+        );
+        expect(html).toBe(
+            '<p><strong>Rahab</strong> hid them (<a class="gil-ref" href="#" data-gil-ref="JOS 2:4-6">2:4-6</a>; x).</p>alert(1) a &amp; b &lt; c'
+        );
     });
 });

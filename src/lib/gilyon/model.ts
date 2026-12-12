@@ -7,6 +7,7 @@
  * place it on the translation's words where an alignment exists.
  */
 
+import { esc } from './html';
 import type { GilyonKind } from './config';
 import { bodyToHtml } from './markdown';
 import { parseRef } from './refs';
@@ -289,9 +290,11 @@ export function toItems(
         // where there is one (an entity may be named twice, once in Hebrew).
         const namers = (a.links ?? []).filter((l) => (l.rel === 'denotes' || l.rel === 'speaker') && l.label);
         const named = namers.find((l) => (lang && l.label?.[lang]) || l.label?.en) ?? namers[0];
+        // Cross-references, less those the body links to already.
         const refs = (a.links ?? [])
             .filter((l) => l.rel === 'crossReference' && l.target?.selector?.ref)
-            .map((l) => l.target!.selector!.ref!);
+            .map((l) => l.target!.selector!.ref!)
+            .filter((x) => !html.includes(`data-gil-ref="${esc(x)}"`));
         const span =
             r.verse != null && r.endVerse != null && (r.endVerse !== r.verse || r.endChapter !== r.chapter)
                 ? r.endChapter !== r.chapter

@@ -43,8 +43,12 @@ training). See the [bcv-commons overview](https://github.com/bcv-commons) for th
   Collections that ask for it (e.g. Swedish, Danish and German svk) are
   written into the text itself, as on karnbibeln.se. A Bible with no notes
   in its own language can get them in a close one (`[near_languages]` in
-  `config/gilyon.toml`: Danish for Norwegian, German for Bernese and
-  Palatine).
+  `config/gilyon.toml`: Danish for Norwegian, German for Bernese,
+  Palatine and Viennese). The Aquifer Open Study Notes (in English, Arabic,
+  French, Hindi, Indonesian, Portuguese, Russian, Spanish, Swahili and
+  Chinese) are read from Bible Aquifer's own files and converted in the
+  browser by Gilyon's adapter (`[adapted]` in `config/gilyon.toml`,
+  `src/lib/gilyon/vendor/aquifer.mjs`).
 - **Draft texts**: Tanakh drafts from global-tanakh, each its own entry in
   the language picker. They are shown on a grey background under a warning,
   with the chapter's status, a button to review it on review.bibel.wiki,
@@ -107,6 +111,7 @@ Other data the reader reads in the browser:
 | Word alignments | `huggingface.co/datasets/bcv-commons/part-alignments` (per language `_editions.json`, `_fingerprints.txt`; per book `_index/<BOOK>.json`) and `full-alignments-*` | parallel view, placing notes on words (`src/lib/reader/partAlignments.ts`, `wordAlignment.ts`) |
 | Original text | `PUBLIC_SHORESH_API_URL` (interlinear) | the Hebrew/Greek panel of the parallel view |
 | Notes | `gilyon.org/collections/index.json` and the collections it lists | notes in the text (`src/lib/gilyon/`) |
+| Study notes | `raw.githubusercontent.com/BibleAquifer/AquiferOpenStudyNotes` (`<lang>/json/<NN>.content.json`, one file per book and language) | the Aquifer study notes, converted by Gilyon's adapter |
 | Draft texts | `raw.githubusercontent.com/global-tanakh/<repo>`: `<BOOK>/<BOOK>_<CCC>.md`, `.align`, `.notes` | draft editions (`src/lib/bw/drafts.ts`) |
 | Draft alignment index | `bcv-commons/compact-alignments` `_index/<BOOK>_keys.json`, `_fn_keys.json` (pinned) | reading a draft's `.align` |
 | Poetry lines | `bcv-commons/bsb-poetry-lines` (pinned) | poetry layout in drafts |
@@ -154,7 +159,7 @@ Everything a maintainer is expected to change is in `config/`:
 |---|---|
 | `sites.toml` | what each web address shows |
 | `regions/*.toml` | regions: their languages, landing pages and subdomains |
-| `gilyon.toml` | notes: the default preset, the presets, close languages, collections to hide |
+| `gilyon.toml` | notes: the default preset, the presets, close languages, collections read by an adapter, collections to hide |
 | `drafts.toml` | the draft repositories, and the review site's address |
 | `prerender-isos.json` | languages with pre-rendered pages |
 | `country-languages.json` | languages per country, for suggestions (`pnpm update-country-languages`) |

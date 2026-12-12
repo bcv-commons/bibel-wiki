@@ -40,10 +40,54 @@ function inline(s: string): string {
     return out;
 }
 
+/** The elements a Gilyon HTML body may have (spec 9 rule 2), besides `a`. */
+const HTML_ALLOWED = new Set(['p', 'br', 'em', 'strong', 'i', 'b', 'sup', 'sub', 'span', 'q', 'blockquote', 'ul', 'ol', 'li', 'cite']);
+
+/** A text/html body made safe: the allowed elements without their
+ *  attributes; an `a` to a Bible reference or an http(s) address as a link,
+ *  any other only its text; everything else, and every other element, as
+ *  text. */
+export function restrictedHtml(value: string): string {
+    const out: string[] = [];
+    const openLinks: string[] = [];
+    const text = (t: string) => t.replace(/&(?!(?:#\d+|#x[\da-f]+|[a-z]+\d*);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const re = /<(\/?)([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+    let at = 0;
+    for (let m = re.exec(value); m; m = re.exec(value)) {
+        out.push(text(value.slice(at, m.index)));
+        at = re.lastIndex;
+        const [, close, raw, attrs] = m;
+        const tag = raw.toLowerCase();
+        if (tag === 'a') {
+            if (close) {
+                out.push(openLinks.pop() ?? '');
+                continue;
+            }
+            const href = (/href\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs) ?? []).slice(1).find((x) => x !== undefined) ?? '';
+            const raw = href.replace(/&amp;/g, '&');
+            const ref = bibleLinkRef(raw);
+            const r = ref ? parseRef(ref) : null;
+            if (ref && r && r.chapter != null) {
+                out.push(`<a class="gil-ref" href="#" data-gil-ref="${esc(ref)}">`);
+                openLinks.push('</a>');
+            } else if (/^https?:\/\/[^\s"<>]+$/i.test(raw)) {
+                out.push(`<a href="${esc(raw)}" target="_blank" rel="noopener noreferrer nofollow">`);
+                openLinks.push('</a>');
+            } else openLinks.push('');
+            continue;
+        }
+        if (HTML_ALLOWED.has(tag)) out.push(tag === 'br' ? (close ? '' : '<br>') : `<${close}${tag}>`);
+    }
+    out.push(text(value.slice(at)));
+    out.push(...openLinks.reverse());
+    return out.join('');
+}
+
 /** Safe HTML for one body value. Paragraphs and "- " lists are kept. */
 export function bodyToHtml(value: string, format?: string): string {
+    if (format === 'text/html') return restrictedHtml(value);
     if (format && format !== 'text/markdown' && format !== 'text/plain') {
-        // text/html and anything else: shown as plain text, never as markup.
+        // Anything else: shown as plain text, never as markup.
         return `<p>${esc(value.replace(/<[^>]*>/g, ''))}</p>`;
     }
     if (format === 'text/plain' || !format) {

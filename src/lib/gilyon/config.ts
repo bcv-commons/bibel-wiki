@@ -28,6 +28,31 @@ interface RawConfig {
     presets?: Record<string, { kinds?: string[]; other_languages?: boolean; also_languages?: string[] }>;
     collections?: Record<string, boolean>;
     near_languages?: Record<string, string[]>;
+    adapted?: Record<string, RawAdapted>;
+}
+
+interface RawAdapted {
+    adapter?: string;
+    resource?: string;
+    title?: Record<string, string>;
+    license?: string;
+    attribution?: string;
+    books?: string[] | 'all';
+    languages?: Record<string, string>;
+}
+
+/** A collection read from its publisher's files by an adapter (load.ts). */
+export interface AdaptedConfig {
+    key: string;
+    adapter: 'aquifer';
+    resource: string;
+    title: Record<string, string>;
+    license?: string;
+    attribution?: string;
+    /** Book codes, or null for every book. */
+    books: string[] | null;
+    /** Two-letter language → the publisher's code. */
+    languages: Record<string, string>;
 }
 
 const cfg = parse(raw) as RawConfig;
@@ -37,6 +62,19 @@ export const GILYON_CATALOGUE = cfg.catalogue ?? 'https://gilyon.org/collections
 /** The languages (two-letter) whose notes a Bible also gets when it has
  *  none in its own, by the Bible's three-letter language. */
 export const GILYON_NEAR_LANGUAGES: Record<string, string[]> = { ...(cfg.near_languages ?? {}) };
+
+export const GILYON_ADAPTED: AdaptedConfig[] = Object.entries(cfg.adapted ?? {})
+    .filter(([, a]) => a.adapter === 'aquifer' && a.resource)
+    .map(([key, a]) => ({
+        key,
+        adapter: 'aquifer' as const,
+        resource: a.resource!,
+        title: a.title ?? { en: key },
+        license: a.license,
+        attribution: a.attribution,
+        books: a.books === 'all' || !a.books ? null : a.books,
+        languages: a.languages ?? {}
+    }));
 
 /** Collections on or off in every preset. */
 const COLLECTIONS = { ...(cfg.collections ?? {}) };
