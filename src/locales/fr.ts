@@ -141,6 +141,8 @@ export const fr = {
     gilyonSpeaker: "Locuteur",
     gilyonNames: "Personnes et lieux",
     gilyonMachine: "traduction automatique",
+    gilyonSpeakers: "Qui parle",
+    gilyonSomeone: "quelqu’un",
     aiSearch: "Recherche IA",
     books: "Livres",
     bibleBooks: "Livres de la Bible",

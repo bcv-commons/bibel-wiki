@@ -184,3 +184,69 @@ describe('translation notes', () => {
         expect(forTranslators(toItems('eng_tn', { ...file, annotations: [file.annotations[0]] }, null, 'en'))[0].kind).toBe('intro');
     });
 });
+
+describe('speeches', () => {
+    const quotation = (id: string, ref: string, first: string, last: string, links: object[], source: object) =>
+        ({
+            id: `x/a/${id}`,
+            motivation: 'classifying',
+            category: ['gilyon:discourse/quotation'],
+            target: { text: 'heb', selector: { type: 'Range', ref, first, last } },
+            links,
+            source: { quotation: id, ...source }
+        }) as never;
+
+    it('joins a speech with its hearers, and names it from its words', async () => {
+        const { joinSpeeches, wordNames } = await import('./model');
+        const sp = toItems('speakers', { gilyon: '0.1', id: 's', annotations: [
+            quotation('q1', 'JOS 1:2-9', 'o060010020011', 'o060010090151', [
+                { rel: 'speaker', target: { selector: { type: 'Words', words: ['o060010010081'] } }, label: { hbo: 'יהוה' } },
+                { rel: 'speaker', entity: 'bcv-speaker:c0001', label: { hbo: 'יהוה' } }
+            ], { level: 1, divine: true }),
+            quotation('q2', 'JOS 1:11', 'o060010110011', 'o060010110293', [
+                { rel: 'speaker', target: { selector: { type: 'Words', words: ['o060010100021'] } }, label: { hbo: 'יְהֹושֻׁעַ' } }
+            ], { level: 1 })
+        ] } as RawAnnotationFile, null, 'en');
+        const ad = toItems('addressees', { gilyon: '0.1', id: 'a', annotations: [
+            { id: 'y/a/q1', motivation: 'identifying', category: ['gilyon:discourse/addressee'],
+              target: { selector: { type: 'Range', ref: 'JOS 1:2-9' } },
+              links: [
+                { rel: 'addressee', entity: 'acai:person:Joshua.2', label: { en: 'Joshua (Son of Nun)' } },
+                { rel: 'speaker', entity: 'acai:deity:Lord', label: { en: 'LORD' } }
+              ], source: { quotation: 'q1' } }
+        ] } as RawAnnotationFile, null, 'en');
+        const names = wordNames(toItems('em', { gilyon: '0.1', id: 'e', annotations: [
+            { id: 'e1', motivation: 'identifying', category: ['gilyon:entity/person'],
+              target: { selector: { type: 'Words', ref: 'JOS 1:10', words: ['o060010100021'] } },
+              links: [{ rel: 'denotes', entity: 'bcv-entity:x', label: { hbo: 'יְהֹושֻׁעַ' } }, { rel: 'denotes', entity: 'acai:person:Joshua.2', label: { en: 'Joshua (Son of Nun)' } }] }
+        ] } as RawAnnotationFile, null, 'en'));
+        const out = joinSpeeches([...sp, ...ad], names);
+        expect(out.map((i) => [i.speech!.quotation, i.speech!.speakerName, i.speech!.speakerAcai, i.speech!.hearerNames])).toEqual([
+            ['q1', 'LORD', 'acai:deity:Lord', ['Joshua (Son of Nun)']],
+            ['q2', 'Joshua (Son of Nun)', 'acai:person:Joshua.2', []]
+        ]);
+        expect(out[0].speech!.divine).toBe(true);
+    });
+
+    it('finds a speech’s words per verse through the alignment', async () => {
+        const { speechSpans } = await import('./anchor');
+        const { parseLinks } = await import('../reader/partAlignments');
+        const verse = (v: number, n: number) => ({
+            key: `JOS 1:${v}`,
+            position: v,
+            source: {
+                units: Array.from({ length: n }, (_, i) => [`0600100${v}0${i + 1}11`, 'stem', '', i]),
+                tokens: Array.from({ length: n }, (_, i) => [`0600100${v}0${i + 1}1`.padEnd(12, '1'), '', 1, i])
+            },
+            links: parseLinks(Array.from({ length: n }, (_, i) => `${i}:${i}`).join(' '))
+        });
+        const byKey = new Map([1, 2, 3].map((v) => [`JOS 1:${v}`, { verse: v, links: verse(v, 4) as unknown as import('../reader/partAlignments').PartsVerseLinks }]));
+        const ids = (v: number) => byKey.get(`JOS 1:${v}`)!.links.source.tokens.map((t) => t[0]);
+        const item = { sourceIds: { first: 'o' + ids(1)[2], last: 'o' + ids(3)[1] } } as GilyonItem;
+        expect(speechSpans(item, byKey, 'JOS', 1)).toEqual([
+            { verse: 1, from: 2, to: null },
+            { verse: 2, from: null, to: null },
+            { verse: 3, from: null, to: 1 }
+        ]);
+    });
+});

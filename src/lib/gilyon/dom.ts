@@ -23,6 +23,7 @@ import type { ChapterAnnotations, CollectionInfo } from './load';
 import type { GilyonItem } from './model';
 import { parseRef, refLabel } from './refs';
 import { markWords, unmarkWords, verseWords, wordsText } from './words';
+import { clearSpeeches, decorateSpeeches, focusSpeaker, showSpeechTip } from './speech';
 
 export interface GilyonLabels {
     chapterNotes: string;
@@ -31,6 +32,9 @@ export interface GilyonLabels {
     speaker: string;
     names: string;
     machine: string;
+    /** "Who speaks" (the row of speakers), and a speaker with no name. */
+    speakers: string;
+    someone: string;
 }
 
 export interface GilyonContext {
@@ -50,7 +54,7 @@ export interface GilyonContext {
     verseIncludes: (label: string, verse: number) => boolean;
 }
 
-const PARTS = '.gil-mark, .gil-panel, .gil-chapter, .gil-sources, .gil-inline';
+const PARTS = '.gil-mark, .gil-panel, .gil-chapter, .gil-sources, .gil-inline, .gil-speakers, .gil-sp-tip';
 /** An inline note longer than this (characters of its wording) is a block
  *  after its verse, not part of the sentence. */
 const INLINE_BLOCK_FROM = 220;
@@ -66,6 +70,7 @@ let itemWords = new Map<GilyonItem, string>();
 export function clearGilyon(root: ParentNode): void {
     root.querySelectorAll(PARTS).forEach((el) => el.remove());
     unmarkWords(root);
+    if (root instanceof HTMLElement) clearSpeeches(root);
     byMarker = new Map();
     itemIds = new Map();
     itemWords = new Map();
@@ -146,7 +151,12 @@ function itemHtml(item: GilyonItem, view: GilyonView, at: string | null): string
     if (onWords && item.kind !== 'speech') {
         parts.push(`<span class="gil-tw">${item.placed?.point ? '↳ ' : ''}${esc(onWords)}</span>`);
     }
-    if (item.kind === 'speech') {
+    if (item.speech) {
+        const s = item.speech;
+        const who = s.speakerName ?? s.speakerHbo ?? ctx.labels.someone;
+        const to = [...new Set(s.hearerNames)].join(', ');
+        parts.push(`<span class="gil-label">${esc(ctx.labels.speaker)}: ${esc(who)}${to ? ` → ${esc(to)}` : ''}</span>`);
+    } else if (item.kind === 'speech') {
         parts.push(`<span class="gil-label">${esc(ctx.labels.speaker)}: ${esc(item.label ?? '')}</span>`);
     } else if (item.words.length && (item.kind === 'note' || item.kind === 'translation' || item.kind === 'crossref')) {
         parts.push(
@@ -266,11 +276,15 @@ export function decorateGilyon(root: HTMLElement, data: ChapterAnnotations, ctx:
     if (!data.items.length) return;
     current = { data, ctx };
     data.items.forEach((item, i) => itemIds.set(item, String(i)));
-    placeWords(root, data, ctx);
 
     const phrases = [...root.querySelectorAll<HTMLElement>('.seltxt[data-verse]')];
+    const phrasesOf = (verse: number) => phrases.filter((p) => ctx.verseIncludes(p.dataset.verse ?? '', verse));
+    // Speeches tinted first: marking words after reads the text as it is then.
+    decorateSpeeches(root, data.items, data.chapter, ctx.labels, phrasesOf, (v) => ctx.verseText?.(v) ?? null);
+    placeWords(root, data, ctx);
+
     // The verse's last phrase: a verse spread over paragraphs ends there.
-    const phraseOf = (verse: number) => phrases.filter((p) => ctx.verseIncludes(p.dataset.verse ?? '', verse)).at(-1);
+    const phraseOf = (verse: number) => phrasesOf(verse).at(-1);
     const inText = placeInline(
         root,
         data.items.filter((i) => i.inline && !!i.html && i.chapter === data.chapter && i.verse != null),
@@ -280,7 +294,8 @@ export function decorateGilyon(root: HTMLElement, data: ChapterAnnotations, ctx:
     const atPhrase = new Map<HTMLElement, GilyonItem[]>();
     const chapterLevel: GilyonItem[] = [];
     for (const item of data.items) {
-        if (inText.has(item)) continue;
+        // Speeches are shown by their tint and the row of speakers.
+        if (inText.has(item) || item.speech) continue;
         if (item.chapter !== data.chapter || item.verse == null) {
             chapterLevel.push(item);
             continue;
@@ -438,6 +453,13 @@ export function handleGilyonClick(target: HTMLElement, root: HTMLElement, e: Eve
         focusItems(root, (word.dataset.gilItems ?? '').split(' '), 'entry');
         return true;
     }
+    // A speaker of the row: show only their speeches (again: all).
+    const chip = target.closest<HTMLElement>('.gil-sp-chip');
+    if (chip) {
+        e.preventDefault();
+        focusSpeaker(root, chip);
+        return true;
+    }
     const link = target.closest<HTMLElement>('a.gil-ref[data-gil-ref]');
     if (link) {
         e.preventDefault();
@@ -450,5 +472,9 @@ export function handleGilyonClick(target: HTMLElement, root: HTMLElement, e: Eve
         focusItems(root, (entry.dataset.gilItem ?? '').split(' '), 'words');
         return true;
     }
-    return !!target.closest('.gil-panel, .gil-chapter, .gil-sources, .gil-inline');
+    // A speech: who speaks to whom, for a moment; the tap goes on to the
+    // verse as before (audio from there).
+    const speech = target.closest<HTMLElement>('span.gil-sp');
+    if (speech?.title) showSpeechTip(root, speech, e);
+    return !!target.closest('.gil-panel, .gil-chapter, .gil-sources, .gil-inline, .gil-speakers');
 }

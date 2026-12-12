@@ -139,6 +139,8 @@ export const en = {
     gilyonSpeaker: "Speaker",
     gilyonNames: "People and places",
     gilyonMachine: "machine translation",
+    gilyonSpeakers: "Who speaks",
+    gilyonSomeone: "someone",
     aiSearch: "AI Search",
     books: "Books",
     bibleBooks: "Bible Books",

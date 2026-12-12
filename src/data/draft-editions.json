@@ -41,7 +41,9 @@
         "ZEP": {"name":"Ds Buech Zefanja","chapters":[1,2,3]},
         "HAG": {"name":"Ds Buech Haggai","chapters":[1,2]},
         "ZEC": {"name":"Ds Buech Sacharja","chapters":[1,2,3,4,5,6,7,8,9,10,11,12,13,14]},
-        "MAL": {"name":"Ds Buech Maleachi","chapters":[1,2,3]}
+        "MAL": {"name":"Ds Buech Maleachi","chapters":[1,2,3]},
+        "JHN": {"name":"Ds Johannes-Evangelium","chapters":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21]},
+        "EPH": {"name":"D Brief a d Epheser","chapters":[1,2,3,4,5,6]}
       }
     },
     "dan-x-tanakh": {"repo":"global-tanakh/dan","branch":"main","language":"dan","bcp47":"da","name":"Danish","native":"dansk","draftWord":"Udkast","review":"https://review.bibel.wiki/edit/dan/{book}/{chapter}",

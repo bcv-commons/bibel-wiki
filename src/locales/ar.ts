@@ -131,6 +131,8 @@ export const ar = {
     gilyonSpeaker: "المتكلم",
     gilyonNames: "أشخاص وأماكن",
     gilyonMachine: "ترجمة آلية",
+    gilyonSpeakers: "من يتكلم",
+    gilyonSomeone: "شخص ما",
     aiSearch: "بحث بالذكاء الاصطناعي",
     books: "الأسفار",
     bibleBooks: "أسفار الكتاب المقدس",

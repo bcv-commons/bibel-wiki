@@ -139,6 +139,8 @@ export const es = {
     gilyonSpeaker: "Habla",
     gilyonNames: "Personas y lugares",
     gilyonMachine: "traducción automática",
+    gilyonSpeakers: "Quién habla",
+    gilyonSomeone: "alguien",
     aiSearch: "Búsqueda IA",
     books: "Libros",
     bibleBooks: "Libros de la Biblia",

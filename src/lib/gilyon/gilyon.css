@@ -218,3 +218,95 @@
     color: inherit;
     text-decoration: underline;
 }
+
+/* Who is speaking (speech.ts): each speech tinted in its speaker's colour,
+   a speech inside another a shade deeper; the row of speakers above. */
+.reader-root [data-sp='1'] { --sp: #2f6fb0; }
+.reader-root [data-sp='2'] { --sp: #2e8b57; }
+.reader-root [data-sp='3'] { --sp: #8e44ad; }
+.reader-root [data-sp='4'] { --sp: #c0392b; }
+.reader-root [data-sp='5'] { --sp: #16a085; }
+.reader-root [data-sp='6'] { --sp: #d35400; }
+.reader-root [data-sp='7'] { --sp: #6d4c41; }
+.reader-root [data-sp='8'] { --sp: #607d8b; }
+.reader-root [data-sp='d'] { --sp: #b8860b; }
+
+.reader-root span.gil-sp {
+    background: color-mix(in srgb, var(--sp) 12%, transparent);
+    border-radius: 0.2em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    transition: background 150ms ease;
+}
+.reader-root span.gil-sp span.gil-sp {
+    background: color-mix(in srgb, var(--sp) 22%, transparent);
+}
+/* One speaker picked: theirs stand out, what is said to them underlined. */
+.reader-root [data-gil-sp-focus] span.gil-sp {
+    background: transparent;
+}
+.reader-root [data-gil-sp-focus] span.gil-sp.gil-sp-on {
+    background: color-mix(in srgb, var(--sp) 26%, transparent);
+}
+.reader-root [data-gil-sp-focus] span.gil-sp.gil-sp-to {
+    text-decoration: underline 2px dotted;
+    text-decoration-color: color-mix(in srgb, var(--sp) 70%, transparent);
+    text-underline-offset: 0.25em;
+}
+
+.reader-root .gil-speakers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35em 0.4em;
+    margin: 0 0 0.9em;
+    font-size: 0.8em;
+    line-height: 1.4;
+    text-indent: 0;
+    color: var(--TextColor, #000b63);
+}
+.reader-root .gil-speakers-title {
+    font-weight: 600;
+    margin-inline-end: 0.2em;
+}
+.reader-root .gil-sp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    padding: 0.15em 0.6em;
+    border: 1px solid color-mix(in srgb, var(--sp) 45%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--sp) 8%, transparent);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.reader-root .gil-sp-chip[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--sp) 28%, transparent);
+    border-color: var(--sp);
+}
+.reader-root .gil-sp-dot {
+    width: 0.65em;
+    height: 0.65em;
+    border-radius: 50%;
+    background: var(--sp);
+}
+.reader-root .gil-sp-tip {
+    position: absolute;
+    z-index: 30;
+    max-width: 16em;
+    padding: 0.3em 0.7em;
+    border-radius: 0.5em;
+    border-inline-start: 3px solid var(--sp);
+    background: #fff;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+    font-size: 0.8em;
+    line-height: 1.35;
+    text-indent: 0;
+    pointer-events: none;
+    color: #222;
+}
+/* The tip is placed in the text's own box. */
+.reader-root #content {
+    position: relative;
+}

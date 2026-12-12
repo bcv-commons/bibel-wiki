@@ -139,6 +139,8 @@ export const sw = {
     gilyonSpeaker: "Msemaji",
     gilyonNames: "Watu na mahali",
     gilyonMachine: "tafsiri ya mashine",
+    gilyonSpeakers: "Nani anasema",
+    gilyonSomeone: "mtu fulani",
     aiSearch: "Utafutaji wa AI",
     books: "Vitabu",
     bibleBooks: "Vitabu vya Biblia",

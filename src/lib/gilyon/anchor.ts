@@ -22,7 +22,7 @@ import type { ChapterVerse } from '../sofria';
 import { getChapterParts, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
 import type { ChapterAnnotations } from './load';
 import { draftFor, fetchDraftWordLinks } from '../bw/drafts';
-import type { GilyonItem } from './model';
+import type { GilyonItem, SpeechSpan } from './model';
 
 const strip = (id: string) => id.replace(/^[a-z]/, '');
 
@@ -84,6 +84,50 @@ export function placeItem(
     return { verse: at.verse, positions, point };
 }
 
+/** Verse of a source word id ("o060010020011" → 2), when in `chapter`. */
+function verseOfId(id: string, chapter: number): number | null {
+    const s = strip(id);
+    return Number(s.slice(2, 5)) === chapter ? Number(s.slice(5, 8)) : null;
+}
+
+/**
+ * A speech's words in the translation, verse by verse: in its first verse
+ * from the first word its own first word or any after it is linked to, in
+ * its last up to the last word linked to its last word or any before it,
+ * the verses between whole. A verse the alignment has no key for is left out
+ * (the page then finds the speech's edges itself, dom.ts).
+ */
+export function speechSpans(
+    item: GilyonItem,
+    byKey: Map<string, { verse: number; links: PartsVerseLinks }>,
+    book: string,
+    chapter: number
+): SpeechSpan[] {
+    const { first, last } = item.sourceIds;
+    if (!first || !last) return [];
+    const a = strip(first);
+    const b = strip(last);
+    const from = verseOfId(first, chapter) ?? (a.slice(2, 5) < String(chapter).padStart(3, '0') ? 1 : null);
+    const to = verseOfId(last, chapter) ?? (b.slice(2, 5) > String(chapter).padStart(3, '0') ? 999 : null);
+    if (from == null || to == null) return [];
+    const out: SpeechSpan[] = [];
+    for (let v = from; v <= to; v++) {
+        const at = byKey.get(`${book} ${chapter}:${v}`);
+        if (!at) {
+            if (v > from && v < to) continue;
+            if (to === 999) break;
+            continue;
+        }
+        const ids = at.links.source.tokens.map((t) => t[0]).filter((id) => id >= a.slice(0, id.length) && id <= b.slice(0, id.length));
+        const pos = positionsOfWords(at.links, ids);
+        const isFirst = v === verseOfId(first, chapter);
+        const isLast = v === verseOfId(last, chapter);
+        if (!pos.length && (isFirst || isLast)) continue;
+        out.push({ verse: at.verse, from: isFirst ? pos[0] : null, to: isLast ? pos[pos.length - 1] : null });
+    }
+    return out;
+}
+
 /** The chapter's items with their places in the translation, where an
  *  alignment gives them. The input is left as it was. */
 export function placeItems(data: ChapterAnnotations, parts: ChapterParts): ChapterAnnotations {
@@ -92,6 +136,11 @@ export function placeItems(data: ChapterAnnotations, parts: ChapterParts): Chapt
     for (const [verse, list] of parts.verses) for (const links of list) byKey.set(links.key, { verse, links });
     const items = data.items.map((item) => {
         if (parts.edition.index !== '_index') return item;
+        // A speech is tinted, not marked word by word.
+        if (item.speech?.role === 'quotation') {
+            const spans = speechSpans(item, byKey, data.book, data.chapter);
+            return spans.length ? { ...item, speechSpans: spans } : item;
+        }
         const placed = placeItem(item, byKey, data.book);
         if (!placed) return item;
         // The verse follows the edition's numbering even when no word does.

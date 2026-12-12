@@ -132,6 +132,8 @@ export const ru = {
     gilyonSpeaker: "Говорит",
     gilyonNames: "Люди и места",
     gilyonMachine: "машинный перевод",
+    gilyonSpeakers: "Кто говорит",
+    gilyonSomeone: "кто-то",
     aiSearch: "ИИ-поиск",
     books: "Книги",
     bibleBooks: "Книги Библии",

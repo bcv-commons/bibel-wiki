@@ -20,10 +20,15 @@ interface Segment {
     end: number;
 }
 
-/** The words of one verse in the page: per position, its pieces of text
- *  (a word split by markup has several). Null when they don't match
- *  `verseText` word for word. */
-export function verseWords(phrases: HTMLElement[], verseText: string): Segment[][] | null {
+/** A verse's text in the page: its text nodes, where each starts in
+ *  `text` (the phrases' text, a space between phrases). */
+export interface VerseLayout {
+    nodes: Text[];
+    starts: number[];
+    text: string;
+}
+
+export function verseLayout(phrases: HTMLElement[]): VerseLayout {
     const nodes: Text[] = [];
     const firstOfPhrase = new Set<Text>();
     for (const phrase of phrases) {
@@ -47,8 +52,14 @@ export function verseWords(phrases: HTMLElement[], verseText: string): Segment[]
         starts.push(text.length);
         text += n.data;
     }
-    if (text !== text.normalize('NFC')) return null;
+    return { nodes, starts, text };
+}
 
+/** Where each word of the verse is in `layout.text`, by the alignments'
+ *  tokenizer. Null when the words don't match `verseText` word for word. */
+export function wordRanges(layout: VerseLayout, verseText: string): Array<{ start: number; end: number }> | null {
+    const { text } = layout;
+    if (text !== text.normalize('NFC')) return null;
     const words: Array<{ start: number; end: number; token: string }> = [];
     for (const m of text.matchAll(/[\p{L}\p{M}]+/gu)) {
         const run = m[0];
@@ -68,7 +79,49 @@ export function verseWords(phrases: HTMLElement[], verseText: string): Segment[]
     }
     const expected = tokenize(verseText) as string[];
     if (expected.length !== words.length || expected.some((t, i) => t !== words[i].token)) return null;
+    return words.map(({ start, end }) => ({ start, end }));
+}
 
+/** Wrap the verse's text from `from` to `to` (offsets in `layout.text`) in
+ *  elements made by `make`, one per text node it touches. */
+export function wrapRange(layout: VerseLayout, from: number, to: number, make: () => HTMLElement): void {
+    layout.nodes.forEach((node, i) => {
+        const a = layout.starts[i];
+        const b = a + node.data.length;
+        if (b <= from || a >= to) return;
+        const start = Math.max(from, a) - a;
+        const end = Math.min(to, b) - a;
+        if (!node.data.slice(start, end).trim()) return;
+        if (end < node.data.length) node.splitText(end);
+        const middle = start > 0 ? node.splitText(start) : node;
+        const el = make();
+        middle.parentNode!.insertBefore(el, middle);
+        el.appendChild(middle);
+    });
+}
+
+/** Take out the elements matching `selector`, leaving their text. */
+export function unwrap(root: ParentNode, selector: string): void {
+    const parents = new Set<Node>();
+    root.querySelectorAll(selector).forEach((el) => {
+        const parent = el.parentNode;
+        if (!parent) return;
+        while (el.firstChild) parent.insertBefore(el.firstChild, el);
+        parent.removeChild(el);
+        parents.add(parent);
+    });
+    parents.forEach((p) => p.normalize());
+}
+
+/** The words of one verse in the page: per position, its pieces of text
+ *  (a word split by markup has several). Null when they don't match
+ *  `verseText` word for word. */
+export function verseWords(phrases: HTMLElement[], verseText: string): Segment[][] | null {
+    const layout = verseLayout(phrases);
+    const ranges = wordRanges(layout, verseText);
+    if (!ranges) return null;
+    const { nodes, starts } = layout;
+    const words = ranges;
     // Text offsets → pieces of nodes.
     return words.map(({ start, end }) => {
         const segs: Segment[] = [];
@@ -125,13 +178,5 @@ export function markWords(words: Segment[][], marks: Map<number, string[]>): voi
 
 /** Take the word marks out again, leaving the text as it was. */
 export function unmarkWords(root: ParentNode): void {
-    const parents = new Set<Node>();
-    root.querySelectorAll('span.gil-w').forEach((span) => {
-        const parent = span.parentNode;
-        if (!parent) return;
-        while (span.firstChild) parent.insertBefore(span.firstChild, span);
-        parent.removeChild(span);
-        parents.add(parent);
-    });
-    parents.forEach((p) => p.normalize());
+    unwrap(root, 'span.gil-w');
 }

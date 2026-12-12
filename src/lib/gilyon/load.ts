@@ -11,7 +11,7 @@
  */
 
 import { GILYON_CATALOGUE, GILYON_NEAR_LANGUAGES, type GilyonPrefs } from './config';
-import { hasContent, toItems, type GilyonItem, type RawAnnotationFile, type RawBodyFile, forTranslators } from './model';
+import { hasContent, joinSpeeches, toItems, wordNames, type GilyonItem, type RawAnnotationFile, type RawBodyFile, forTranslators } from './model';
 import { parseRef } from './refs';
 
 /** One collection, as the catalogue describes it. */
@@ -225,5 +225,8 @@ export async function loadChapterAnnotations(
         shown.set(r.c.key, r.c);
         items.push(...mine);
     }
-    return { book, chapter, lang, available, shown, items };
+    // Speeches with their hearers, and names for both from the entities of
+    // any collection loaded (also when people and places aren't shown).
+    const names = wordNames(perCollection.flatMap((r) => r?.items ?? []));
+    return { book, chapter, lang, available, shown, items: joinSpeeches(items, names) };
 }

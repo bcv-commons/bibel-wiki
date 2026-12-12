@@ -131,6 +131,8 @@ export const zh = {
     gilyonSpeaker: "说话者",
     gilyonNames: "人物和地点",
     gilyonMachine: "机器翻译",
+    gilyonSpeakers: "谁在说话",
+    gilyonSomeone: "某人",
     aiSearch: "AI 搜索",
     books: "书卷",
     bibleBooks: "圣经书卷",

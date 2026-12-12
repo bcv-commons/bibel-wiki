@@ -30,6 +30,9 @@ export interface RawLink {
     target?: { text?: string; selector?: RawSelector };
     entity?: string;
     label?: Record<string, string>;
+    /** Where an English label comes from: "acai" a name, "gloss" the
+     *  dictionary words of the naming words (a description). */
+    'x-labelBasis'?: string;
 }
 
 export interface RawAnnotation {
@@ -45,6 +48,8 @@ export interface RawAnnotation {
     links?: RawLink[];
     presentation?: { placement?: string };
     license?: string;
+    /** The source dataset's own fields (Gilyon keeps them as they were). */
+    source?: Record<string, unknown>;
 }
 
 export interface RawAnnotationFile {
@@ -91,6 +96,8 @@ export interface GilyonItem {
     refs: string[];
     /** A person, place or speaker's name, in the language chosen. */
     label: string | null;
+    /** The ACAI id of the person or place named, when the item has one. */
+    entityAcai?: string | null;
     selectorType: string;
     /** The selector's source word ids: Words' words, Range's first and last,
      *  Point's after and before. */
@@ -103,11 +110,102 @@ export interface GilyonItem {
     /** The collection wants it shown in the text itself (presentation). */
     inline: boolean;
     license?: string;
+    /** A speech (gilyon:discourse/quotation) or who it is said to
+     *  (gilyon:discourse/addressee): load.ts joins the two, and dom.ts tints
+     *  the speech's words by its speaker. */
+    speech?: SpeechInfo;
+    /** A speech's words in the translation, verse by verse, where an
+     *  alignment gives them (anchor.ts): the first and last word position
+     *  in that verse, null where the speech runs on from the verse before
+     *  or into the next. */
+    speechSpans?: SpeechSpan[];
+}
+
+export interface SpeechSpan {
+    verse: number;
+    from: number | null;
+    to: number | null;
+}
+
+export interface SpeechInfo {
+    role: 'quotation' | 'addressee';
+    /** The quotation's id, the same in both collections ("q01238"). */
+    quotation: string;
+    /** 1 for a speech, 2 or more for one inside another. */
+    level: number;
+    /** Who speaks: the source's identifier (bcv-speaker:…), an ACAI id
+     *  (acai:person:Joshua.2) where one is known, and a name. */
+    speakerId: string | null;
+    speakerAcai: string | null;
+    speakerName: string | null;
+    /** The speaker's name in the Hebrew text, when nothing better is known. */
+    speakerHbo: string | null;
+    /** The words of the text that name the speaker. */
+    speakerWords: string[];
+    /** Who it is said to: ACAI ids, names, the words that name them. */
+    hearerAcai: string[];
+    hearerNames: string[];
+    hearerWords: string[];
+    /** The speaker is God (the source's `divine`). */
+    divine: boolean;
+}
+
+/** A speech's details from its links and source fields. */
+function speechOf(a: RawAnnotation, cats: string[]): SpeechInfo | undefined {
+    const role = cats.includes('gilyon:discourse/quotation')
+        ? 'quotation'
+        : cats.includes('gilyon:discourse/addressee')
+          ? 'addressee'
+          : null;
+    if (!role) return undefined;
+    const src = a.source ?? {};
+    const links = a.links ?? [];
+    const of = (rel: string) => links.filter((l) => l.rel === rel);
+    const acai = (ls: RawLink[]) => ls.map((l) => l.entity).filter((e): e is string => !!e && e.startsWith('acai:'));
+    // A name before a description: ACAI's, then an entity's, then a gloss of
+    // the words that name them.
+    const rank = (l: RawLink) => (l['x-labelBasis'] === 'acai' ? 0 : l.entity ? 1 : 2);
+    const en = (ls: RawLink[]) =>
+        [...ls]
+            .sort((a, b) => rank(a) - rank(b))
+            .map((l) => l.label?.en)
+            .filter((n): n is string => !!n);
+    /** One name per person: the best of each entity's links. */
+    const enEach = (ls: RawLink[]) => {
+        const out: string[] = [];
+        const seen = new Set<string>();
+        for (const l of [...ls].sort((a, b) => rank(a) - rank(b))) {
+            const n = l.label?.en;
+            if (n && !seen.has(n.toLowerCase())) {
+                seen.add(n.toLowerCase());
+                out.push(n);
+            }
+        }
+        return out;
+    };
+    const words = (ls: RawLink[]) => ls.flatMap((l) => l.target?.selector?.words ?? []);
+    const speakers = of('speaker');
+    const hearers = of('addressee');
+    return {
+        role,
+        quotation: String(src.quotation ?? a.id.split('/').pop() ?? a.id),
+        level: Number(src.level ?? 1) || 1,
+        speakerId: speakers.find((l) => l.entity && !l.entity.startsWith('acai:'))?.entity ?? acai(speakers)[0] ?? null,
+        speakerAcai: acai(speakers)[0] ?? null,
+        speakerName: en(speakers)[0] ?? null,
+        speakerHbo: speakers.map((l) => l.label?.hbo).find((n) => !!n) ?? null,
+        speakerWords: words(speakers),
+        hearerAcai: acai(hearers),
+        hearerNames: enEach(hearers.filter((l) => l.entity)).length ? enEach(hearers.filter((l) => l.entity)) : en(hearers).slice(0, 1),
+        hearerWords: words(hearers),
+        divine: src.divine === true
+    };
 }
 
 /** Which kind an annotation is shown as. */
 export function kindOf(a: RawAnnotation): GilyonKind {
     const cats = a.category ?? [];
+    if (cats.includes('gilyon:discourse/quotation') || cats.includes('gilyon:discourse/addressee')) return 'speech';
     if (cats.includes('gilyon:note/introduction')) return 'intro';
     if (cats.includes('gilyon:note/translation')) return 'translation';
     if (a.motivation === 'identifying' || cats.some((c) => c.startsWith('gilyon:entity/'))) return 'entity';
@@ -155,7 +253,10 @@ export function toItems(
         const kind = kindOf(a);
         const body = bodyOf.get(a.id) ?? [];
         const html = body.map((b) => bodyToHtml(b.value, b.format)).join('');
-        const named = a.links?.find((l) => l.rel === 'denotes' || l.rel === 'speaker');
+        // The name: from a link worded in the language chosen or English
+        // where there is one (an entity may be named twice, once in Hebrew).
+        const namers = (a.links ?? []).filter((l) => (l.rel === 'denotes' || l.rel === 'speaker') && l.label);
+        const named = namers.find((l) => (lang && l.label?.[lang]) || l.label?.en) ?? namers[0];
         const refs = (a.links ?? [])
             .filter((l) => l.rel === 'crossReference' && l.target?.selector?.ref)
             .map((l) => l.target!.selector!.ref!);
@@ -180,6 +281,7 @@ export function toItems(
             machine: body.some((b) => b.translation?.status === 'machine'),
             refs,
             label: pickLabel(named?.label, lang),
+            entityAcai: a.links?.find((l) => l.rel === 'denotes' && l.entity?.startsWith('acai:'))?.entity ?? null,
             selectorType: sel.type,
             sourceIds:
                 sel.type === 'Words'
@@ -195,7 +297,8 @@ export function toItems(
                 method: a.target.anchoring?.method
             },
             inline: a.presentation?.placement === 'inline',
-            license: a.license
+            license: a.license,
+            speech: speechOf(a, a.category ?? [])
         });
     }
     return items;
@@ -213,5 +316,94 @@ export function forTranslators(items: GilyonItem[]): GilyonItem[] {
 /** Items worth showing: one with nothing to show (no wording, no
  *  references, no name) is left out. */
 export function hasContent(item: GilyonItem): boolean {
-    return !!item.html || item.refs.length > 0 || !!item.label;
+    return !!item.html || item.refs.length > 0 || !!item.label || !!item.speech;
+}
+
+/**
+ * A chapter's speeches made whole: each quotation gets the names and the
+ * hearers of its addressee row (same quotation id), and a speaker or hearer
+ * still without a name gets the name of the words that name them, where an
+ * entity collection gives it (`names`: word id → ACAI id and name). The
+ * addressee rows themselves are left out, and so are speeches of other
+ * collections when quotations are there (ACAI's speakers), so a speech is
+ * shown once.
+ */
+export function joinSpeeches(
+    items: GilyonItem[],
+    names: Map<string, { acai: string | null; name: string }>
+): GilyonItem[] {
+    const quotations = items.filter((i) => i.speech?.role === 'quotation');
+    if (!quotations.length) return items.filter((i) => i.speech?.role !== 'addressee');
+    const rows = new Map<string, SpeechInfo>();
+    for (const i of items) if (i.speech?.role === 'addressee') rows.set(i.speech.quotation, i.speech);
+    const named = (ids: string[]) => ids.map((w) => names.get(w)).find((n) => !!n);
+    // Names learnt for a speaker anywhere in the chapter, for its other speeches.
+    const bySpeaker = new Map<string, { acai: string | null; name: string }>();
+    const joined = quotations.map((i) => {
+        const s = i.speech!;
+        const row = rows.get(s.quotation);
+        const word = named(s.speakerWords);
+        const speech: SpeechInfo = {
+            ...s,
+            speakerAcai: s.speakerAcai ?? row?.speakerAcai ?? word?.acai ?? null,
+            speakerName: s.speakerName ?? row?.speakerName ?? word?.name ?? null,
+            hearerAcai: row?.hearerAcai ?? [],
+            hearerNames: row?.hearerNames.length
+                ? row.hearerNames
+                : (row?.hearerWords ?? []).map((w) => names.get(w)?.name).filter((n): n is string => !!n),
+            hearerWords: row?.hearerWords ?? []
+        };
+        if (speech.speakerId && speech.speakerName)
+            bySpeaker.set(speech.speakerId, { acai: speech.speakerAcai, name: speech.speakerName });
+        return { ...i, speech };
+    });
+    const filled = joined.map((i) => {
+        const s = i.speech!;
+        const known = s.speakerId ? bySpeaker.get(s.speakerId) : undefined;
+        return known && !s.speakerName ? { ...i, speech: { ...s, speakerName: known.name, speakerAcai: s.speakerAcai ?? known.acai } } : i;
+    });
+    // The same speech from two collections (the speaker layer and ACAI's):
+    // one, the one that says most, with the hearers either has.
+    const score = (s: SpeechInfo) =>
+        (s.speakerName ? 4 : 0) + (s.hearerNames.length ? 2 : 0) + (s.speakerAcai ? 1 : 0);
+    const range = (i: GilyonItem) => [(i.sourceIds.first ?? '').replace(/^[a-z]/, ''), (i.sourceIds.last ?? '').replace(/^[a-z]/, '')];
+    const who = (s: SpeechInfo) => s.speakerAcai ?? s.speakerName ?? s.speakerId;
+    const same = (a: GilyonItem, b: GilyonItem) => {
+        const [a1, a2] = range(a);
+        const [b1, b2] = range(b);
+        const overlap = a1 && b1 ? a1 <= b2 && b1 <= a2 : a.ref === b.ref;
+        return overlap && a.speech!.level === b.speech!.level && who(a.speech!) === who(b.speech!) && !!who(a.speech!);
+    };
+    const kept: GilyonItem[] = [];
+    for (const i of [...filled].sort((a, b) => score(b.speech!) - score(a.speech!))) {
+        const at = kept.findIndex((k) => same(k, i));
+        if (at < 0) {
+            kept.push(i);
+            continue;
+        }
+        const k = kept[at].speech!;
+        const o = i.speech!;
+        kept[at] = {
+            ...kept[at],
+            speech: {
+                ...k,
+                speakerAcai: k.speakerAcai ?? o.speakerAcai,
+                hearerAcai: k.hearerAcai.length ? k.hearerAcai : o.hearerAcai,
+                hearerNames: k.hearerNames.length ? k.hearerNames : o.hearerNames,
+                divine: k.divine || o.divine
+            }
+        };
+    }
+    kept.sort((a, b) => (range(a)[0] < range(b)[0] ? -1 : 1));
+    return [...items.filter((i) => i.kind !== 'speech'), ...kept];
+}
+
+/** Word id → the entity it names (ACAI id and name), from entity items. */
+export function wordNames(items: GilyonItem[]): Map<string, { acai: string | null; name: string }> {
+    const out = new Map<string, { acai: string | null; name: string }>();
+    for (const i of items) {
+        if (i.kind !== 'entity' || !i.label || !i.sourceIds.words) continue;
+        for (const w of i.sourceIds.words) if (!out.has(w)) out.set(w, { acai: i.entityAcai ?? null, name: i.label });
+    }
+    return out;
 }

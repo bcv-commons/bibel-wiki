@@ -26,7 +26,9 @@ preset = "reading"
 #                (category gilyon:note/translation)
 #   crossref     references to other passages
 #   entity       the people, places and groups a verse names
-#   speech       who is speaking (a quotation's speaker)
+#   speech       who is speaking (a quotation's speaker), and to whom: the
+#                speech is tinted in its speaker's colour, with a row of
+#                the chapter's speakers above the text to pick one
 #
 # A preset lists the kinds it shows. Collections are shown in the language of
 # the Bible on screen (collections with no wording, names only, count as
@@ -35,13 +37,13 @@ preset = "reading"
 # in this order; add or change them freely.
 
 [presets.reading]
-kinds = ["intro", "crossref"]
+kinds = ["intro", "crossref", "speech"]
 
 [presets.study]
 kinds = ["intro", "crossref", "note", "entity", "speech"]
 
 [presets.translator]
-kinds = ["intro", "crossref", "note", "translation"]
+kinds = ["intro", "crossref", "note", "translation", "speech"]
 # Translation notes are mostly in English; a translator reads them beside
 # the Bible in their own language.
 also_languages = ["en"]

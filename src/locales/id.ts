@@ -132,6 +132,8 @@ export const id = {
     gilyonSpeaker: "Pembicara",
     gilyonNames: "Orang dan tempat",
     gilyonMachine: "terjemahan mesin",
+    gilyonSpeakers: "Siapa yang berbicara",
+    gilyonSomeone: "seseorang",
     aiSearch: "Pencarian AI",
     books: "Kitab",
     bibleBooks: "Kitab-kitab Alkitab",

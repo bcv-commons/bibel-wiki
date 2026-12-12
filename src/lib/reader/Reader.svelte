@@ -645,7 +645,9 @@
             sources: tr('gilyonSources'),
             speaker: tr('gilyonSpeaker'),
             names: tr('gilyonNames'),
-            machine: tr('gilyonMachine')
+            machine: tr('gilyonMachine'),
+            speakers: tr('gilyonSpeakers'),
+            someone: tr('gilyonSomeone')
         },
         bookName: (code) => {
             const doc = catalog?.documents.find((d) => d.bookCode === code);
