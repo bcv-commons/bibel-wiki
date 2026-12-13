@@ -110,11 +110,9 @@
 # the 3 above: its _catalog.json row shows only "a:P1DA" (looks audio-only at
 # a glance), but _app/catalog-text.json DOES carry a real text-fileset entry
 # for it (`t:P_ET-usx`, USX-format only — no plaintext/JSON format exists for
-# it). So DBT genuinely has fetchable text for Libyan Arabic; it's just not
-# wired into this repo's own data/source-catalog.json yet (scripts/
-# fetch-data.mjs doesn't currently pick up USX-only filesets) — a live gap in
-# this repo's build output, not an upstream content gap. Listed as
-# not-yet-resolved rather than lumped in with the genuinely audio-only three.
+# it). The CDN's text-route.json now routes it (usx, AYLELAP_ET-usx), and
+# its books.json lists the one book DBT has, Mark, so the reader offers
+# Mark only (checked 2026-12-13).
 #
 # The remaining 17 — aao, abh, abv, acq, acw, acx, acy, adf, ars, arq, ary,
 # arz, auz, avl, ayh, ayn, ssh — have no entry, raw or derived, in any of the

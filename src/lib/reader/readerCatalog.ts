@@ -19,6 +19,7 @@ import { loadPublishedMeta } from "../bw/published-text"
 import { getTestament } from "../bw/bible-utils"
 import staticBooks from "../bw/bible-books"
 import { draftFor } from "../bw/drafts"
+import { chaptersOfBook, dbtFilesetBooks } from "../bw/catalog-books"
 
 const BOOK_ORDER = new Map(staticBooks.map((b, i) => [b.code, i]))
 
@@ -55,17 +56,30 @@ async function loadCanonDocs(iso: string, canon: "nt" | "ot"): Promise<CatalogDo
         if (docs.length) return docs
         continue
       }
-      // dbt / published — no live per-translation catalog; synthesize from
-      // the static 66-book table (with vernacular names when available),
-      // limited to a published edition's own books (its _meta.json).
+      // dbt / published — synthesize from the static 66-book table (with
+      // vernacular names when available), limited to the books the edition
+      // has: a published edition's _meta.json; a DBT Bible's books and
+      // chapters from the catalogue's books.json (a DBT Bible may have
+      // only Mark).
       const published = edition.provider === "published" && edition.path
         ? new Set((await loadPublishedMeta(edition.path))?.books ?? [])
         : null
+      const dbtBooks = edition.provider === "dbt" ? await dbtFilesetBooks(iso, edition.id) : null
+      const dbtChapters = dbtBooks ? new Map(dbtBooks.map((b) => [b.code, chaptersOfBook(b)])) : null
       const bookList = await loadBookList(iso)
       const vernacular = bookList ? new Map(bookList.map((b) => [b.code, b.name])) : undefined
-      const docs = buildStaticCatalog(iso, vernacular).documents.filter(
-        (d) => getTestament(d.bookCode) === canon && (!published || published.has(d.bookCode)),
-      )
+      const docs = buildStaticCatalog(iso, vernacular).documents
+        .filter(
+          (d) =>
+            getTestament(d.bookCode) === canon &&
+            (!published || published.has(d.bookCode)) &&
+            (!dbtChapters || dbtChapters.has(d.bookCode)),
+        )
+        .map((d) =>
+          dbtChapters?.get(d.bookCode)?.length
+            ? { ...d, versesByChapters: Object.fromEntries(dbtChapters.get(d.bookCode)!.map((c) => [String(c), {}])) }
+            : d,
+        )
       if (docs.length) return docs
     } catch {
       // Try the next candidate.
