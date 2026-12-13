@@ -22,6 +22,17 @@ review = "https://review.bibel.wiki/edit/{repo}/{book}/{chapter}"
 #   code     the entry's code in addresses (/dan-x-tanakh/b/gen/20);
 #            default: <repository name>-x-tanakh
 #   review   this draft's review address, when not the one above
+#
+# A draft can be joined with a published text of the same language into one
+# entry: [draft.published] names the published text's USFM files (one per
+# book) in a GitHub folder, pinned to a commit. Its books are shown as
+# published, the draft's on grey as drafts; where both have a chapter, the
+# published one is shown. Fields: name, short (a few letters for the
+# picker), credit, licence, repo, commit, path (the folder), format ("usfm",
+# the default, or "usx"), and pattern, a regular expression whose first
+# group is the book code in a file name. Its word alignment, if any, is
+# found among the published alignments of the draft's language
+# (bcv-commons/part-alignments), matched to the text by its fingerprint.
 
 [[draft]]
 repo = "global-tanakh/gsw-be"
@@ -31,6 +42,18 @@ repo = "global-tanakh/dan"
 
 [[draft]]
 repo = "global-tanakh/pfl"
+
+# Hosea-Malachi and the New Testament, published (CC0); the rest of the
+# Tanakh from the draft.
+[draft.published]
+name = "Es lewennische Wort (ELW), Westpfälzisch-südsaarländische Bibel"
+short = "ELW"
+credit = "Es lewennische Wort (ELW), übersetzt von Dieter Zimmer"
+licence = "CC0 1.0"
+repo = "larsgson/make-tanakh-work"
+commit = "5b550bc111f708b4c65fab1278ceef6e63a82eca"
+path = "import/CC0/pfl/elw/source"
+pattern = "^\\d{2}([1-3A-Z]{3})PFLELW\\.SFM$"
 
 [[draft]]
 repo = "global-tanakh/bar-wien"

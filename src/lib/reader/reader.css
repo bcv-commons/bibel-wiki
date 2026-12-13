@@ -535,6 +535,12 @@ html[data-ui-level="2"] .reader-audio-bottom {
     background: #ececec;
     border-radius: 0.5rem;
 }
+/* A published chapter in an entry joined with a draft: its credit, plain. */
+.reader-published-note {
+    margin: 0.5rem 0 0.75rem;
+    font-size: 0.8rem;
+    color: #666;
+}
 .reader-draft-warning {
     display: flex;
     flex-wrap: wrap;

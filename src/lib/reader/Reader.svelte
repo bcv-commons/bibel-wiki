@@ -10,7 +10,7 @@
         type PinchCustomEvent
     } from 'svelte-gestures';
     import { chapterCount, chapterNumbers, nearestChapter, type Catalog, type CatalogDoc } from './catalog';
-    import { draftFor, draftNames, draftReviewUrl, fetchDraftChapter, fetchDraftNotes, type DraftNote, type DraftStatus } from '../bw/drafts';
+    import { draftFor, draftNames, draftReviewUrl, fetchDraftChapter, fetchDraftNotes, isPublishedChapter, type DraftNote, type DraftStatus } from '../bw/drafts';
     import { loadReaderCatalog } from './readerCatalog';
     import { loadDocSet, isLoaded } from './store';
     import { renderChapterHtml, injectPlacementVideos, verseLabelIncludes, verseLabelStart, chapterVerses, type ChapterVerse, type RenderResult } from '../sofria';
@@ -87,6 +87,11 @@
     // A draft text (config/drafts.toml): shown on grey under a warning,
     // with the chapter's own status.
     const draft = $derived(draftFor(iso));
+    // An entry that joins a published text with the draft: only the draft's
+    // chapters are grey; the published ones carry its credit instead.
+    const chapterIsDraft = $derived(
+        !!draft && !(currentBook && isPublishedChapter(draft, currentBook.bookCode, currentChapter))
+    );
     let draftStatus = $state<DraftStatus | null>(null);
     let draftNotes = $state<DraftNote[]>([]);
     const DRAFT_NOTE_KINDS = ['T', 'E', 'H', 'N'];
@@ -319,8 +324,9 @@
         try {
             const [res] = await Promise.all([loadChapterDoc(iso, book.bookCode, ch), appCfgReady]);
             rendered = res ? renderChapter(res.doc, book.bookCode, ch) : null;
-            draftStatus = draft ? ((await fetchDraftChapter(draft, book.bookCode, ch))?.status ?? null) : null;
-            draftNotes = draft ? await fetchDraftNotes(draft, book.bookCode, ch) : [];
+            const draftChapter = !!draft && !isPublishedChapter(draft, book.bookCode, ch);
+            draftStatus = draftChapter ? ((await fetchDraftChapter(draft!, book.bookCode, ch))?.status ?? null) : null;
+            draftNotes = draftChapter ? await fetchDraftNotes(draft!, book.bookCode, ch) : [];
             chapterText = res
                 ? { book: book.bookCode, chapter: ch, verses: chapterVerses(res.doc), hint: getChapterSource(iso, book.bookCode, ch)?.id ?? null }
                 : null;
@@ -1090,7 +1096,9 @@
         <!-- id="container" + data-iso scope the CDN styles/delta.css (fonts + colour
              variables). delta.css keys its palette on data-color-theme; only the
              Normal one is used. -->
-        {#if draft}
+        {#if draft && !chapterIsDraft && draft.published}
+            <p class="reader-published-note" lang={draft.bcp47}>{draft.published.credit} · {draft.published.licence}</p>
+        {:else if draft}
             <div class="reader-draft-warning" role="note" lang={uiLang}>
                 <strong>{tr('draftTitle')}</strong>
                 <span>{tr('draftWarning')}</span>
@@ -1125,7 +1133,7 @@
         <div
             id="container"
             class="reader-root"
-            class:reader-draft={!!draft}
+            class:reader-draft={chapterIsDraft}
             data-iso={iso}
             data-color-theme="Normal"
             dir={textDir}

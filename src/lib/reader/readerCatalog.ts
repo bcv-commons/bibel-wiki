@@ -18,7 +18,7 @@ import { loadBookList } from "../bw/book-list"
 import { loadPublishedMeta } from "../bw/published-text"
 import { getTestament } from "../bw/bible-utils"
 import staticBooks from "../bw/bible-books"
-import { draftFor } from "../bw/drafts"
+import { draftFor, entryBooks } from "../bw/drafts"
 import { chaptersOfBook, dbtFilesetBooks } from "../bw/catalog-books"
 
 const BOOK_ORDER = new Map(staticBooks.map((b, i) => [b.code, i]))
@@ -30,7 +30,7 @@ async function loadCanonDocs(iso: string, canon: "nt" | "ot"): Promise<CatalogDo
       if (edition.provider === "draft") {
         // Exactly the chapters drafted so far (a book may start at 20).
         const draft = draftFor(iso)
-        const docs = Object.entries(draft?.books ?? {})
+        const docs = Object.entries(draft ? entryBooks(draft) : {})
           .filter(([code]) => getTestament(code) === canon)
           .map(([code, b]): CatalogDoc => ({
             id: `${iso}/${code}`,

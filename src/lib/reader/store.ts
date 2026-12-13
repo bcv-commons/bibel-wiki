@@ -72,8 +72,10 @@ export function importUsxBook(
     selectors: Record<string, string>,
     bookCode: string,
     usxContent: string,
+    /** USFM is read the same way (draft-published.ts). */
+    format: 'usx' | 'usfm' = 'usx',
 ): string {
-    instance().importDocument(selectors, 'usx', usxContent);
+    instance().importDocument(selectors, format, usxContent);
     const docSetId = usxDocSetId(selectors);
     _usxLoadedBooks.add(usxBookKey(docSetId, bookCode));
     return docSetId;

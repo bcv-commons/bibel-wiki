@@ -51,7 +51,7 @@
  */
 
 import { getBookById, type Book } from '../bw/bible-books';
-import { draftFor, fetchDraftAlignment, matchingVerses } from '../bw/drafts';
+import { draftFor, fetchDraftAlignment, isPublishedChapter, matchingVerses } from '../bw/drafts';
 import type { ChapterVerse } from '../sofria';
 import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
 import {
@@ -256,8 +256,13 @@ export async function getChapterAlignment(
     // A draft text (drafts.ts) brings its own alignment, made for exactly
     // its text: the `.align` beside the chapter, checked against the text by
     // its checksum, and each verse against the text on screen.
+    // A chapter of a published text joined with a draft (drafts.toml
+    // [draft.published]) is aligned like any published Bible of its
+    // language: found among the language's editions by its fingerprint.
     const draft = draftFor(iso);
-    if (draft) {
+    const published = !!draft && isPublishedChapter(draft, bookCode, chapter);
+    const alignIso = published ? draft!.language : iso;
+    if (draft && !published) {
         const al = await fetchDraftAlignment(draft, bookCode, chapter);
         if (!al) return null;
         // Only verses shown exactly as aligned (poetry: its lines joined).
@@ -274,11 +279,11 @@ export async function getChapterAlignment(
         };
     }
 
-    const parts = await getChapterParts(iso, bookCode, chapter, verses, hint);
+    const parts = await getChapterParts(alignIso, bookCode, chapter, verses, hint);
     if (parts) {
         const { edition, file } = parts.edition;
-        const full = await findFullLayer(iso, edition, file, bookCode).catch(() => null);
-        const folder = full ? `${full.base}/${iso[0]}/${iso}/${full.layer.id}` : null;
+        const full = await findFullLayer(alignIso, edition, file, bookCode).catch(() => null);
+        const folder = full ? `${full.base}/${alignIso[0]}/${alignIso}/${full.layer.id}` : null;
         const [main, meta] = folder
             ? await Promise.all([
                   fetchJson(`${folder}/${file}`) as Promise<string[] | null>,
@@ -307,10 +312,10 @@ export async function getChapterAlignment(
     // A text with only a full alignment.
     const fp = await chapterFingerprint(chapter, verses);
     if (!fp) return null;
-    for (const found of await findLayerOnlyEditions(iso, bookCode, chapter, fp)) {
-        const full = await layerOnlyEdition(iso, found.edition, found.file, bookCode).catch(() => null);
+    for (const found of await findLayerOnlyEditions(alignIso, bookCode, chapter, fp)) {
+        const full = await layerOnlyEdition(alignIso, found.edition, found.file, bookCode).catch(() => null);
         if (!full) continue;
-        const folder = `${full.base}/${iso[0]}/${iso}/${full.layer.id}`;
+        const folder = `${full.base}/${alignIso[0]}/${alignIso}/${full.layer.id}`;
         const [index, main, meta] = await Promise.all([
             partsIndex(bookCode),
             fetchJson(`${folder}/${found.file}`) as Promise<string[] | null>,

@@ -21,7 +21,7 @@
 import type { ChapterVerse } from '../sofria';
 import { getChapterParts, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
 import type { ChapterAnnotations } from './load';
-import { draftFor, fetchDraftWordLinks } from '../bw/drafts';
+import { draftFor, fetchDraftWordLinks, isPublishedChapter } from '../bw/drafts';
 import type { GilyonItem, SpeechInfo, SpeechSpan } from './model';
 import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
 
@@ -260,10 +260,14 @@ export async function anchorAnnotations(
     hint: string | null
 ): Promise<ChapterAnnotations> {
     if (!data.items.some((i) => i.verse != null)) return data;
+    // A draft's own alignment, except for a chapter of the published text
+    // joined with it: that is found among its language's editions.
     const draft = draftFor(iso);
-    const parts = draft
-        ? await draftParts(draft.code, await fetchDraftWordLinks(draft, data.book, data.chapter, verses).catch(() => null), data.book, data.chapter)
-        : await getChapterParts(iso, data.book, data.chapter, verses, hint).catch(() => null);
+    const published = !!draft && isPublishedChapter(draft, data.book, data.chapter);
+    const parts =
+        draft && !published
+            ? await draftParts(draft.code, await fetchDraftWordLinks(draft, data.book, data.chapter, verses).catch(() => null), data.book, data.chapter)
+            : await getChapterParts(published ? draft!.language : iso, data.book, data.chapter, verses, hint).catch(() => null);
     if (!parts) return data;
     // The verse texts (a verse set as poetry is in parts: joined).
     const texts = new Map<number, string>();

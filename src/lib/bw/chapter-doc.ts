@@ -9,7 +9,8 @@ import { loadDbtUsxSofria } from "./dbt-usx"
 import { fetchPublishedChapter } from "./published-text"
 import { getTestament } from "./bible-utils"
 import { resolveTextEditions, type TextEdition } from "./text-edition"
-import { draftChapterToUsj, draftFor, fetchDraftChapter, fetchDraftPoetry } from "./drafts"
+import { draftChapterToUsj, draftFor, fetchDraftChapter, fetchDraftPoetry, isPublishedChapter } from "./drafts"
+import { fetchPublishedDraftChapter } from "./draft-published"
 import { usjChapterToSofriaNative } from "../sofria/vendor/helloao/usj_to_sofria_native.mjs"
 
 /**
@@ -119,6 +120,8 @@ async function fetchDocFor(iso: string, edition: TextEdition, book: string, chap
     }
     case "draft": {
       const draft = draftFor(iso)
+      // A chapter of the published text joined with the draft.
+      if (draft && isPublishedChapter(draft, book, chapter)) return fetchPublishedDraftChapter(draft, book, chapter)
       const parsed = draft ? await fetchDraftChapter(draft, book, chapter) : null
       if (!draft || !parsed) return null
       const poetry = await fetchDraftPoetry(draft, book, chapter).catch(() => null)

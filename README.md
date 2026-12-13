@@ -54,6 +54,12 @@ training). See the [bcv-commons overview](https://github.com/bcv-commons) for th
   with the chapter's status, a button to review it on review.bibel.wiki,
   the draft's own notes at the end of the chapter, poetry set as poetry, and
   their own word alignment in the parallel view and for notes.
+  A draft can be joined with a published text of its language in one entry
+  (`[draft.published]` in `config/drafts.toml`, USFM or USX files on GitHub,
+  pinned): its books are shown as published, white and with their credit,
+  the draft's on grey; where both have a chapter, the published one is
+  shown. Palatine German joins the ELW (Hosea–Malachi and the New
+  Testament) with the Tanakh draft.
 - **Bible stories**: OBS, John, TGS and DBS templates with text, pictures and
   verse-synced audio in many languages. OBS and John stories also have a video
   toggle (YouTube, or the Jesus Film Project's Arclight streams for John). Audio

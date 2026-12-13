@@ -47,6 +47,37 @@ export interface DraftEdition {
   /** Where a chapter is reviewed, "{book}" and "{chapter}" to fill in. */
   review: string | null
   books: Record<string, { name: string; chapters: number[] }>
+  /** A published text joined with the draft in this entry (drafts.toml
+   *  [draft.published]): its books, shown as published. */
+  published?: DraftPublished
+}
+
+export interface DraftPublished {
+  name: string
+  /** A few letters for the picker ("ELW"). */
+  short: string
+  credit: string
+  licence: string
+  format: "usfm" | "usx"
+  /** The folder of its files, pinned to a commit. */
+  base: string
+  books: Record<string, { file: string; name: string; chapters: number[] }>
+}
+
+/** Is this chapter the published text's (not the draft's)? */
+export function isPublishedChapter(d: DraftEdition | undefined, book: string, chapter: number): boolean {
+  return !!d?.published?.books[book]?.chapters.includes(chapter)
+}
+
+/** A book's chapters in the entry: the published text's and the draft's. */
+export function entryBooks(d: DraftEdition): Record<string, { name: string; chapters: number[] }> {
+  const out: Record<string, { name: string; chapters: number[] }> = {}
+  for (const [code, b] of Object.entries(d.books)) out[code] = { name: b.name, chapters: [...b.chapters] }
+  for (const [code, b] of Object.entries(d.published?.books ?? {})) {
+    const chapters = [...new Set([...(out[code]?.chapters ?? []), ...b.chapters])].sort((x, y) => x - y)
+    out[code] = { name: b.name, chapters }
+  }
+  return out
 }
 
 const EDITIONS = new Map<string, DraftEdition>(
@@ -67,6 +98,8 @@ export function draftFor(iso: string | null | undefined): DraftEdition | undefin
 /** A draft's names for the picker and titles: English and native, each
  *  saying it is a draft. */
 export function draftNames(d: DraftEdition): { n: string; v: string } {
+  if (d.published)
+    return { n: `${d.name} (${d.published.short} + Tanakh draft)`, v: `${d.native} (${d.published.short} + ${d.draftWord ?? "draft"})` }
   return { n: `${d.name} (Tanakh draft)`, v: `${d.native} (${d.draftWord ?? "draft"})` }
 }
 

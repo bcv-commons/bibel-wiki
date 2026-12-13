@@ -15,6 +15,10 @@
  * (the committed one), so a build never loses a draft over a network error.
  * The file is rewritten only when something changed. Set GITHUB_TOKEN to
  * raise the API limit.
+ *
+ * A draft joined with a published text ([draft.published]): the published
+ * text's books, their names (\h) and chapters (\c), read from its USFM
+ * files at the pinned commit.
  */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
@@ -37,7 +41,30 @@ export function bookNameOf(title) {
   return (t.includes(",") ? t.replace(/,[^,]*$/, "") : t.replace(/\s+\d+\s*$/, "")).trim()
 }
 
-async function readDraft({ repo, branch = "main", code, review }) {
+async function readPublished({ name, short, credit, licence, repo, commit, path, pattern, format = "usfm" }) {
+  if (format !== "usfm" && format !== "usx") throw new Error(`published text: format ${format} is not read`)
+  const re = new RegExp(pattern)
+  const list = await get(`https://api.github.com/repos/${repo}/contents/${path}?ref=${commit}`)
+  const base = `https://raw.githubusercontent.com/${repo}/${commit}/${path}/`
+  const books = {}
+  for (const { name: file } of list) {
+    const book = re.exec(file)?.[1]
+    if (!book || !BOOKS.includes(book)) continue
+    const usfm = await get(base + file, "text")
+    const chapters =
+      format === "usx"
+        ? [...usfm.matchAll(/<chapter\b[^>]*\bnumber="(\d+)"[^>]*\bsid=/g)].map((m) => Number(m[1]))
+        : [...usfm.matchAll(/^\\c\s+(\d+)/gm)].map((m) => Number(m[1]))
+    const h =
+      format === "usx"
+        ? /<para\b[^>]*\bstyle="h"[^>]*>([^<]+)</.exec(usfm)?.[1]?.trim()
+        : /^\\h\s+(.+?)\s*$/m.exec(usfm)?.[1]
+    if (chapters.length) books[book] = { file, name: h ?? book, chapters }
+  }
+  return { name, short, credit, licence, format, base, books }
+}
+
+async function readDraft({ repo, branch = "main", code, review, published }) {
   const name = repo.split("/")[1]
   const raw = `https://raw.githubusercontent.com/${repo}/${branch}`
   const [tree, language] = await Promise.all([
@@ -72,6 +99,7 @@ async function readDraft({ repo, branch = "main", code, review }) {
       native: language.native ?? language.name,
       draftWord,
       review: review ? review.replaceAll("{repo}", name) : null,
+      ...(published ? { published: await readPublished(published) } : {}),
       books,
     },
   ]
@@ -88,6 +116,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       editions[code] = entry
       const n = Object.values(entry.books).reduce((s, b) => s + b.chapters.length, 0)
       console.log(`  ✓ ${code}: ${Object.keys(entry.books).length} books, ${n} chapters`)
+      if (entry.published) {
+        const p = Object.values(entry.published.books).reduce((s, b) => s + b.chapters.length, 0)
+        console.log(`    + ${entry.published.short}: ${Object.keys(entry.published.books).length} books, ${p} chapters published`)
+      }
     } catch (e) {
       const kept = Object.entries(before.editions ?? {}).find(([, v]) => v.repo === d.repo)
       if (kept && config.review) kept[1].review = (d.review ?? config.review).replaceAll("{repo}", d.repo.split("/")[1])
