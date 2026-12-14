@@ -349,13 +349,35 @@ describe('the bcv-commons speaker layer (adapter)', () => {
         expect(of(items, 'q1').speakerWords).toEqual([]);
     });
 
-    it('is configured for the Hebrew Bible, for speeches only, behind the Joshua collection', async () => {
+    it('is configured for the Hebrew Bible, for speeches only, in place of the Joshua collection', async () => {
         const { GILYON_ADAPTED } = await import('./config');
         const a = GILYON_ADAPTED.find((x) => x.adapter === 'bcv')!;
         expect(a.resource).toBe('speakers');
         expect(a.kinds).toEqual(['speech']);
-        expect(a.yieldsTo).toBe('speakers');
+        expect(a.yieldsTo).toBeUndefined();
+        const { GILYON_DEFAULTS: d } = await import('./config');
+        expect(d.collections.speakers).toBe(false);
         expect(a.books).toHaveLength(39);
         expect(a.books).not.toContain('MAT');
+    });
+});
+
+describe('names from the language’s Bibles', () => {
+    it('words the naming words as its Bibles usually do', async () => {
+        const { glossOf } = await import('./anchor');
+        const lexemeOf = new Map([
+            ['230020010041', { lexeme: '3470', content: true }],
+            ['060020030021', { lexeme: '4428', content: true }],
+            ['060020030031', { lexeme: '3405', content: true }],
+            ['060020030011', { lexeme: '2050b', content: false }],
+            ['010010010011', { lexeme: '9999', content: true }]
+        ]);
+        const glosses = new Map([['hbo:3470', 'jesaja'], ['hbo:4428', 'könig'], ['hbo:3405', 'jericho'], ['hbo:2050b', 'und']]);
+        expect(glossOf(['o230020010041'], lexemeOf, glosses, 'hbo:')).toBe('Jesaja');
+        // The words that carry meaning, each once, in order.
+        expect(glossOf(['o060020030011', 'o060020030021', 'o060020030031'], lexemeOf, glosses, 'hbo:')).toBe('König Jericho');
+        // A word with no rendering: no name. Unknown words: none either.
+        expect(glossOf(['o010010010011'], lexemeOf, glosses, 'hbo:')).toBeNull();
+        expect(glossOf(['o999'], lexemeOf, glosses, 'hbo:')).toBeNull();
     });
 });

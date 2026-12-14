@@ -97,15 +97,15 @@ languages = { en = "eng", ar = "arb", fr = "fra", hi = "hin", id = "ind", pt = "
 # The bcv-commons datasets of the Hebrew Bible, read where they are
 # published, for all 39 books: who speaks which words, who each speech is
 # said to, and who or what each word refers to. They carry no English: the
-# reader names a person in the Bible's own words through its word alignment
-# (else a speaker in Hebrew; people and places are then not listed). Joshua
-# has fuller collections in the catalogue (also English names), so these
-# stand back there.
+# reader names a person in the Bible's own words through its word alignment,
+# else as the language's Bibles usually word the name (bcv-commons/
+# lexeme-alignments), else in Hebrew (people and places are then not
+# listed). The catalogue's collections of the same for Joshua are turned off
+# under [collections].
 [adapted.bcv_speakers]
 adapter = "bcv"
 dataset = "speakers"
 kinds = ["speech"]
-yields_to = "speakers"
 title = { en = "Speakers and quotations (Hebrew Bible)" }
 license = "CC-BY-4.0"
 attribution = "Hebrew Bible Speaker Layer, bcv-commons, CC BY 4.0, https://huggingface.co/datasets/bcv-commons/hebrew-speaker-layer. It builds on MACULA Quotation and Speaker Data © 2023 Clear Bible, Inc (CC BY 4.0), with character data of Glyssen (SIL and Faith Comes By Hearing, MIT), and on MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0)"
@@ -115,7 +115,6 @@ books = "all"
 adapter = "bcv"
 dataset = "addressees"
 kinds = ["speech"]
-yields_to = "addressees"
 title = { en = "Addressees of the speeches (Hebrew Bible)" }
 license = "CC-BY-SA-4.0"
 attribution = "Addressees, bcv-commons, CC BY-SA 4.0, https://huggingface.co/datasets/bcv-commons/addressees. Built from MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0), ACAI Biblical Entity Data (Mission Mutual, CC BY-SA 4.0) and the bcv-commons speaker layers"
@@ -128,7 +127,6 @@ books = "all"
 adapter = "bcv"
 dataset = "entities"
 kinds = ["entity", "speech"]
-yields_to = "entity_mentions"
 title = { en = "People and places (bcv-commons)" }
 license = "CC-BY-SA-4.0"
 attribution = "Entity Mentions, bcv-commons, CC BY-SA 4.0, https://huggingface.co/datasets/bcv-commons/entity-mentions. Built from ACAI Biblical Entity Data © Mission Mutual / BiblioNexus (CC BY-SA 4.0) and MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0)"
@@ -138,4 +136,9 @@ books = "all"
 # last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).
 # A collection not listed is shown. Custom can still turn one on.
 [collections]
+# Joshua's speakers, hearers and entity mentions: read from the datasets
+# themselves, like every other book ([adapted.bcv_*]).
+speakers = false
+addressees = false
+entity_mentions = false
 # eng_tsk = false

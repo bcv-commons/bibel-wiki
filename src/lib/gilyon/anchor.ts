@@ -19,8 +19,9 @@
  */
 
 import type { ChapterVerse } from '../sofria';
-import { getChapterParts, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
-import type { ChapterAnnotations } from './load';
+import { getChapterParts, partsIndex, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
+import { loadCatalogue, type ChapterAnnotations } from './load';
+import { GILYON_NEAR_LANGUAGES, GREEK_NT } from './config';
 import { draftFor, fetchDraftWordLinks, isPublishedChapter } from '../bw/drafts';
 import type { GilyonItem, SpeechInfo, SpeechSpan } from './model';
 import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
@@ -318,11 +319,130 @@ export async function anchorAnnotations(
         draft && !published
             ? await draftParts(draft.code, await fetchDraftWordLinks(draft, data.book, data.chapter, verses).catch(() => null), data.book, data.chapter)
             : await getChapterParts(published ? draft!.language : iso, data.book, data.chapter, verses, hint).catch(() => null);
-    if (!parts) return data;
+    // The language's usual words for names the Bible's own text didn't give.
+    const language = draft?.language ?? iso;
+    if (!parts) return glossNames(data, language);
     // The verse texts (a verse set as poetry is in parts: joined).
     const texts = new Map<number, string>();
     for (const v of verses) if (v.num != null) texts.set(v.num, texts.has(v.num) ? `${texts.get(v.num)} ${v.text}` : v.text);
-    return placeItems(data, parts, texts);
+    return glossNames(placeItems(data, parts, texts), language);
+}
+
+// ── Names from the language's Bibles ────────────────────────────────────────
+
+const LEXEME_GLOSSES = 'https://huggingface.co/datasets/bcv-commons/lexeme-alignments/resolve/main';
+const glossCache = new Map<string, Promise<Map<string, string> | null>>();
+
+/** Lexeme ("hbo:4872") → its commonest rendering in the Bibles of a
+ *  language (bcv-commons/lexeme-alignments `iso=<iso>/top.json`, by anaf,
+ *  CC0), or null when the language has no table. Once per visit. */
+function lexemeGlosses(iso: string): Promise<Map<string, string> | null> {
+    let p = glossCache.get(iso);
+    if (!p) {
+        p = fetch(`${LEXEME_GLOSSES}/iso=${iso}/top.json`)
+            .then(async (res) => {
+                if (!res.ok) return null;
+                const top = (await res.json()) as { lexemes?: Record<string, Array<[string, number]>> };
+                const out = new Map<string, string>();
+                for (const [lx, r] of Object.entries(top.lexemes ?? {})) if (r.length) out.set(lx, r[0][0]);
+                return out;
+            })
+            .catch(() => null);
+        glossCache.set(iso, p);
+    }
+    return p;
+}
+
+/** The first table there is: the language's own, else a close language's
+ *  (config near_languages). */
+async function glossesFor(iso: string): Promise<Map<string, string> | null> {
+    const own = await lexemeGlosses(iso);
+    if (own) return own;
+    const near = GILYON_NEAR_LANGUAGES[iso] ?? [];
+    if (!near.length) return null;
+    const { twoLetter } = await loadCatalogue();
+    for (const two of near) {
+        const three = Object.entries(twoLetter).find(([, t]) => t === two)?.[0];
+        const table = three ? await lexemeGlosses(three) : null;
+        if (table) return table;
+    }
+    return null;
+}
+
+/** A name as the language's Bibles usually word these Hebrew or Greek words
+ *  (the words that carry meaning; the tables are lower case, so the first
+ *  letter is raised). Null when a word has no rendering. */
+export function glossOf(
+    wordIds: string[],
+    lexemeOf: Map<string, { lexeme: string; content: boolean }>,
+    glosses: Map<string, string>,
+    prefix: string
+): string | null {
+    const known = wordIds.map((w) => lexemeOf.get(strip(w))).filter((t): t is { lexeme: string; content: boolean } => !!t);
+    const naming = known.some((t) => t.content) ? known.filter((t) => t.content) : known;
+    const out: string[] = [];
+    for (const t of naming) {
+        const g = glosses.get(prefix + t.lexeme);
+        if (!g) return null;
+        if (!out.includes(g)) out.push(g);
+    }
+    return out.length ? out.map((g) => g.charAt(0).toLocaleUpperCase() + g.slice(1)).join(' ') : null;
+}
+
+/**
+ * Names still missing after the Bible's own words, from its language's
+ * Bibles: a speaker, a hearer, a person or place known in Hebrew or Greek
+ * only gets the commonest rendering of the words that name them (their
+ * lexemes are in the alignments' source index, which every edition shares,
+ * so this also serves a Bible with no alignment of its own).
+ */
+export async function glossNames(data: ChapterAnnotations, iso: string): Promise<ChapterAnnotations> {
+    const speakerMissing = (s: SpeechInfo) => !s.speakerLocal && !s.speakerName;
+    const hearerMissing = (s: SpeechInfo) => !s.hearerLocal && !s.hearerNames.length && (s.hearerWords.length > 0 || !!s.hearerEntity);
+    const needs = data.items.some(
+        (i) => (i.speech?.role === 'quotation' && (speakerMissing(i.speech) || hearerMissing(i.speech))) || (i.kind === 'entity' && i.labelHbo)
+    );
+    if (!needs) return data;
+    const [index, glosses] = await Promise.all([partsIndex(data.book).catch(() => null), glossesFor(iso)]);
+    if (!index || !glosses) return data;
+    const lexemeOf = new Map<string, { lexeme: string; content: boolean }>();
+    for (const verse of Object.values(index))
+        for (const [ids, lexeme, content] of verse.tokens)
+            for (const id of ids.split('+')) lexemeOf.set(id, { lexeme, content: content === 1 });
+    const prefix = GREEK_NT.includes(data.book) ? 'grc:' : 'hbo:';
+    const gloss = (ids: string[] | undefined) => (ids?.length ? glossOf(ids, lexemeOf, glosses, prefix) : null);
+    // An entity: the commonest name among its explicit mentions in the chapter.
+    const entityNames = new Map<string, string | null>();
+    const entity = (id: string | null | undefined): string | null => {
+        if (!id) return null;
+        if (!entityNames.has(id)) {
+            const seen = new Map<string, number>();
+            for (const w of data.mentions?.get(id) ?? []) {
+                const g = gloss([w]);
+                if (g) seen.set(g, (seen.get(g) ?? 0) + 1);
+            }
+            entityNames.set(id, seen.size ? [...seen].reduce((a, b) => (b[1] > a[1] ? b : a))[0] : null);
+        }
+        return entityNames.get(id) ?? null;
+    };
+    const items = data.items.map((item) => {
+        const s = item.speech;
+        if (s?.role === 'quotation') {
+            // A speaker: their proper name's words (anywhere in the book),
+            // their name in the chapter, the words naming them here.
+            const speakerLocal = speakerMissing(s)
+                ? (gloss(s.speakerNameWords) ?? entity(s.speakerEntity) ?? gloss(s.speakerWords))
+                : s.speakerLocal;
+            const hearerLocal = hearerMissing(s) ? (entity(s.hearerEntity) ?? gloss(s.hearerWords)) : s.hearerLocal;
+            return speakerLocal === s.speakerLocal && hearerLocal === s.hearerLocal ? item : { ...item, speech: { ...s, speakerLocal, hearerLocal } };
+        }
+        if (item.kind === 'entity' && item.labelHbo) {
+            const name = entity(item.entityId) ?? (item.mention === 'explicit' ? gloss(item.sourceIds.words) : null);
+            return name ? { ...item, label: name, labelHbo: false } : item;
+        }
+        return item;
+    });
+    return { ...data, items: nameBySpeaker(items) };
 }
 
 /** A draft's own alignment (its .align, see ../bw/drafts.ts) in the shape

@@ -86,7 +86,7 @@ const HEBREW_BIBLE = (
 ).split(' ');
 
 /** The New Testament: the entity mentions cover it too (on the Greek). */
-const GREEK_NT = 'MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
+export const GREEK_NT = 'MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
 
 export const GILYON_ADAPTED: AdaptedConfig[] = Object.entries(cfg.adapted ?? {})
     .filter(([, a]) => (a.adapter === 'aquifer' && a.resource) || (a.adapter === 'bcv' && a.dataset))

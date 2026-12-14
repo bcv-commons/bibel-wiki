@@ -402,7 +402,11 @@ export function joinSpeeches(
     items: GilyonItem[],
     names: Map<string, { acai: string | null; name: string }>
 ): GilyonItem[] {
-    const quotations = items.filter((i) => i.speech?.role === 'quotation');
+    const every = items.filter((i) => i.speech?.role === 'quotation');
+    // Beside the speaker layer's quotations, another collection's speeches
+    // (ACAI's) are left out.
+    const layer = new Set(every.filter((i) => i.speech!.speakerId?.startsWith('bcv-speaker:')).map((i) => i.collection));
+    const quotations = layer.size ? every.filter((i) => layer.has(i.collection)) : every;
     if (!quotations.length) return items.filter((i) => i.speech?.role !== 'addressee');
     const rows = new Map<string, SpeechInfo>();
     for (const i of items) if (i.speech?.role === 'addressee') rows.set(i.speech.quotation, i.speech);
