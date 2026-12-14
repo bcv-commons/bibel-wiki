@@ -74,14 +74,40 @@ bar = ["de"]
 # Custom): the adapter, the publisher's resource, the books it covers, and
 # its languages (two-letter, as the reader's) with the publisher's code
 # for each. Its notes are in its own language as well, fetched with them.
+#   adapter    "aquifer": Bible Aquifer's notes (resource = its repository),
+#              one file per book and language.
+#              "bcv": a bcv-commons dataset of the Hebrew Bible on Hugging
+#              Face (dataset = "speakers"), one file for all 39 books;
+#              revision pins a commit of it (default: the latest).
+#   kinds      the kinds it holds; it is not downloaded when none of them is
+#              shown. Left out: downloaded whenever notes are on.
+#   yields_to  a catalogue collection's key: left out for the books that
+#              collection covers.
 [adapted.aquifer_study]
 adapter = "aquifer"
 resource = "AquiferOpenStudyNotes"
+kinds = ["note"]
 title = { en = "Aquifer Open Study Notes" }
 license = "CC-BY-SA-4.0"
 attribution = "Aquifer Open Study Notes © 2026 Mission Mutual (missionmutual.org), CC BY-SA 4.0, an adaptation of Tyndale Open Study Notes © 2023 Tyndale House Publishers, CC BY-SA 4.0"
 books = "all"
 languages = { en = "eng", ar = "arb", fr = "fra", hi = "hin", id = "ind", pt = "por", ru = "rus", es = "spa", sw = "swh", zh = "zht" }
+
+# Who speaks which words, for the whole Hebrew Bible: the bcv-commons speaker
+# layer, read where it is published. It names a speaker by the Hebrew words
+# naming them, and carries no English: the reader names them in the Bible's
+# own words through its word alignment, else in Hebrew. Joshua has a fuller
+# collection in the catalogue (speakers: also the hearers and English names),
+# so this one stands back there.
+[adapted.bcv_speakers]
+adapter = "bcv"
+dataset = "speakers"
+kinds = ["speech"]
+yields_to = "speakers"
+title = { en = "Speakers and quotations (Hebrew Bible)" }
+license = "CC-BY-4.0"
+attribution = "Hebrew Bible Speaker Layer, bcv-commons, CC BY 4.0, https://huggingface.co/datasets/bcv-commons/hebrew-speaker-layer. It builds on MACULA Quotation and Speaker Data © 2023 Clear Bible, Inc (CC BY 4.0), with character data of Glyssen (SIL and Faith Comes By Hearing, MIT), and on MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0)"
+books = "all"
 
 # Collections shown or not in every preset, by the collection's key (the
 # last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).

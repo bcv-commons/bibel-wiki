@@ -211,7 +211,12 @@ function speechOf(a: RawAnnotation, cats: string[]): SpeechInfo | undefined {
         speakerId: speakers.find((l) => l.entity && !l.entity.startsWith('acai:'))?.entity ?? acai(speakers)[0] ?? null,
         speakerAcai: acai(speakers)[0] ?? null,
         speakerName: en(speakers)[0] ?? null,
-        speakerHbo: speakers.map((l) => l.label?.hbo).find((n) => !!n) ?? null,
+        // The person's own name (the entity's) before the words naming them here.
+        speakerHbo:
+            [...speakers]
+                .sort((a, b) => Number(!a.entity) - Number(!b.entity))
+                .map((l) => l.label?.hbo ?? l.label?.arc)
+                .find((n) => !!n) ?? null,
         speakerWords: words(speakers),
         hearerAcai: acai(hearers),
         hearerNames: enEach(hearers.filter((l) => l.entity)).length ? enEach(hearers.filter((l) => l.entity)) : en(hearers).slice(0, 1),
@@ -400,7 +405,37 @@ export function joinSpeeches(
             bySpeaker.set(speech.speakerId, { acai: speech.speakerAcai, name: speech.speakerName });
         return { ...i, speech };
     });
-    const filled = joined.map((i) => {
+    // A speech with no speaker id, named by the very words that name an
+    // identified speaker elsewhere in the chapter: the same speaker.
+    const wordsKey = (s: SpeechInfo) => [...s.speakerWords].sort().join(' ');
+    // (Where they name two, the one they name most often.)
+    const usesOfWords = new Map<string, Map<string, { s: SpeechInfo; n: number }>>();
+    for (const i of joined) {
+        const s = i.speech!;
+        if (!s.speakerId || !s.speakerWords.length) continue;
+        const ids = usesOfWords.get(wordsKey(s)) ?? new Map<string, { s: SpeechInfo; n: number }>();
+        ids.set(s.speakerId, { s, n: (ids.get(s.speakerId)?.n ?? 0) + 1 });
+        usesOfWords.set(wordsKey(s), ids);
+    }
+    const idOfWords = new Map<string, SpeechInfo>();
+    for (const [k, ids] of usesOfWords) idOfWords.set(k, [...ids.values()].reduce((a, b) => (b.n > a.n ? b : a)).s);
+    const identified = joined.map((i) => {
+        const s = i.speech!;
+        const twin = !s.speakerId && s.speakerWords.length ? idOfWords.get(wordsKey(s)) : undefined;
+        if (!twin) return i;
+        return {
+            ...i,
+            speech: {
+                ...s,
+                speakerId: twin.speakerId,
+                speakerAcai: s.speakerAcai ?? twin.speakerAcai,
+                speakerName: s.speakerName ?? twin.speakerName,
+                speakerHbo: twin.speakerHbo ?? s.speakerHbo,
+                divine: s.divine || twin.divine
+            }
+        };
+    });
+    const filled = identified.map((i) => {
         const s = i.speech!;
         const known = s.speakerId ? bySpeaker.get(s.speakerId) : undefined;
         return known && !s.speakerName ? { ...i, speech: { ...s, speakerName: known.name, speakerAcai: s.speakerAcai ?? known.acai } } : i;

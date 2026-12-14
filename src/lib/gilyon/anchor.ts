@@ -248,7 +248,50 @@ export function placeItems(data: ChapterAnnotations, parts: ChapterParts, texts?
         // The verse follows the edition's numbering even when no word does.
         return { ...item, placed, verse: placed.verse };
     });
-    return { ...data, items, aligned: parts.edition.edition };
+    return { ...data, items: nameBySpeaker(items), aligned: parts.edition.edition };
+}
+
+/** One name per speaker in a chapter. A speech whose speaker the Bible's
+ *  words don't name here gets the name they have in the chapter's other
+ *  speeches (the same speaker id): the most frequent, the first on a tie.
+ *  A speaker known only by the words naming them at each speech (no entity
+ *  to look up) is called that in all of them: those words vary ("the
+ *  woman", "she"). */
+export function nameBySpeaker(input: GilyonItem[]): GilyonItem[] {
+    // Words that name two speakers in the chapter (the source at odds with
+    // itself: "the voice of the Lord" for the Lord, and once for Isaiah)
+    // name the one they name most often; the other is not called by them.
+    const wordsKey = (s: SpeechInfo) => [...s.speakerWords].sort().join(' ');
+    const users = new Map<string, Map<string, number>>();
+    for (const i of input) {
+        const s = i.speech;
+        if (!s?.speakerId || s.speakerEntity || !s.speakerWords.length) continue;
+        const ids = users.get(wordsKey(s)) ?? new Map<string, number>();
+        ids.set(s.speakerId, (ids.get(s.speakerId) ?? 0) + 1);
+        users.set(wordsKey(s), ids);
+    }
+    const items = input.map((i) => {
+        const s = i.speech;
+        const ids = s?.speakerId && !s.speakerEntity && s.speakerLocal ? users.get(wordsKey(s)) : undefined;
+        if (!s || !ids || ids.size < 2) return i;
+        const owner = [...ids].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+        return owner === s.speakerId ? i : { ...i, speech: { ...s, speakerLocal: null } };
+    });
+    const seen = new Map<string, Map<string, number>>();
+    for (const i of items) {
+        const s = i.speech;
+        if (!s?.speakerId || !s.speakerLocal) continue;
+        const names = seen.get(s.speakerId) ?? new Map<string, number>();
+        names.set(s.speakerLocal, (names.get(s.speakerLocal) ?? 0) + 1);
+        seen.set(s.speakerId, names);
+    }
+    return items.map((i) => {
+        const s = i.speech;
+        const names = s?.speakerId && (!s.speakerLocal || !s.speakerEntity) ? seen.get(s.speakerId) : undefined;
+        if (!s || !names) return i;
+        const speakerLocal = [...names].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+        return speakerLocal === s.speakerLocal ? i : { ...i, speech: { ...s, speakerLocal } };
+    });
 }
 
 /** Place a chapter's annotations on the words of the text on screen.

@@ -287,3 +287,78 @@ describe('HTML bodies', () => {
         );
     });
 });
+
+describe('the bcv-commons speaker layer (adapter)', () => {
+    const head =
+        'id\tlevel\tparent\tspeaker\tspeaker_ref\tspeaker_basis\tspeaker_id\tspeaker_name\tspeaker_name_ref\tspeaker_members\tdivine\tquote_type\tbasis\tfirst\tlast\tpieces';
+    const tsv = [
+        '# a comment',
+        head,
+        'q00030\t1\t\tנָחָשׁ\t010030010013\tinquit\tc0003\t\t\t\t\tNormal\tblock\t010030010101\t010030010201\t1',
+        'q00031\t1\t\tאֱלֹהִים\t010030090021\tinquit\tc0001\tיהוה\t010020160021\t\tY\tNormal\tblock\t010030090051\t010030090061\t1',
+        'q00032\t1\t\t\t\t\tc0003\t\t\t\t\tNormal\tblock\t010030040031\t010030050101\t1',
+        'q09999\t1\t\tרוּת\t080010160021\tinquit\tc0900\t\t\t\t\tNormal\tblock\t080010160031\t080010170101\t1'
+    ].join('\n');
+
+    it('gives a book’s speeches, named by the Hebrew words and a speaker id', async () => {
+        const { convert } = await import('./vendor/bcv.mjs');
+        const c = await convert({ dataset: 'speakers', book: 'GEN', text: tsv });
+        const manifest = c.manifest as { files: Array<{ path: string; ref: string }> };
+        expect(manifest.files.map((f) => f.ref)).toEqual(['GEN 3']);
+        const items = toItems('bcv_speakers', c.files.get(manifest.files[0].path) as RawAnnotationFile, null, 'en');
+        expect(items.map((i) => i.kind)).toEqual(['speech', 'speech', 'speech']);
+        const god = items.find((i) => i.speech!.quotation === 'q00031')!.speech!;
+        expect(god.divine).toBe(true);
+        expect(god.speakerId).toBe('bcv-speaker:c0001');
+        // No English: the person's own Hebrew name before the words naming them here.
+        expect(god.speakerName).toBeNull();
+        expect(god.speakerHbo).toBe('יהוה');
+        expect(god.speakerWords).toEqual(['o010030090021']);
+    });
+
+    it('a speech not named here takes the speaker’s name from the chapter’s others', async () => {
+        const { convert } = await import('./vendor/bcv.mjs');
+        const { nameBySpeaker } = await import('./anchor');
+        const c = await convert({ dataset: 'speakers', book: 'GEN', text: tsv });
+        const items = toItems('bcv_speakers', c.files.get('gen003.gilyon.json') as RawAnnotationFile, null, 'en').map((i) =>
+            i.speech!.quotation === 'q00030' ? { ...i, speech: { ...i.speech!, speakerLocal: 'the serpent' } } : i
+        );
+        const named = nameBySpeaker(items);
+        expect(named.find((i) => i.speech!.quotation === 'q00032')!.speech!.speakerLocal).toBe('the serpent');
+        expect(named.find((i) => i.speech!.quotation === 'q00031')!.speech!.speakerLocal).toBeUndefined();
+        // Named differently at two speeches: the most frequent name in all.
+        const twice = nameBySpeaker([
+            ...items,
+            ...items.filter((i) => i.speech!.quotation !== 'q00031').map((i) => ({ ...i, id: i.id + 'b', speech: { ...i.speech!, speakerLocal: 'it' } })),
+            ...items.filter((i) => i.speech!.quotation === 'q00030').map((i) => ({ ...i, id: i.id + 'c' }))
+        ]);
+        expect(new Set(twice.filter((i) => i.speech!.speakerId === 'bcv-speaker:c0003').map((i) => i.speech!.speakerLocal))).toEqual(new Set(['the serpent']));
+    });
+
+    it('words naming two speakers name the one they name most; a speech without an id joins its twin', async () => {
+        const { convert } = await import('./vendor/bcv.mjs');
+        const { nameBySpeaker } = await import('./anchor');
+        const { joinSpeeches } = await import('./model');
+        const row = (id: string, speaker: string, first: string) =>
+            `${id}\t1\t\tקוֹל\t230060080031\tinquit\t${speaker}\t\t\t\t\tNormal\tblock\t${first}\t${first}\t1`;
+        const text = [head, row('q1', 'c0452', '230060080051'), row('q2', 'c0001', '230060090031'), row('q3', 'c0001', '230060110051'), row('q4', '', '230060120011')].join('\n');
+        const c = await convert({ dataset: 'speakers', book: 'ISA', text });
+        const items = joinSpeeches(toItems('bcv_speakers', c.files.get('isa006.gilyon.json') as RawAnnotationFile, null, 'en'), new Map());
+        const of = (list: GilyonItem[], q: string) => list.find((i) => i.speech!.quotation === q)!.speech!;
+        expect(of(items, 'q4').speakerId).toBe('bcv-speaker:c0001');
+        const named = nameBySpeaker(items.map((i) => ({ ...i, speech: { ...i.speech!, speakerLocal: 'the voice' } })));
+        expect(of(named, 'q2').speakerLocal).toBe('the voice');
+        expect(of(named, 'q3').speakerLocal).toBe('the voice');
+        expect(of(named, 'q1').speakerLocal).toBeNull();
+    });
+
+    it('is configured for the Hebrew Bible, for speeches only, behind the Joshua collection', async () => {
+        const { GILYON_ADAPTED } = await import('./config');
+        const a = GILYON_ADAPTED.find((x) => x.adapter === 'bcv')!;
+        expect(a.resource).toBe('speakers');
+        expect(a.kinds).toEqual(['speech']);
+        expect(a.yieldsTo).toBe('speakers');
+        expect(a.books).toHaveLength(39);
+        expect(a.books).not.toContain('MAT');
+    });
+});

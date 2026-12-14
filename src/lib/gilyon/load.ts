@@ -11,8 +11,8 @@
  *
  * Collections listed under [adapted] in the config are not in the
  * catalogue: their publisher keeps them in a format of its own, and an
- * adapter of bcv-commons/gilyon (vendor/) reads a whole book of them and
- * converts it in the browser. They are then read like the others, from
+ * adapter of bcv-commons/gilyon (vendor/) reads a whole book of them (or,
+ * for a bcv-commons dataset, its one file) and converts it in the browser. They are then read like the others, from
  * memory.
  */
 
@@ -171,6 +171,21 @@ export function adaptedCollections(): CollectionInfo[] {
     }));
 }
 
+/** A text file, once per visit (a dataset that holds every book). */
+function getText(url: string): Promise<string> {
+    let p = cache.get(`text:${url}`) as Promise<string> | undefined;
+    if (!p) {
+        p = fetch(url).then((res) => {
+            if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+            return res.text();
+        });
+        cache.set(`text:${url}`, p);
+        // Not kept when it failed: the next chapter tries again.
+        p.catch(() => cache.delete(`text:${url}`));
+    }
+    return p;
+}
+
 /** An adapted collection's book, converted, once per visit and language:
  *  read(path) gives its files. Null when the publisher has no notes on it. */
 function adaptedBook(a: AdaptedConfig, book: string, lang: string | null): Promise<((path: string) => unknown) | null> {
@@ -180,11 +195,25 @@ function adaptedBook(a: AdaptedConfig, book: string, lang: string | null): Promi
     if (!p) {
         p = (async () => {
             try {
+                if (a.adapter === 'bcv') {
+                    // One file for the whole Hebrew Bible, fetched once.
+                    const { convert, DATASETS } = await import('./vendor/bcv.mjs');
+                    const info = DATASETS[a.resource];
+                    if (!info) throw new Error(`unknown dataset ${a.resource}`);
+                    const revision = a.revision ?? 'main';
+                    const text = await getText(
+                        `https://huggingface.co/datasets/bcv-commons/${info.repository}/resolve/${revision}/${info.file}`
+                    );
+                    const c = await convert({ dataset: a.resource, book, text, revision });
+                    return (path: string) => c.files.get(path) ?? null;
+                }
                 const { load } = await import('./vendor/aquifer.mjs');
                 const c = await load({ resource: a.resource, book, languages: code ? [code] : [] });
                 return (path: string) => c.files.get(path) ?? null;
             } catch (e) {
                 console.warn(`[gilyon] ${a.key} ${book}: not read`, e);
+                // A dataset not reached is tried again at the next chapter.
+                if (a.adapter === 'bcv') cache.delete(url);
                 return null;
             }
         })();
@@ -228,13 +257,23 @@ export async function loadChapterAnnotations(
     // Close languages whose notes this Bible also gets (config).
     const near = GILYON_NEAR_LANGUAGES[iso] ?? [];
     const empty: ChapterAnnotations = { book, chapter, lang, available: [], shown: new Map(), items: [] };
-    const adapted = adaptedCollections().filter((c) => !c.adapted!.books || c.books.includes(book));
-    const available = [...collections.filter((c) => c.books.includes(book)), ...adapted];
+    const listed = collections.filter((c) => c.books.includes(book));
+    // An adapted collection covering the book, unless a catalogue collection
+    // it yields to does.
+    const adapted = adaptedCollections().filter(
+        (c) =>
+            (!c.adapted!.books || c.books.includes(book)) &&
+            !(c.adapted!.yieldsTo && listed.some((l) => l.key === c.adapted!.yieldsTo))
+    );
+    const available = [...listed, ...adapted];
     if (!prefs.enabled || !available.length) return { ...empty, available };
 
     const chosen = available.filter(
         (c) =>
             (opts.adapted !== false || !c.adapted) &&
+            // An adapted collection is a download of its own: not for kinds
+            // that aren't shown.
+            (!c.adapted?.kinds || c.adapted.kinds.some((k) => prefs.kinds[k])) &&
             prefs.collections[c.key] !== false &&
             (prefs.otherLanguages ||
                 !c.languages.length ||

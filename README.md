@@ -118,6 +118,7 @@ Other data the reader reads in the browser:
 | Original text | `PUBLIC_SHORESH_API_URL` (interlinear) | the Hebrew/Greek panel of the parallel view |
 | Notes | `gilyon.org/collections/index.json` and the collections it lists | notes in the text (`src/lib/gilyon/`) |
 | Study notes | `raw.githubusercontent.com/BibleAquifer/AquiferOpenStudyNotes` (`<lang>/json/<NN>.content.json`, one file per book and language) | the Aquifer study notes, converted by Gilyon's adapter |
+| Speakers | `huggingface.co/datasets/bcv-commons/hebrew-speaker-layer` (`quotations.tsv`, one file for the Hebrew Bible) | who speaks which words in all 39 Old Testament books, converted by Gilyon's adapter (`src/lib/gilyon/vendor/bcv.mjs`); Joshua uses the fuller collection on gilyon.org |
 | Draft texts | `raw.githubusercontent.com/global-tanakh/<repo>`: `<BOOK>/<BOOK>_<CCC>.md`, `.align`, `.notes` | draft editions (`src/lib/bw/drafts.ts`) |
 | Draft alignment index | `bcv-commons/compact-alignments` `_index/<BOOK>_keys.json`, `_fn_keys.json` (pinned) | reading a draft's `.align` |
 | Poetry lines | `bcv-commons/bsb-poetry-lines` (pinned) | poetry layout in drafts |

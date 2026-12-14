@@ -142,13 +142,20 @@ export function decorateSpeeches(
     const colour = new Map<string, string>();
     const name = new Map<string, { text: string; hbo: boolean }>();
     const acaiOf = new Map<string, string | null>();
+    const counts = new Map<string, Map<string, { n: { text: string; hbo: boolean }; count: number }>>();
     for (const i of [...speeches].sort((a, b) => (a.verse ?? 0) - (b.verse ?? 0))) {
         const key = speakerKey(i);
         if (!colour.has(key)) colour.set(key, i.speech!.divine ? 'd' : String((colour.size % PALETTE) + 1));
+        // The speaker's name on the row: the one most of their speeches
+        // give (a name in the reader's language before a Hebrew one).
         const n = speakerName(i, labels);
-        if (!name.has(key) || (name.get(key)!.hbo && !n.hbo)) name.set(key, n);
+        const tally = (counts.get(key) ?? counts.set(key, new Map()).get(key))!;
+        const id = `${n.hbo ? 'h' : 'l'}${n.text}`;
+        tally.set(id, { n, count: (tally.get(id)?.count ?? 0) + 1 });
         if (!acaiOf.get(key)) acaiOf.set(key, i.speech!.speakerAcai);
     }
+    for (const [key, tally] of counts)
+        name.set(key, [...tally.values()].reduce((a, b) => (a.n.hbo !== b.n.hbo ? (a.n.hbo ? b : a) : b.count > a.count ? b : a)).n);
 
     const tinted = new Set<string>();
     for (const item of speeches) {

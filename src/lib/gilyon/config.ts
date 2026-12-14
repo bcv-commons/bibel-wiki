@@ -34,6 +34,10 @@ interface RawConfig {
 interface RawAdapted {
     adapter?: string;
     resource?: string;
+    dataset?: string;
+    revision?: string;
+    kinds?: string[];
+    yields_to?: string;
     title?: Record<string, string>;
     license?: string;
     attribution?: string;
@@ -44,12 +48,23 @@ interface RawAdapted {
 /** A collection read from its publisher's files by an adapter (load.ts). */
 export interface AdaptedConfig {
     key: string;
-    adapter: 'aquifer';
+    /** aquifer: Bible Aquifer's notes, a file per book and language. bcv: a
+     *  bcv-commons dataset of the Hebrew Bible (one file for all of it). */
+    adapter: 'aquifer' | 'bcv';
+    /** The publisher's resource (aquifer) or dataset (bcv). */
     resource: string;
+    /** The revision read, when pinned (bcv); else the latest. */
+    revision?: string;
+    /** The kinds it holds, when known: it is not fetched when none of them
+     *  is shown. */
+    kinds: GilyonKind[] | null;
+    /** A catalogue collection's key: this one is left out for the books
+     *  that one covers (the same annotations, said more fully there). */
+    yieldsTo?: string;
     title: Record<string, string>;
     license?: string;
     attribution?: string;
-    /** Book codes, or null for every book. */
+    /** Book codes, or null for every book (bcv: of the Hebrew Bible). */
     books: string[] | null;
     /** Two-letter language → the publisher's code. */
     languages: Record<string, string>;
@@ -63,18 +78,30 @@ export const GILYON_CATALOGUE = cfg.catalogue ?? 'https://gilyon.org/collections
  *  none in its own, by the Bible's three-letter language. */
 export const GILYON_NEAR_LANGUAGES: Record<string, string[]> = { ...(cfg.near_languages ?? {}) };
 
+/** The books a bcv-commons dataset of the Hebrew Bible covers. */
+const HEBREW_BIBLE = (
+    'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM ' +
+    'EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL'
+).split(' ');
+
 export const GILYON_ADAPTED: AdaptedConfig[] = Object.entries(cfg.adapted ?? {})
-    .filter(([, a]) => a.adapter === 'aquifer' && a.resource)
-    .map(([key, a]) => ({
-        key,
-        adapter: 'aquifer' as const,
-        resource: a.resource!,
-        title: a.title ?? { en: key },
-        license: a.license,
-        attribution: a.attribution,
-        books: a.books === 'all' || !a.books ? null : a.books,
-        languages: a.languages ?? {}
-    }));
+    .filter(([, a]) => (a.adapter === 'aquifer' && a.resource) || (a.adapter === 'bcv' && a.dataset))
+    .map(([key, a]) => {
+        const all = a.books === 'all' || !a.books;
+        return {
+            key,
+            adapter: a.adapter as 'aquifer' | 'bcv',
+            resource: (a.adapter === 'bcv' ? a.dataset : a.resource)!,
+            revision: a.revision,
+            kinds: a.kinds ? GILYON_KINDS.filter((k) => a.kinds!.includes(k)) : null,
+            yieldsTo: a.yields_to,
+            title: a.title ?? { en: key },
+            license: a.license,
+            attribution: a.attribution,
+            books: a.adapter === 'bcv' ? (all ? HEBREW_BIBLE : (a.books as string[]).filter((b) => HEBREW_BIBLE.includes(b))) : all ? null : (a.books as string[]),
+            languages: a.languages ?? {}
+        };
+    });
 
 /** Collections on or off in every preset. */
 const COLLECTIONS = { ...(cfg.collections ?? {}) };
