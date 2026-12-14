@@ -1,5 +1,5 @@
 export const VERSION: string;
-export const DATASETS: Record<string, { repository: string; file: string; title: string; license: string; attribution: string; columns: string[] }>;
+export const DATASETS: Record<string, { repository: string; title: string; license: string; attribution: string; needs: string[]; optional: string[] }>;
 export class BcvFormatError extends Error {
     problems: string[];
 }
@@ -9,7 +9,18 @@ export interface BcvCollection {
     manifest: unknown;
     files: Map<string, unknown>;
     bytes: Map<string, Uint8Array>;
-    report: { annotations: number; named: number; far: number; unresolved: number };
+    report: Record<string, unknown> & { missing?: string[] };
 }
-export function convert(opts: { dataset: string; book: string; text: string; revision?: string }): Promise<BcvCollection>;
-export function load(opts: { dataset: string; book: string; revision?: string; fetcher?: typeof fetch }): Promise<BcvCollection>;
+export function convert(opts: {
+    dataset: string;
+    book: string;
+    files?: Record<string, string>;
+    text?: string | null;
+    revisions?: Record<string, string>;
+}): Promise<BcvCollection>;
+export function load(opts: {
+    dataset: string;
+    book: string;
+    revisions?: Record<string, string>;
+    fetcher?: (url: string) => Promise<{ ok: boolean; status?: number | string; text: () => Promise<string> }>;
+}): Promise<BcvCollection>;

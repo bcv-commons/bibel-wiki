@@ -97,6 +97,9 @@ export interface GilyonItem {
     refs: string[];
     /** A person, place or speaker's name, in the language chosen. */
     label: string | null;
+    /** The name is known in Hebrew only (anchor.ts gives the Bible's own
+     *  word for it where it can). */
+    labelHbo?: boolean;
     /** The ACAI id of the person or place named, when the item has one. */
     entityAcai?: string | null;
     /** Its bcv-entity id, and how the word names it (entity mentions'
@@ -321,6 +324,7 @@ export function toItems(
             machine: body.some((b) => b.translation?.status === 'machine'),
             refs,
             label: pickLabel(named?.label, lang),
+            labelHbo: !!named?.label && !(lang && named.label[lang]) && !named.label.en && !!(named.label.hbo ?? named.label.arc),
             entityAcai: a.links?.find((l) => l.rel === 'denotes' && l.entity?.startsWith('acai:'))?.entity ?? null,
             entityId: a.links?.find((l) => l.rel === 'denotes' && l.entity?.startsWith('bcv-entity:'))?.entity ?? null,
             mention: typeof a.source?.kind === 'string' ? a.source.kind : null,

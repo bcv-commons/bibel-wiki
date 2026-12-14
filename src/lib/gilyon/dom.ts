@@ -181,7 +181,8 @@ export function groupsHtml(items: GilyonItem[], view: GilyonView, withAt: boolea
             .filter((i) => i.collection === key)
             .sort((a, b) => (KIND_ORDER.get(a.kind)! - KIND_ORDER.get(b.kind)!) || (a.verse ?? 0) - (b.verse ?? 0));
         if (!mine.length) continue;
-        const entities = mine.filter((i) => i.kind === 'entity' && i.label);
+        // (A name known in Hebrew only is not listed.)
+        const entities = mine.filter((i) => i.kind === 'entity' && i.label && !i.labelHbo);
         const names = [...new Set(entities.map((i) => i.label!))].map((name) => {
             const ids = entities.filter((i) => i.label === name).map((i) => esc(view.id(i))).join(' ');
             return `<span class="gil-name" data-gil-item="${ids}">${esc(name)}</span>`;

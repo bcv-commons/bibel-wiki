@@ -190,11 +190,14 @@ function localName(
     who: { entity: string | null; named: boolean; words: string[]; labels: Record<string, string> },
     render: (ids: string[]) => string | null,
     mentions: Map<string, string[]> | undefined,
-    lang: string | null
+    lang: string | null,
+    /** A hearer: the words naming them at a speech are mostly a pronoun
+     *  ("to him"), so their name in the chapter comes first. */
+    hearer = false
 ): string | null {
     const here = who.words.length ? render(who.words) : null;
     const elsewhere = who.entity ? mentions?.get(who.entity) : undefined;
-    if (elsewhere?.length && (who.named || !here)) {
+    if (elsewhere?.length && (who.named || hearer || !here)) {
         const seen = new Map<string, number>();
         for (const w of elsewhere) {
             const r = render([w]);
@@ -220,7 +223,8 @@ function localNames(s: SpeechInfo, render: (ids: string[]) => string | null, dat
                   { entity: s.hearerEntity, named: s.hearerNamed, words: s.hearerWords, labels: s.hearerLabels },
                   render,
                   data.mentions,
-                  data.lang
+                  data.lang,
+                  true
               )
             : null;
     return { ...s, speakerLocal, hearerLocal };
@@ -233,6 +237,23 @@ export function placeItems(data: ChapterAnnotations, parts: ChapterParts, texts?
     // Hebrew/Greek verse key → the edition's verse and its links.
     const byKey = new Map<string, { verse: number; links: PartsVerseLinks }>();
     for (const [verse, list] of parts.verses) for (const links of list) byKey.set(links.key, { verse, links });
+    // A person or place known by a Hebrew name only: the Bible's own word
+    // for it, the most frequent of the chapter's explicit mentions (else
+    // of this word, when it is one).
+    const entityNames = new Map<string, string | null>();
+    const localEntity = (item: GilyonItem): GilyonItem => {
+        if (item.kind !== 'entity' || !item.labelHbo || !item.entityId || !texts) return item;
+        if (!entityNames.has(item.entityId)) {
+            const seen = new Map<string, number>();
+            for (const w of data.mentions?.get(item.entityId) ?? []) {
+                const r = renderedWords([w], byKey, data.book, data.chapter, texts);
+                if (r) seen.set(r, (seen.get(r) ?? 0) + 1);
+            }
+            entityNames.set(item.entityId, seen.size ? [...seen].reduce((a, b) => (b[1] > a[1] ? b : a))[0] : null);
+        }
+        const name = entityNames.get(item.entityId);
+        return name ? { ...item, label: name, labelHbo: false } : item;
+    };
     const items = data.items.map((item) => {
         if (parts.edition.index !== '_index') return item;
         // A speech is tinted, not marked word by word; its speaker and hearer
@@ -243,10 +264,11 @@ export function placeItems(data: ChapterAnnotations, parts: ChapterParts, texts?
             const speech = localNames(item.speech, render, data);
             return spans.length ? { ...item, speech, speechSpans: spans } : { ...item, speech };
         }
-        const placed = placeItem(item, byKey, data.book);
-        if (!placed) return item;
+        const named = localEntity(item);
+        const placed = placeItem(named, byKey, data.book);
+        if (!placed) return named;
         // The verse follows the edition's numbering even when no word does.
-        return { ...item, placed, verse: placed.verse };
+        return { ...named, placed, verse: placed.verse };
     });
     return { ...data, items: nameBySpeaker(items), aligned: parts.edition.edition };
 }
@@ -254,9 +276,8 @@ export function placeItems(data: ChapterAnnotations, parts: ChapterParts, texts?
 /** One name per speaker in a chapter. A speech whose speaker the Bible's
  *  words don't name here gets the name they have in the chapter's other
  *  speeches (the same speaker id): the most frequent, the first on a tie.
- *  A speaker known only by the words naming them at each speech (no entity
- *  to look up) is called that in all of them: those words vary ("the
- *  woman", "she"). */
+ *  A speaker not marked as a named person is called that in all of them:
+ *  the words naming them at each speech vary ("the woman", "she"). */
 export function nameBySpeaker(input: GilyonItem[]): GilyonItem[] {
     // Words that name two speakers in the chapter (the source at odds with
     // itself: "the voice of the Lord" for the Lord, and once for Isaiah)
@@ -265,14 +286,14 @@ export function nameBySpeaker(input: GilyonItem[]): GilyonItem[] {
     const users = new Map<string, Map<string, number>>();
     for (const i of input) {
         const s = i.speech;
-        if (!s?.speakerId || s.speakerEntity || !s.speakerWords.length) continue;
+        if (!s?.speakerId || s.speakerNamed || !s.speakerWords.length) continue;
         const ids = users.get(wordsKey(s)) ?? new Map<string, number>();
         ids.set(s.speakerId, (ids.get(s.speakerId) ?? 0) + 1);
         users.set(wordsKey(s), ids);
     }
     const items = input.map((i) => {
         const s = i.speech;
-        const ids = s?.speakerId && !s.speakerEntity && s.speakerLocal ? users.get(wordsKey(s)) : undefined;
+        const ids = s?.speakerId && !s.speakerNamed && s.speakerLocal ? users.get(wordsKey(s)) : undefined;
         if (!s || !ids || ids.size < 2) return i;
         const owner = [...ids].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
         return owner === s.speakerId ? i : { ...i, speech: { ...s, speakerLocal: null } };
@@ -287,7 +308,7 @@ export function nameBySpeaker(input: GilyonItem[]): GilyonItem[] {
     }
     return items.map((i) => {
         const s = i.speech;
-        const names = s?.speakerId && (!s.speakerLocal || !s.speakerEntity) ? seen.get(s.speakerId) : undefined;
+        const names = s?.speakerId && (!s.speakerLocal || !s.speakerNamed) ? seen.get(s.speakerId) : undefined;
         if (!s || !names) return i;
         const speakerLocal = [...names].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
         return speakerLocal === s.speakerLocal ? i : { ...i, speech: { ...s, speakerLocal } };

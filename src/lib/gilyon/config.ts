@@ -35,7 +35,7 @@ interface RawAdapted {
     adapter?: string;
     resource?: string;
     dataset?: string;
-    revision?: string;
+    revisions?: Record<string, string>;
     kinds?: string[];
     yields_to?: string;
     title?: Record<string, string>;
@@ -53,8 +53,9 @@ export interface AdaptedConfig {
     adapter: 'aquifer' | 'bcv';
     /** The publisher's resource (aquifer) or dataset (bcv). */
     resource: string;
-    /** The revision read, when pinned (bcv); else the latest. */
-    revision?: string;
+    /** Revisions read, when pinned (bcv), by dataset repository; else the
+     *  latest. */
+    revisions?: Record<string, string>;
     /** The kinds it holds, when known: it is not fetched when none of them
      *  is shown. */
     kinds: GilyonKind[] | null;
@@ -92,7 +93,7 @@ export const GILYON_ADAPTED: AdaptedConfig[] = Object.entries(cfg.adapted ?? {})
             key,
             adapter: a.adapter as 'aquifer' | 'bcv',
             resource: (a.adapter === 'bcv' ? a.dataset : a.resource)!,
-            revision: a.revision,
+            revisions: a.revisions,
             kinds: a.kinds ? GILYON_KINDS.filter((k) => a.kinds!.includes(k)) : null,
             yieldsTo: a.yields_to,
             title: a.title ?? { en: key },

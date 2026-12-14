@@ -196,15 +196,19 @@ function adaptedBook(a: AdaptedConfig, book: string, lang: string | null): Promi
         p = (async () => {
             try {
                 if (a.adapter === 'bcv') {
-                    // One file for the whole Hebrew Bible, fetched once.
-                    const { convert, DATASETS } = await import('./vendor/bcv.mjs');
-                    const info = DATASETS[a.resource];
-                    if (!info) throw new Error(`unknown dataset ${a.resource}`);
-                    const revision = a.revision ?? 'main';
-                    const text = await getText(
-                        `https://huggingface.co/datasets/bcv-commons/${info.repository}/resolve/${revision}/${info.file}`
-                    );
-                    const c = await convert({ dataset: a.resource, book, text, revision });
+                    // The datasets' files are shared between books and
+                    // datasets: each is fetched once.
+                    const { load } = await import('./vendor/bcv.mjs');
+                    const c = await load({
+                        dataset: a.resource,
+                        book,
+                        revisions: a.revisions ?? {},
+                        fetcher: (u) =>
+                            getText(u).then(
+                                (text) => ({ ok: true, text: async () => text }),
+                                (e) => ({ ok: false, status: String(e?.message ?? e), text: async () => '' })
+                            )
+                    });
                     return (path: string) => c.files.get(path) ?? null;
                 }
                 const { load } = await import('./vendor/aquifer.mjs');
