@@ -337,7 +337,6 @@ describe('the bcv-commons speaker layer (adapter)', () => {
 
     it('words naming two speakers name the one they name most; a speech without an id joins its twin', async () => {
         const { convert } = await import('./vendor/bcv.mjs');
-        const { nameBySpeaker } = await import('./anchor');
         const { joinSpeeches } = await import('./model');
         const row = (id: string, speaker: string, first: string) =>
             `${id}\t1\t\tקוֹל\t230060080031\tinquit\t${speaker}\t\t\t\t\tNormal\tblock\t${first}\t${first}\t1`;
@@ -346,10 +345,8 @@ describe('the bcv-commons speaker layer (adapter)', () => {
         const items = joinSpeeches(toItems('bcv_speakers', c.files.get('isa006.gilyon.json') as RawAnnotationFile, null, 'en'), new Map());
         const of = (list: GilyonItem[], q: string) => list.find((i) => i.speech!.quotation === q)!.speech!;
         expect(of(items, 'q4').speakerId).toBe('bcv-speaker:c0001');
-        const named = nameBySpeaker(items.map((i) => ({ ...i, speech: { ...i.speech!, speakerLocal: 'the voice' } })));
-        expect(of(named, 'q2').speakerLocal).toBe('the voice');
-        expect(of(named, 'q3').speakerLocal).toBe('the voice');
-        expect(of(named, 'q1').speakerLocal).toBeNull();
+        expect(of(items, 'q2').speakerWords).toEqual(['o230060080031']);
+        expect(of(items, 'q1').speakerWords).toEqual([]);
     });
 
     it('is configured for the Hebrew Bible, for speeches only, behind the Joshua collection', async () => {

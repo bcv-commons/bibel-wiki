@@ -65,7 +65,7 @@ export interface AdaptedConfig {
     title: Record<string, string>;
     license?: string;
     attribution?: string;
-    /** Book codes, or null for every book (bcv: of the Hebrew Bible). */
+    /** Book codes, or null for every book (bcv: those its dataset covers). */
     books: string[] | null;
     /** Two-letter language → the publisher's code. */
     languages: Record<string, string>;
@@ -85,10 +85,14 @@ const HEBREW_BIBLE = (
     'EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL'
 ).split(' ');
 
+/** The New Testament: the entity mentions cover it too (on the Greek). */
+const GREEK_NT = 'MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
+
 export const GILYON_ADAPTED: AdaptedConfig[] = Object.entries(cfg.adapted ?? {})
     .filter(([, a]) => (a.adapter === 'aquifer' && a.resource) || (a.adapter === 'bcv' && a.dataset))
     .map(([key, a]) => {
         const all = a.books === 'all' || !a.books;
+        const covered = a.dataset === 'entities' ? [...HEBREW_BIBLE, ...GREEK_NT] : HEBREW_BIBLE;
         return {
             key,
             adapter: a.adapter as 'aquifer' | 'bcv',
@@ -99,7 +103,7 @@ export const GILYON_ADAPTED: AdaptedConfig[] = Object.entries(cfg.adapted ?? {})
             title: a.title ?? { en: key },
             license: a.license,
             attribution: a.attribution,
-            books: a.adapter === 'bcv' ? (all ? HEBREW_BIBLE : (a.books as string[]).filter((b) => HEBREW_BIBLE.includes(b))) : all ? null : (a.books as string[]),
+            books: a.adapter === 'bcv' ? (all ? covered : (a.books as string[]).filter((b) => covered.includes(b))) : all ? null : (a.books as string[]),
             languages: a.languages ?? {}
         };
     });

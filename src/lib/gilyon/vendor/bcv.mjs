@@ -1,62 +1,95 @@
-// Vendored from bcv-commons/gilyon adapters/js/bcv.mjs at acdd8e7e03d698607053a90b241abee600056fa7
+// Vendored from bcv-commons/gilyon adapters/js/bcv.mjs at 18ecd586f5b7c7a971c2f422f8474f0270e6beac
 // (2026-12-14), unchanged. To update: copy the file again and change the commit here.
 
 // bcv-commons datasets -> Gilyon, converted where they are read (Node 20+ or a browser, no dependencies).
 //
-// bcv-commons publishes facts about the Hebrew Bible on Hugging Face, on the MACULA word identifiers
-// Gilyon uses. This module reads such a dataset where it is published and gives back a Gilyon
-// collection for one book, in memory: a manifest and one annotation document per chapter, without
-// body documents (spec section 16). Nothing is stored or republished.
+// bcv-commons publishes facts about the Bible on Hugging Face, on the MACULA word identifiers Gilyon
+// uses. This module reads such a dataset where it is published and gives back a Gilyon collection for
+// one book, in memory: a manifest and one annotation document per chapter, without body documents
+// (spec section 16). Nothing is stored or republished.
 //
 //   load({ dataset, book, revisions })               fetch and convert
 //   convert({ dataset, book, files, revisions })     convert what was fetched (no network)
 //   reader(collection)                               a read function for a Gilyon reader
 //
 // Datasets, and the files each one reads:
-//   speakers    who speaks which words              hebrew-speaker-layer quotations.tsv (whole Bible, 0.9 MB),
-//                                                   addressees data/quotations/<BOOK>.jsonl (the speaker's entity)
+//   speakers    who speaks which words              hebrew-speaker-layer quotations.tsv (whole Hebrew Bible, 0.9 MB);
+//                                                   addressees data/quotations/<BOOK>.jsonl (the speaker's entity) and
+//                                                   entity-mentions data/mentions/<BOOK>.jsonl (which naming words
+//                                                   are pronouns), both optional
 //   addressees  who a speech is said to             addressees data/quotations/<BOOK>.jsonl, quotations.tsv (the
-//                                                   speech's last word), entity-mentions data/entities.jsonl (lemmas)
+//                                                   speech's last word); entity-mentions data/entities.jsonl (lemmas)
+//                                                   and data/mentions/<BOOK>.jsonl, optional
 //   entities    who or what a word refers to        entity-mentions data/mentions/<BOOK>.jsonl, data/entities.jsonl
 //
+// `entities` covers the Hebrew Bible and the Greek New Testament. `speakers` and `addressees` cover
+// the Hebrew Bible: the Greek speeches are not yet published as a table of their own.
+//
+// A file several datasets or books read (quotations.tsv, entities.jsonl) is fetched once per
+// fetcher and kept in memory; clearCache() lets it go.
+//
 // The datasets carry no English, on purpose, and neither does this module: a person is named by the
-// Hebrew words that name them, by the neutral entity code of the datasets and by a Hebrew lemma. A
+// words that name them, by the neutral entity code of the datasets and by a Hebrew or Greek lemma. A
 // reader names them in the language of the translation it shows, through that translation's word
-// alignment (examples/code/*/speakers_in_edition).
+// alignment (examples/code/*/speakers_in_edition). Two marks help it choose:
+//   x-named: true           on a speaker's identifier and entity code, where the speaker layer gives the
+//                           speaker a proper name (`speaker_name`): prefer the person's name to the words
+//                           at the speech ('Rahab' rather than 'the woman');
+//   x-kind                  on a link to words, how they refer to the person in Entity mentions: 'explicit'
+//                           (a name or noun), 'pronominal' (a pronoun or pronoun suffix: 'to her') or
+//                           'subject' (a verb whose implied subject the person is). Only 'explicit' words
+//                           should be shown as a name.
 //
 // Unlike tools/convert_bcv_layers.py, this module has no word table: a selector carries no `check`
 // or `lexemes` hints (spec 7.3: optional), and a span of more than one word is always a `Range`.
 //
 // The module refuses input that is not in the shape it knows (BcvFormatError).
 
-export const VERSION = '0.2';
+export const VERSION = '0.4';
 export const HF = 'https://huggingface.co/datasets/bcv-commons';
 export const HOME = 'https://gilyon.org/adapted/bcv';      // identifiers only; nothing is served there
 
-const BOOKS = ('GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM '
+const OT = ('GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM '
   + 'EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL').split(' ');
+const NT = ('MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN '
+  + 'JUD REV').split(' ');
 const NAMES = { GEN: 'Genesis', EXO: 'Exodus', LEV: 'Leviticus', NUM: 'Numbers', DEU: 'Deuteronomy', JOS: 'Joshua',
   JDG: 'Judges', RUT: 'Ruth', '1SA': '1 Samuel', '2SA': '2 Samuel', '1KI': '1 Kings', '2KI': '2 Kings',
   '1CH': '1 Chronicles', '2CH': '2 Chronicles', EZR: 'Ezra', NEH: 'Nehemiah', EST: 'Esther', JOB: 'Job', PSA: 'Psalms',
   PRO: 'Proverbs', ECC: 'Ecclesiastes', SNG: 'Song of Songs', ISA: 'Isaiah', JER: 'Jeremiah', LAM: 'Lamentations',
   EZK: 'Ezekiel', DAN: 'Daniel', HOS: 'Hosea', JOL: 'Joel', AMO: 'Amos', OBA: 'Obadiah', JON: 'Jonah', MIC: 'Micah',
-  NAM: 'Nahum', HAB: 'Habakkuk', ZEP: 'Zephaniah', HAG: 'Haggai', ZEC: 'Zechariah', MAL: 'Malachi' };
+  NAM: 'Nahum', HAB: 'Habakkuk', ZEP: 'Zephaniah', HAG: 'Haggai', ZEC: 'Zechariah', MAL: 'Malachi',
+  MAT: 'Matthew', MRK: 'Mark', LUK: 'Luke', JHN: 'John', ACT: 'Acts', ROM: 'Romans', '1CO': '1 Corinthians',
+  '2CO': '2 Corinthians', GAL: 'Galatians', EPH: 'Ephesians', PHP: 'Philippians', COL: 'Colossians',
+  '1TH': '1 Thessalonians', '2TH': '2 Thessalonians', '1TI': '1 Timothy', '2TI': '2 Timothy', TIT: 'Titus',
+  PHM: 'Philemon', HEB: 'Hebrews', JAS: 'James', '1PE': '1 Peter', '2PE': '2 Peter', '1JN': '1 John', '2JN': '2 John',
+  '3JN': '3 John', JUD: 'Jude', REV: 'Revelation' };
 
-/** The pinned Hebrew text of the MACULA word identifiers (as in the converted collections). */
-export const TEXTS = { heb: { role: 'base', edition: 'WLCM', release: '26.04.13',
-  revision: '47db250bd55d0d8577f2a94fba114ef16c35b23c' } };
+/** The pinned base texts of the MACULA word identifiers (registries/base-texts.json). */
+export const TEXTS = {
+  heb: { role: 'base', edition: 'WLCM', release: '26.04.13', revision: '47db250bd55d0d8577f2a94fba114ef16c35b23c' },
+  grc: { role: 'base', edition: 'N1904', release: '24.06.17' },
+};
 
-const MACULA = 'MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0)';
+/** What differs between the two testaments: the corpus of the datasets, the text, the word identifiers. */
+function corpus(book) {
+  const ot = OT.indexOf(book), nt = NT.indexOf(book);
+  if (ot >= 0) return { lang: 'hbo', text: 'heb', p: 'o', key: /^\d{12}$/, prefix: String(ot + 1).padStart(2, '0'), script: 'Hebrew' };
+  if (nt >= 0) return { lang: 'grc', text: 'grc', p: 'n', key: /^\d{11}$/, prefix: String(nt + 40), script: 'Greek' };
+  return null;
+}
+
+const MACULA = 'MACULA Hebrew and Greek (Clear Bible / Biblica, CC BY 4.0)';
 
 /** The files of the datasets: repository, path ({BOOK} is the book), kind, the columns this module reads. */
 export const FILES = {
-  quotations: { repository: 'hebrew-speaker-layer', path: 'quotations.tsv', kind: 'tsv',
+  quotations: { repository: 'hebrew-speaker-layer', path: 'quotations.tsv', kind: 'tsv', shared: true,
     columns: ['id', 'level', 'parent', 'speaker', 'speaker_ref', 'speaker_basis', 'speaker_id', 'speaker_name',
-      'speaker_members', 'divine', 'quote_type', 'basis', 'first', 'last', 'pieces'] },
+      'speaker_name_ref', 'speaker_members', 'divine', 'quote_type', 'basis', 'first', 'last', 'pieces'] },
   hearers: { repository: 'addressees', path: 'data/quotations/{BOOK}.jsonl', kind: 'jsonl',
     columns: ['corpus', 'quote', 'first', 'speaker_id', 'speaker', 'addressee', 'basis', 'addressee_words', 'number',
       'number_basis', 'relation', 'around'] },
-  entities: { repository: 'entity-mentions', path: 'data/entities.jsonl', kind: 'jsonl',
+  entities: { repository: 'entity-mentions', path: 'data/entities.jsonl', kind: 'jsonl', shared: true,
     columns: ['entity', 'type', 'lemmas'] },
   mentions: { repository: 'entity-mentions', path: 'data/mentions/{BOOK}.jsonl', kind: 'jsonl',
     columns: ['key', 'lang', 'entity', 'kind', 'route', 'agree'] },
@@ -64,23 +97,24 @@ export const FILES = {
 
 export const DATASETS = {
   speakers: {
-    title: 'Speakers and quotations', repository: 'hebrew-speaker-layer', needs: ['quotations'], optional: ['hearers'],
-    license: 'CC-BY-4.0',
+    title: 'Speakers and quotations', repository: 'hebrew-speaker-layer', needs: ['quotations'],
+    optional: ['hearers', 'mentions'], testaments: ['hbo'], license: 'CC-BY-4.0',
     attribution: `Hebrew Bible Speaker Layer, bcv-commons, CC BY 4.0, ${HF}/hebrew-speaker-layer. It builds on MACULA `
       + 'Quotation and Speaker Data, © 2023 by Clear Bible, Inc, CC BY 4.0, https://github.com/Clear-Bible/speaker-quotations/, '
       + `with character data of Glyssen (SIL and Faith Comes By Hearing, MIT), and on ${MACULA}. The speaker's entity `
-      + `code is from Addressees, bcv-commons, ${HF}/addressees.`,
+      + `code is from Addressees, bcv-commons, ${HF}/addressees; the kind of the naming words from Entity mentions, `
+      + `bcv-commons, ${HF}/entity-mentions.`,
   },
   addressees: {
-    title: 'Addressees of the speeches', repository: 'addressees', needs: ['hearers', 'quotations'], optional: ['entities'],
-    license: 'CC-BY-SA-4.0',
+    title: 'Addressees of the speeches', repository: 'addressees', needs: ['hearers', 'quotations'],
+    optional: ['entities', 'mentions'], testaments: ['hbo'], license: 'CC-BY-SA-4.0',
     attribution: `Addressees, bcv-commons, CC BY-SA 4.0, ${HF}/addressees. Built from ${MACULA}, ACAI Biblical Entity `
       + 'Data (Mission Mutual, CC BY-SA 4.0, github.com/BibleAquifer/ACAI) and the bcv-commons speaker layers. Lemmas of '
-      + `entities from Entity mentions, bcv-commons, ${HF}/entity-mentions.`,
+      + `entities and the kind of the naming words from Entity mentions, bcv-commons, ${HF}/entity-mentions.`,
   },
   entities: {
     title: 'Entity mentions', repository: 'entity-mentions', needs: ['mentions', 'entities'], optional: [],
-    license: 'CC-BY-SA-4.0',
+    testaments: ['hbo', 'grc'], license: 'CC-BY-SA-4.0',
     attribution: `Entity Mentions, bcv-commons, CC BY-SA 4.0, ${HF}/entity-mentions. Built from ACAI Biblical Entity `
       + `Data, © Mission Mutual / BiblioNexus, CC BY-SA 4.0, github.com/BibleAquifer/ACAI, and ${MACULA}.`,
   },
@@ -101,7 +135,6 @@ export class BcvFormatError extends Error {
 // ---------------------------------------------------------------- small tools
 
 const nfc = (s) => s.normalize('NFC');
-const KEY = /^\d{12}$/;                                      // a MACULA Hebrew word key: book chapter verse word part
 
 export async function sha256(bytes) {
   const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -135,82 +168,114 @@ function parse(name, text) {
   return rows;
 }
 
-const place = (key) => [Number(key.slice(2, 5)), Number(key.slice(5, 8))];
-
-/** 'JOS 20:2-6' for the words from `first` to `last` (bare keys). */
+/** 'JOS 20:2-6' for the words from `first` to `last` (bare keys, Hebrew or Greek). */
 export function reference(book, first, last = first) {
+  const place = (key) => [Number(key.slice(2, 5)), Number(key.slice(5, 8))];
   const [c1, v1] = place(first), [c2, v2] = place(last);
   if (c1 === c2 && v1 === v2) return `${book} ${c1}:${v1}`;
   return c1 === c2 ? `${book} ${c1}:${v1}-${v2}` : `${book} ${c1}:${v1}-${c2}:${v2}`;
 }
 
-function span(book, first, last) {
-  if (first === last) return { type: 'Words', ref: reference(book, first), words: ['o' + first] };
-  return { type: 'Range', ref: reference(book, first, last), first: 'o' + first, last: 'o' + last };
-}
-
-function these(book, keys) {
-  const sorted = [...new Set(keys)].sort();
-  return { type: 'Words', ref: reference(book, sorted[0], sorted.at(-1)), words: sorted.map((k) => 'o' + k) };
-}
-
-/** A target on the words from `first` to `last`; the verse, unresolved, where the keys cannot be read. */
-function spanTarget(book, prefix, first, last, method, report) {
-  if (KEY.test(first) && KEY.test(last) && last.startsWith(prefix) && first <= last) {
-    return { text: 'heb', selector: span(book, first, last), anchoring: { status: 'derived', method } };
-  }
-  report.unresolved += 1;
-  return { text: 'heb', selector: { type: 'Passage', ref: reference(book, first) }, anchoring: { status: 'unresolved', detail: 'UNKNOWN_WORD' } };
-}
-
-const inBook = (keys, prefix) => keys.length && keys.every((k) => KEY.test(k) && k.startsWith(prefix));
 const split = (s) => (s || '').split(/[\s,]+/).filter(Boolean);
 
-/** A language map from an entity's lemma list (`he:`, `arc:`, `el:` + lemma): the first Hebrew or Aramaic. */
-function lemmaLabel(lemmas) {
-  for (const [tag, lang] of [['he:', 'hbo'], ['arc:', 'arc']]) {
-    for (const lemma of lemmas || []) if (lemma.startsWith(tag)) return { [lang]: nfc(lemma.slice(tag.length)) };
+/** Selectors and targets on the words of one book. */
+function words(book, c) {
+  const inBook = (keys) => keys.length > 0 && keys.every((k) => c.key.test(k) && k.startsWith(c.prefix));
+  const these = (keys) => {
+    const sorted = [...new Set(keys)].sort();
+    return { type: 'Words', ref: reference(book, sorted[0], sorted.at(-1)), words: sorted.map((k) => c.p + k) };
+  };
+  const target = (keys) => ({ text: c.text, selector: these(keys), anchoring: { status: 'authored' } });
+  /** The words from `first` to `last`; the verse, unresolved, where the keys cannot be read. */
+  const span = (first, last, method, report) => {
+    if (inBook([first, last]) && first <= last) {
+      const selector = first === last ? { type: 'Words', ref: reference(book, first), words: [c.p + first] }
+        : { type: 'Range', ref: reference(book, first, last), first: c.p + first, last: c.p + last };
+      return { text: c.text, selector, anchoring: { status: 'derived', method } };
+    }
+    report.unresolved += 1;
+    return { text: c.text, selector: { type: 'Passage', ref: reference(book, first) }, anchoring: { status: 'unresolved', detail: 'UNKNOWN_WORD' } };
+  };
+  return { inBook, these, target, span };
+}
+
+/** A language map from an entity's lemma list (`he:`, `arc:`, `el:` + lemma): the first of the testament's language. */
+function lemmaLabel(lemmas, lang) {
+  const tags = lang === 'grc' ? [['el:', 'grc']] : [['he:', 'hbo'], ['arc:', 'arc']];
+  for (const [tag, code] of tags) {
+    for (const lemma of lemmas || []) if (lemma.startsWith(tag)) return { [code]: nfc(lemma.slice(tag.length)) };
   }
   return null;
 }
 
-function entityLink(rel, code, entities) {
-  const label = lemmaLabel(entities?.get(code)?.lemmas);
+function entityLink(rel, code, entities, lang) {
+  const label = lemmaLabel(entities?.get(code)?.lemmas, lang);
   return { rel, entity: 'bcv-entity:' + code, ...(label ? { label } : {}) };
+}
+
+/** word key -> entity -> kind, from Entity mentions. */
+function mentionIndex(mentions) {
+  const index = new Map();
+  for (const m of mentions || []) {
+    if (!index.has(m.key)) index.set(m.key, new Map());
+    index.get(m.key).set(m.entity, m.kind);
+  }
+  return index;
+}
+
+/** How these words refer to the entity, as Entity mentions says: 'explicit' where one of them is a name or noun
+ *  (of this entity or another: the data may link 'the king' and the verb 'sent' to two codes of one person); else
+ *  'pronominal' (a pronoun or suffix) or 'subject' (a verb whose implied subject it is); null if unknown. */
+function kindOf(keys, entity, index) {
+  if (keys.some((k) => [...(index.get(k)?.values() || [])].includes('explicit'))) return 'explicit';
+  const kinds = keys.map((k) => index.get(k)?.get(entity)).filter(Boolean);
+  return ['pronominal', 'subject'].find((k) => kinds.includes(k)) || null;
 }
 
 // ---------------------------------------------------------------- the datasets
 
-function speakers({ book, prefix, home, files }) {
+function speakers({ book, c, home, files }) {
   const method = `${HF}/hebrew-speaker-layer`;
-  const report = { annotations: 0, named: 0, far: 0, unresolved: 0, entities: 0 };
+  const w = words(book, c);
+  const report = { annotations: 0, named: 0, far: 0, properNames: 0, unresolved: 0, entities: 0, pronominal: 0, namedPersons: 0 };
   const entityOf = new Map((files.hearers || []).filter((r) => r.speaker && !r.speaker.startsWith('lemma:'))
     .map((r) => [r.quote, r.speaker]));
+  const index = mentionIndex(files.mentions);
   const out = [];
   for (const r of files.quotations) {
-    if (!r.first.startsWith(prefix)) continue;
+    if (!r.first.startsWith(c.prefix)) continue;
     const ann = { id: `${home}/a/${r.id}`, motivation: 'classifying', category: ['gilyon:discourse/quotation'],
-      target: spanTarget(book, prefix, r.first, r.last, method, report) };
+      target: w.span(r.first, r.last, method, report) };
     const links = [];
+    const code = entityOf.get(r.id);
     const name = r.speaker ? { hbo: nfc(r.speaker) } : null;
+    const named = r.speaker_name ? { 'x-named': true } : {};
     const refs = split(r.speaker_ref);
     if (refs.length) {
-      if (inBook(refs, prefix)) {
-        links.push({ rel: 'speaker', target: { text: 'heb', selector: these(book, refs), anchoring: { status: 'authored' } },
-          ...(name ? { label: name } : {}) });
+      if (w.inBook(refs)) {
+        const kind = code ? kindOf(refs, code, index) : null;
+        links.push({ rel: 'speaker', target: w.target(refs), ...(name ? { label: name } : {}), ...(kind ? { 'x-kind': kind } : {}) });
         report.named += 1;
+        if (kind && kind !== 'explicit') report.pronominal += 1;
       } else {
         report.far += 1;                                     // the naming words are in another book
       }
     }
+    const nameRefs = split(r.speaker_name_ref);                // the words that give the speaker's proper name
+    if (nameRefs.length && w.inBook(nameRefs) && nameRefs.join(' ') !== refs.join(' ')) {
+      links.push({ rel: 'speaker', target: w.target(nameRefs),
+        ...(r.speaker_name ? { label: { hbo: nfc(r.speaker_name) } } : {}), 'x-properName': true });
+      report.properNames += 1;
+    }
     if (r.speaker_id) {
       const proper = r.speaker_name ? { hbo: nfc(r.speaker_name) } : name;
-      links.push({ rel: 'speaker', entity: 'bcv-speaker:' + r.speaker_id, ...(proper ? { label: proper } : {}) });
+      links.push({ rel: 'speaker', entity: 'bcv-speaker:' + r.speaker_id, ...(proper ? { label: proper } : {}), ...named });
     }
-    if (entityOf.has(r.id)) {
-      links.push({ rel: 'speaker', entity: 'bcv-entity:' + entityOf.get(r.id) });
+    if (code) {
+      links.push({ rel: 'speaker', entity: 'bcv-entity:' + code, ...named });
       report.entities += 1;
     }
+    if (r.speaker_name) report.namedPersons += 1;
     if (links.length) ann.links = links;
     const src = { quotation: r.id, level: Number(r.level), found: r.basis };
     if (r.parent) src.parent = r.parent;
@@ -226,46 +291,57 @@ function speakers({ book, prefix, home, files }) {
   const description = `Who speaks which words in ${NAMES[book]}: every quotation of the Hebrew Bible Speaker Layer, `
     + 'converted to Gilyon where it is read; this collection is not stored or published by anyone. Each annotation is '
     + 'one quotation, on the Hebrew words from its first to its last, by the source\'s own MACULA identifiers. The '
-    + 'speaker is in `links`: the words of the text that name the speaker, with the Hebrew lemmas as label; the '
+    + 'speaker is in `links`: the words of the text that name the speaker, with the Hebrew lemmas as label; where the '
+    + 'speaker\'s proper name is given by other words of the book, a link to those words too, marked `x-properName`; the '
     + 'speaker layer\'s identifier of the person or group, the same in every quotation they speak; and the entity code '
     + 'the Addressees dataset gives the speaker (`bcv-entity:`, as in the Addressees and Entity mentions datasets). '
+    + '`x-named` on the identifier and the entity code says that the speaker layer gives the speaker a proper name. '
+    + '`x-kind` on the naming words says how they refer to the speaker\'s entity in the Entity mentions dataset: '
+    + '`explicit` (a name or noun), `pronominal` (a pronoun or pronoun suffix) or `subject` (a verb whose implied '
+    + 'subject the speaker is). '
     + '`source.level`, `source.parent`, `source.found`, `source.speakerBasis`, `source.quoteType` and `source.divine` '
     + 'are the source\'s own values. Anchoring is `derived`: the source starts from the quotation marks of English '
     + 'translations, carried to the Hebrew words through a word alignment; no person has confirmed the spans. Changes '
     + 'from the original: the source\'s other tables are not included; a link to the speaker\'s words is left out '
-    + 'where those words are in another book; the entity code is added from the Addressees dataset.';
+    + 'where those words are in another book (and so is one to the proper name); the entity code is added from the '
+    + 'Addressees dataset and the kind of the naming words from Entity mentions.';
   return { out, report, description };
 }
 
-function addressees({ book, prefix, home, files }) {
+function addressees({ book, c, home, files }) {
   const method = `${HF}/hebrew-speaker-layer`;
-  const report = { annotations: 0, unresolved: 0, unknown: [], 'an entity': 0, 'a common noun, by its word': 0 };
+  const w = words(book, c);
+  const report = { annotations: 0, unresolved: 0, unknown: [], pronominal: 0, 'an entity': 0, 'a common noun, by its word': 0 };
   const last = new Map(files.quotations.map((r) => [r.id, r.last]));
   const entities = files.entities ? new Map(files.entities.map((e) => [e.entity, e])) : null;
+  const index = mentionIndex(files.mentions);
   const out = [];
   for (const r of files.hearers) {
-    if (r.corpus !== 'hbo' || !r.first.startsWith(prefix) || !r.addressee) continue;
+    if (r.corpus !== c.lang || !r.first.startsWith(c.prefix) || !r.addressee) continue;
     if (!last.has(r.quote)) { report.unknown.push(r.quote); continue; }   // a quotation the speaker layer read lacks
     const links = [];
     const keys = split(r.addressee_words);
-    if (inBook(keys, prefix)) {
-      links.push({ rel: 'addressee', target: { text: 'heb', selector: these(book, keys), anchoring: { status: 'authored' } } });
+    const entity = r.addressee.startsWith('lemma:') ? null : r.addressee;
+    if (w.inBook(keys)) {
+      const kind = entity ? kindOf(keys, entity, index) : null;
+      links.push({ rel: 'addressee', target: w.target(keys), ...(kind ? { 'x-kind': kind } : {}) });
+      if (kind && kind !== 'explicit') report.pronominal += 1;
     }
     const src = { quotation: r.quote, basis: r.basis };
-    if (r.addressee.startsWith('lemma:')) {
+    if (!entity) {
       src.addressee = r.addressee;
       report['a common noun, by its word'] += 1;
       if (!links.length) continue;
     } else {
-      links.push(entityLink('addressee', r.addressee, entities));
+      links.push(entityLink('addressee', entity, entities, c.lang));
       report['an entity'] += 1;
     }
-    if (r.speaker && !r.speaker.startsWith('lemma:')) links.push(entityLink('speaker', r.speaker, entities));
+    if (r.speaker && !r.speaker.startsWith('lemma:')) links.push(entityLink('speaker', r.speaker, entities, c.lang));
     for (const [k, col] of [['number', 'number'], ['numberBasis', 'number_basis'], ['relation', 'relation'], ['around', 'around']]) {
       if (r[col]) src[k] = r[col];
     }
     out.push({ first: r.first, annotation: { id: `${home}/a/${r.quote}`, motivation: 'identifying',
-      category: ['gilyon:discourse/addressee'], target: spanTarget(book, prefix, r.first, last.get(r.quote), method, report),
+      category: ['gilyon:discourse/addressee'], target: w.span(r.first, last.get(r.quote), method, report),
       links, source: src } });
     report.annotations += 1;
   }
@@ -275,38 +351,41 @@ function addressees({ book, prefix, home, files }) {
     + 'the identifier as in the speakers collection of this adapter). `links` name the hearer (`addressee`): the words of '
     + 'the text that name the hearer, where the clause introducing the speech has them, and the hearer\'s entity code; '
     + 'and the speaker\'s entity code (`speaker`); an entity has a Hebrew lemma as its label where the Entity mentions '
-    + 'dataset gives one. `source.basis` says how the hearer was found: `inquit`, `second_person`, `turn`, `messenger`. '
+    + 'dataset gives one. `x-kind` on the hearer\'s words says how they refer to the hearer\'s entity in Entity mentions: '
+    + '`explicit` (a name or noun), `pronominal` (a pronoun or pronoun suffix, such as "to her") or `subject`. '
+    + '`source.basis` says how the hearer was found: `inquit`, `second_person`, `turn`, `messenger`. '
     + '`source.number`, `source.relation` and `source.around` are the source\'s own values; `source.addressee` is the lemma '
     + 'of a hearer that is no entity (`lemma:<number>`). The source states that nothing was checked by hand. Not '
     + 'included: quotations without a hearer, the second-person check on its own, and the table of persons.';
   return { out, report, description };
 }
 
-function entityMentions({ book, prefix, home, files }) {
+function entityMentions({ book, c, home, files }) {
   const report = { annotations: 0, unknown: [], kinds: {} };
   const entities = new Map(files.entities.map((e) => [e.entity, e]));
   const out = [];
   for (const m of files.mentions) {
-    if (m.lang !== 'hbo' || !m.key.startsWith(prefix) || !KEY.test(m.key)) continue;
+    if (m.lang !== c.lang || !m.key.startsWith(c.prefix) || !c.key.test(m.key)) continue;
     const e = entities.get(m.entity);
     if (!e || !TYPES[e.type]) { report.unknown.push(m.entity); continue; }
-    out.push({ first: m.key, annotation: { id: `${home}/a/o${m.key}.${m.entity}`, motivation: 'identifying',
+    out.push({ first: m.key, annotation: { id: `${home}/a/${c.p}${m.key}.${m.entity}`, motivation: 'identifying',
       category: [TYPES[e.type]],
-      target: { text: 'heb', selector: { type: 'Words', ref: reference(book, m.key), words: ['o' + m.key] }, anchoring: { status: 'authored' } },
-      links: [entityLink('denotes', m.entity, entities)],
+      target: { text: c.text, selector: { type: 'Words', ref: reference(book, m.key), words: [c.p + m.key] }, anchoring: { status: 'authored' } },
+      links: [entityLink('denotes', m.entity, entities, c.lang)],
       source: { kind: m.kind, route: m.route, agree: m.agree } } });
     report.kinds[m.kind] = (report.kinds[m.kind] || 0) + 1;
     report.annotations += 1;
   }
   const description = `Who or what the words of ${NAMES[book]} refer to: the bcv-commons Entity Mentions dataset, `
     + 'converted to Gilyon where it is read; this collection is not stored or published by anyone. Each annotation is one '
-    + 'row of the source: one Hebrew word, by its MACULA identifier, and one entity (a person, place, group, deity, '
+    + `row of the source: one ${c.script} word, by its MACULA identifier, and one entity (a person, place, group, deity, `
     + 'object, plant or animal). `source.kind` says what the word is: `explicit` (a name or noun), `pronominal` (a '
     + 'pronoun or pronoun suffix), `subject` (a verb whose implied subject the entity is), `other`. `source.route` says '
     + 'where the link comes from: `acai`, `chain` (MACULA\'s reference from the word) or `acai+chain`. `source.agree` is '
     + '`differs` where the two routes name different entities: the word then has one annotation for each, and neither is '
-    + 'preferred. The entity is in `links` by its neutral code (`bcv-entity:`), with a Hebrew lemma as the label where '
-    + 'the source has one. Not included: the table of kinship.';
+    + `preferred. The entity is in \`links\` by its neutral code (\`bcv-entity:\`), with a ${c.script} lemma as the label `
+    + 'where the source has one. The rows of route `acai` are ACAI\'s own word links: a reader that also shows an ACAI '
+    + 'collection shows them twice. Not included: the table of kinship.';
   return { out, report, description };
 }
 
@@ -319,7 +398,7 @@ function lastChapter(ref) {
 
 /** Convert one book of a dataset.
  *  dataset    'speakers', 'addressees' or 'entities'.
- *  book       'JOS'.
+ *  book       'JOS'; for 'entities' also a book of the New Testament ('JHN').
  *  files      {quotations, hearers, entities, mentions}: the text of each file the dataset reads, as published
  *             (see DATASETS[dataset].needs and .optional); `text` is short for `files.quotations`.
  *  revisions  {repository: revision} the files were read at, for the record (default 'main').
@@ -327,7 +406,11 @@ function lastChapter(ref) {
 export async function convert({ dataset, book, files = {}, text = null, revisions = {} }) {
   const info = DATASETS[dataset];
   if (!info) throw new Error(`unknown dataset ${dataset}: one of ${Object.keys(DATASETS).join(', ')}`);
-  if (!BOOKS.includes(book)) throw new Error(`no such book of the Hebrew Bible: ${book}`);
+  const c = corpus(book);
+  if (!c) throw new Error(`no such book: ${book}`);
+  if (!info.testaments.includes(c.lang)) {
+    throw new Error(`${dataset} covers the Hebrew Bible only: the Greek speeches are not yet published as a table`);
+  }
   const texts = { ...files, ...(text !== null ? { quotations: text } : {}) };
   const rows = {};
   for (const name of [...info.needs, ...info.optional]) {
@@ -338,25 +421,25 @@ export async function convert({ dataset, book, files = {}, text = null, revision
     rows[name] = parse(name, texts[name]);
   }
   if (rows.quotations) {
-    const bad = rows.quotations.filter((r) => !r.id || !KEY.test(r.first)).map((r) => `row ${r.id || '?'}: first ${r.first}`);
+    const bad = rows.quotations.filter((r) => !r.id || !/^\d{12}$/.test(r.first)).map((r) => `row ${r.id || '?'}: first ${r.first}`);
     if (bad.length) throw new BcvFormatError('quotations.tsv has rows this adapter cannot read', bad);
   }
 
-  const prefix = String(BOOKS.indexOf(book) + 1).padStart(2, '0');
   const home = `${HOME}/${info.repository}`, root = `${home}/${book}`, low = book.toLowerCase();
-  const { out, report, description: what } = BUILD[dataset]({ book, prefix, home, files: rows });
+  const { out, report, description: what } = BUILD[dataset]({ book, c, home, files: rows });
   const read = [...new Set([...info.needs, ...info.optional].filter((n) => rows[n]).map((n) => FILES[n].repository))];
   const sources = read.map((repo) => `${HF}/${repo}/tree/${revisions[repo] || 'main'}`);
   const description = `${what} Read from ${sources.join(', ')}.`;
   const credit = { license: info.license,
     attribution: `${info.attribution} Converted to Gilyon where it is read, by the bcv-commons adapter ${VERSION}; `
       + 'changes are listed in the description.' };
+  const baseTexts = { [c.text]: TEXTS[c.text] };
 
   const chapters = new Map();
   for (const x of out) {
-    const c = Number(x.first.slice(2, 5));
-    if (!chapters.has(c)) chapters.set(c, []);
-    chapters.get(c).push(x);
+    const ch = Number(x.first.slice(2, 5));
+    if (!chapters.has(ch)) chapters.set(ch, []);
+    chapters.get(ch).push(x);
   }
   const result = new Map(), bytes = new Map(), entries = [];
   const put = async (path, obj) => { const b = serialise(obj); result.set(path, obj); bytes.set(path, b); return sha256(b); };
@@ -371,12 +454,12 @@ export async function convert({ dataset, book, files = {}, text = null, revision
       meta: { title: `${info.title} in ${book} ${chapter}`, description, ...credit, status: 'draft',
         source: { title: `bcv-commons/${info.repository}`, url: sources[0] },
         generator: { name: 'adapters/js/bcv.mjs (bcv-commons/gilyon)', type: 'Software', version: VERSION } },
-      texts: TEXTS, annotations: list };
+      texts: baseTexts, annotations: list };
     entries.push({ path: `${stem}.gilyon.json`, id: docId, books: [book], ref, annotations: list.length,
       sha256: await put(`${stem}.gilyon.json`, doc) });
   }
   const manifest = { gilyon: '0.1', id: root, title: { en: `${info.title} in ${NAMES[book]}` }, description, ...credit,
-    texts: TEXTS, files: entries };
+    texts: baseTexts, files: entries };
   await put('manifest.json', manifest);
   return { id: root, manifestUrl: `${root}/manifest.json`, manifest, files: result, bytes, report };
 }
@@ -389,19 +472,46 @@ export function fileUrl(name, book, revision = 'main') {
   return `${HF}/${spec.repository}/resolve/${revision}/${spec.path.replace('{BOOK}', book)}`;
 }
 
+const cache = new Map();                                     // fetcher -> url -> Promise of the text
+
+/** Let go of the files kept in memory. */
+export function clearCache() { cache.clear(); }
+
+async function fetchText(url, fetcher, keep) {
+  if (!keep) {
+    const res = await fetcher(url);
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    return res.text();
+  }
+  if (!cache.has(fetcher)) cache.set(fetcher, new Map());
+  const kept = cache.get(fetcher);
+  if (!kept.has(url)) {
+    kept.set(url, fetchText(url, fetcher, false).catch((e) => { kept.delete(url); throw e; }));
+  }
+  return kept.get(url);
+}
+
 /** Fetch one book of a dataset from Hugging Face and convert it.
  *  revisions  {repository: revision}: 'main' (the default) for the latest, or a commit to pin what is read.
- *  An optional file that cannot be fetched is left out and named in `report.missing`. */
+ *  An optional file that cannot be fetched is left out and named in `report.missing`. Files read by
+ *  several books or datasets (quotations.tsv, entities.jsonl) are kept in memory. */
 export async function load({ dataset, book, revisions = {}, fetcher = fetch }) {
   const info = DATASETS[dataset];
   if (!info) throw new Error(`unknown dataset ${dataset}: one of ${Object.keys(DATASETS).join(', ')}`);
+  const c = corpus(book);
+  if (!c) throw new Error(`no such book: ${book}`);
+  if (!info.testaments.includes(c.lang)) {
+    throw new Error(`${dataset} covers the Hebrew Bible only: the Greek speeches are not yet published as a table`);
+  }
   const files = {}, missing = [];
   await Promise.all([...info.needs, ...info.optional].map(async (name) => {
     const url = fileUrl(name, book, revisions[FILES[name].repository] || 'main');
-    const res = await fetcher(url).catch((e) => ({ ok: false, status: e.message }));
-    if (res.ok) files[name] = await res.text();
-    else if (info.needs.includes(name)) throw new Error(`${url}: HTTP ${res.status}`);
-    else missing.push(url);
+    try {
+      files[name] = await fetchText(url, fetcher, FILES[name].shared);
+    } catch (e) {
+      if (info.needs.includes(name)) throw e;
+      missing.push(url);
+    }
   }));
   const collection = await convert({ dataset, book, files, revisions });
   collection.report.missing = missing;

@@ -34,6 +34,14 @@ export interface RawLink {
     /** Where an English label comes from: "acai" a name, "gloss" the
      *  dictionary words of the naming words (a description). */
     'x-labelBasis'?: string;
+    /** The person has a proper name (the bcv adapter's mark). */
+    'x-named'?: boolean;
+    /** How the linked words refer to the person: "explicit" (a name or
+     *  noun), "pronominal", "subject" (a verb). Only explicit ones name. */
+    'x-kind'?: string;
+    /** The linked words give the speaker's proper name, somewhere in the
+     *  book (not the words naming them at the speech). */
+    'x-properName'?: boolean;
 }
 
 export interface RawAnnotation {
@@ -97,7 +105,7 @@ export interface GilyonItem {
     refs: string[];
     /** A person, place or speaker's name, in the language chosen. */
     label: string | null;
-    /** The name is known in Hebrew only (anchor.ts gives the Bible's own
+    /** The name is known in Hebrew or Greek only (anchor.ts gives the Bible's own
      *  word for it where it can). */
     labelHbo?: boolean;
     /** The ACAI id of the person or place named, when the item has one. */
@@ -161,6 +169,11 @@ export interface SpeechInfo {
      *  name), and their labels by language. */
     speakerEntity: string | null;
     speakerNamed: boolean;
+    /** The words that give the speaker's proper name, in the book. */
+    speakerNameWords?: string[];
+    /** Words at the speech that refer to the speaker without naming them
+     *  (a pronoun, a verb): a last resort before a Hebrew name. */
+    speakerWeakWords?: string[];
     speakerLabels: Record<string, string>;
     hearerEntity: string | null;
     hearerNamed: boolean;
@@ -204,7 +217,16 @@ function speechOf(a: RawAnnotation, cats: string[]): SpeechInfo | undefined {
         }
         return out;
     };
-    const words = (ls: RawLink[]) => ls.flatMap((l) => l.target?.selector?.words ?? []);
+    // The words naming them at the speech: not a pronoun or a verb.
+    const words = (ls: RawLink[]) =>
+        ls
+            .filter((l) => !l['x-properName'] && (!l['x-kind'] || l['x-kind'] === 'explicit'))
+            .flatMap((l) => l.target?.selector?.words ?? []);
+    const weakWords = (ls: RawLink[]) =>
+        ls
+            .filter((l) => !l['x-properName'] && !!l['x-kind'] && l['x-kind'] !== 'explicit')
+            .flatMap((l) => l.target?.selector?.words ?? []);
+    const isNamed = (ls: RawLink[]) => ls.some((l) => l['x-labelBasis'] === 'acai' || l['x-named'] === true);
     const speakers = of('speaker');
     const hearers = of('addressee');
     return {
@@ -226,10 +248,12 @@ function speechOf(a: RawAnnotation, cats: string[]): SpeechInfo | undefined {
         hearerWords: words(hearers),
         divine: src.divine === true,
         speakerEntity: speakers.find((l) => l.entity?.startsWith('bcv-entity:'))?.entity ?? null,
-        speakerNamed: speakers.some((l) => l['x-labelBasis'] === 'acai'),
+        speakerNamed: isNamed(speakers),
+        speakerWeakWords: weakWords(speakers),
+        speakerNameWords: speakers.filter((l) => l['x-properName']).flatMap((l) => l.target?.selector?.words ?? []),
         speakerLabels: labelsOf(speakers),
         hearerEntity: hearers.find((l) => l.entity?.startsWith('bcv-entity:'))?.entity ?? null,
-        hearerNamed: hearers.some((l) => l['x-labelBasis'] === 'acai'),
+        hearerNamed: isNamed(hearers),
         hearerLabels: labelsOf(hearers)
     };
 }
@@ -324,7 +348,7 @@ export function toItems(
             machine: body.some((b) => b.translation?.status === 'machine'),
             refs,
             label: pickLabel(named?.label, lang),
-            labelHbo: !!named?.label && !(lang && named.label[lang]) && !named.label.en && !!(named.label.hbo ?? named.label.arc),
+            labelHbo: !!named?.label && !(lang && named.label[lang]) && !named.label.en && !!(named.label.hbo ?? named.label.arc ?? named.label.grc),
             entityAcai: a.links?.find((l) => l.rel === 'denotes' && l.entity?.startsWith('acai:'))?.entity ?? null,
             entityId: a.links?.find((l) => l.rel === 'denotes' && l.entity?.startsWith('bcv-entity:'))?.entity ?? null,
             mention: typeof a.source?.kind === 'string' ? a.source.kind : null,
@@ -425,7 +449,11 @@ export function joinSpeeches(
     for (const [k, ids] of usesOfWords) idOfWords.set(k, [...ids.values()].reduce((a, b) => (b.n > a.n ? b : a)).s);
     const identified = joined.map((i) => {
         const s = i.speech!;
-        const twin = !s.speakerId && s.speakerWords.length ? idOfWords.get(wordsKey(s)) : undefined;
+        const owner = s.speakerWords.length ? idOfWords.get(wordsKey(s)) : undefined;
+        // Words that name another speaker more often (the source at odds
+        // with itself) do not name this one.
+        if (s.speakerId && owner && owner.speakerId !== s.speakerId) return { ...i, speech: { ...s, speakerWords: [] } };
+        const twin = !s.speakerId ? owner : undefined;
         if (!twin) return i;
         return {
             ...i,
@@ -500,7 +528,8 @@ export function explicitMentions(items: GilyonItem[]): Map<string, string[]> {
 export function wordNames(items: GilyonItem[]): Map<string, { acai: string | null; name: string }> {
     const out = new Map<string, { acai: string | null; name: string }>();
     for (const i of items) {
-        if (i.kind !== 'entity' || !i.label || !i.sourceIds.words) continue;
+        // (Not a name known in Hebrew or Greek only.)
+        if (i.kind !== 'entity' || !i.label || i.labelHbo || !i.sourceIds.words) continue;
         for (const w of i.sourceIds.words) if (!out.has(w)) out.set(w, { acai: i.entityAcai ?? null, name: i.label });
     }
     return out;

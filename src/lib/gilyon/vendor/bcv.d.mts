@@ -1,5 +1,6 @@
 export const VERSION: string;
-export const DATASETS: Record<string, { repository: string; title: string; license: string; attribution: string; needs: string[]; optional: string[] }>;
+export const DATASETS: Record<string, { repository: string; title: string; license: string; attribution: string; needs: string[]; optional: string[]; testaments: string[] }>;
+export function clearCache(): void;
 export class BcvFormatError extends Error {
     problems: string[];
 }

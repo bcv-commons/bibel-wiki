@@ -211,12 +211,17 @@ function localName(
 
 /** A speech's speaker and hearer named in the Bible's own words. */
 function localNames(s: SpeechInfo, render: (ids: string[]) => string | null, data: ChapterAnnotations): SpeechInfo {
-    const speakerLocal = localName(
-        { entity: s.speakerEntity, named: s.speakerNamed, words: s.speakerWords, labels: s.speakerLabels },
-        render,
-        data.mentions,
-        data.lang
-    );
+    // (Then the words giving their proper name, when in this chapter.)
+    const speakerLocal =
+        localName(
+            { entity: s.speakerEntity, named: s.speakerNamed, words: s.speakerWords, labels: s.speakerLabels },
+            render,
+            data.mentions,
+            data.lang
+        ) ??
+        (s.speakerNameWords?.length ? render(s.speakerNameWords) : null) ??
+        // (Before a Hebrew name: a pronoun or verb that refers to them.)
+        (s.speakerWeakWords?.length ? render(s.speakerWeakWords) : null);
     const hearerLocal =
         s.hearerWords.length || s.hearerEntity
             ? localName(
@@ -278,26 +283,7 @@ export function placeItems(data: ChapterAnnotations, parts: ChapterParts, texts?
  *  speeches (the same speaker id): the most frequent, the first on a tie.
  *  A speaker not marked as a named person is called that in all of them:
  *  the words naming them at each speech vary ("the woman", "she"). */
-export function nameBySpeaker(input: GilyonItem[]): GilyonItem[] {
-    // Words that name two speakers in the chapter (the source at odds with
-    // itself: "the voice of the Lord" for the Lord, and once for Isaiah)
-    // name the one they name most often; the other is not called by them.
-    const wordsKey = (s: SpeechInfo) => [...s.speakerWords].sort().join(' ');
-    const users = new Map<string, Map<string, number>>();
-    for (const i of input) {
-        const s = i.speech;
-        if (!s?.speakerId || s.speakerNamed || !s.speakerWords.length) continue;
-        const ids = users.get(wordsKey(s)) ?? new Map<string, number>();
-        ids.set(s.speakerId, (ids.get(s.speakerId) ?? 0) + 1);
-        users.set(wordsKey(s), ids);
-    }
-    const items = input.map((i) => {
-        const s = i.speech;
-        const ids = s?.speakerId && !s.speakerNamed && s.speakerLocal ? users.get(wordsKey(s)) : undefined;
-        if (!s || !ids || ids.size < 2) return i;
-        const owner = [...ids].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-        return owner === s.speakerId ? i : { ...i, speech: { ...s, speakerLocal: null } };
-    });
+export function nameBySpeaker(items: GilyonItem[]): GilyonItem[] {
     const seen = new Map<string, Map<string, number>>();
     for (const i of items) {
         const s = i.speech;

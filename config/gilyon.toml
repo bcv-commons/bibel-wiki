@@ -122,13 +122,14 @@ attribution = "Addressees, bcv-commons, CC BY-SA 4.0, https://huggingface.co/dat
 books = "all"
 
 # Also read for speeches: it gives a speaker's or hearer's name in the
-# chapter where the words at the speech are a pronoun.
+# chapter where the words at the speech are a pronoun. It covers the New
+# Testament as well (on the Greek text); the other two do not yet.
 [adapted.bcv_entities]
 adapter = "bcv"
 dataset = "entities"
 kinds = ["entity", "speech"]
 yields_to = "entity_mentions"
-title = { en = "People and places (Hebrew Bible)" }
+title = { en = "People and places (bcv-commons)" }
 license = "CC-BY-SA-4.0"
 attribution = "Entity Mentions, bcv-commons, CC BY-SA 4.0, https://huggingface.co/datasets/bcv-commons/entity-mentions. Built from ACAI Biblical Entity Data © Mission Mutual / BiblioNexus (CC BY-SA 4.0) and MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0)"
 books = "all"

@@ -186,6 +186,14 @@ function getText(url: string): Promise<string> {
     return p;
 }
 
+/** getText as a fetcher for an adapter (one function: the bcv adapter keeps
+ *  its shared files by fetcher). */
+const textFetcher = (u: string) =>
+    getText(u).then(
+        (text) => ({ ok: true as const, text: async () => text }),
+        (e) => ({ ok: false as const, status: String(e?.message ?? e), text: async () => '' })
+    );
+
 /** An adapted collection's book, converted, once per visit and language:
  *  read(path) gives its files. Null when the publisher has no notes on it. */
 function adaptedBook(a: AdaptedConfig, book: string, lang: string | null): Promise<((path: string) => unknown) | null> {
@@ -203,11 +211,7 @@ function adaptedBook(a: AdaptedConfig, book: string, lang: string | null): Promi
                         dataset: a.resource,
                         book,
                         revisions: a.revisions ?? {},
-                        fetcher: (u) =>
-                            getText(u).then(
-                                (text) => ({ ok: true, text: async () => text }),
-                                (e) => ({ ok: false, status: String(e?.message ?? e), text: async () => '' })
-                            )
+                        fetcher: textFetcher
                     });
                     return (path: string) => c.files.get(path) ?? null;
                 }
