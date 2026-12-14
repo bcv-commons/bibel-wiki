@@ -172,10 +172,11 @@ function itemHtml(item: GilyonItem, view: GilyonView, at: string | null): string
 }
 
 /** Items grouped by collection (catalogue order), kinds in a fixed order.
- *  People and places are one line of names per collection. */
+ *  People and places are one line of names per collection, each name once. */
 export function groupsHtml(items: GilyonItem[], view: GilyonView, withAt: boolean): string {
     const ctx = view.ctx;
     const out: string[] = [];
+    const listed = new Set<string>();
     for (const [key, c] of view.data.shown) {
         const mine = items
             .filter((i) => i.collection === key)
@@ -183,7 +184,11 @@ export function groupsHtml(items: GilyonItem[], view: GilyonView, withAt: boolea
         if (!mine.length) continue;
         // (A name known in Hebrew only is not listed.)
         const entities = mine.filter((i) => i.kind === 'entity' && i.label && !i.labelHbo);
-        const names = [...new Set(entities.map((i) => i.label!))].map((name) => {
+        // A name an earlier collection listed already is not listed again
+        // (entity mentions holds ACAI's own word links as well).
+        const fresh = [...new Set(entities.map((i) => i.label!))].filter((name) => !listed.has(name.toLowerCase()));
+        for (const name of fresh) listed.add(name.toLowerCase());
+        const names = fresh.map((name) => {
             const ids = entities.filter((i) => i.label === name).map((i) => esc(view.id(i))).join(' ');
             return `<span class="gil-name" data-gil-item="${ids}">${esc(name)}</span>`;
         });
@@ -201,6 +206,7 @@ export function groupsHtml(items: GilyonItem[], view: GilyonView, withAt: boolea
         const namesHtml = names.length
             ? `<div class="gil-item gil-kind-entity"><span class="gil-label">${esc(ctx.labels.names)}:</span> ${names.join(' · ')}</div>`
             : '';
+        if (!body && !namesHtml) continue;
         out.push(
             `<section class="gil-group" data-gil-collection="${esc(key)}"><div class="gil-group-title">${esc(
                 title(c, view)
