@@ -43,7 +43,8 @@ const PALETTE = 8;
 /** How a speaker is told apart: the same person in every speech. */
 function speakerKey(item: GilyonItem): string {
     const s = item.speech!;
-    return s.speakerAcai ?? s.speakerId ?? s.speakerName ?? s.speakerHbo ?? `?${s.quotation}`;
+    // (Speakers nothing is known of are one "someone".)
+    return s.speakerAcai ?? s.speakerId ?? s.speakerName ?? s.speakerLocal ?? s.speakerHbo ?? '?';
 }
 
 function speakerName(item: GilyonItem, labels: SpeechLabels): { text: string; hbo: boolean } {
@@ -100,7 +101,7 @@ function edges(
         }
     } else {
         if (item.speech!.level > 1) return null;
-        const startsInside = verse === firstVerse && !/^o?\d{8}001/.test(item.sourceIds.first ?? '');
+        const startsInside = verse === firstVerse && !/^[a-z]?\d{8}001/.test(item.sourceIds.first ?? '');
         if (startsInside) {
             const q = text.search(QUOTE);
             const colon = text.indexOf(':');

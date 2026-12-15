@@ -77,7 +77,8 @@ bar = ["de"]
 #   adapter    "aquifer": Bible Aquifer's notes (resource = its repository),
 #              one file per book and language.
 #              "bcv": a bcv-commons dataset of the Hebrew Bible on Hugging
-#              Face (dataset = "speakers", "addressees" or "entities");
+#              Face (dataset = "speakers", "addressees" or "entities"),
+#              for all 66 books;
 #              revisions = { "hebrew-speaker-layer" = "<commit>" } pins
 #              what is read, by repository (default: the latest).
 #   kinds      the kinds it holds; it is not downloaded when none of them is
@@ -94,35 +95,34 @@ attribution = "Aquifer Open Study Notes © 2026 Mission Mutual (missionmutual.or
 books = "all"
 languages = { en = "eng", ar = "arb", fr = "fra", hi = "hin", id = "ind", pt = "por", ru = "rus", es = "spa", sw = "swh", zh = "zht" }
 
-# The bcv-commons datasets of the Hebrew Bible, read where they are
-# published, for all 39 books: who speaks which words, who each speech is
-# said to, and who or what each word refers to. They carry no English: the
-# reader names a person in the Bible's own words through its word alignment,
-# else as the language's Bibles usually word the name (bcv-commons/
-# lexeme-alignments), else in Hebrew (people and places are then not
-# listed). The catalogue's collections of the same for Joshua are turned off
-# under [collections].
+# The bcv-commons datasets, read where they are published, for every book
+# of the Hebrew Bible and the Greek New Testament: who speaks which words,
+# who each speech is said to, and who or what each word refers to. They
+# carry no English: the reader names a person in the Bible's own words
+# through its word alignment, else as the language's Bibles usually word the
+# name (bcv-commons/lexeme-alignments), else in Hebrew or Greek (people and
+# places are then not listed). The catalogue's collections of the same for
+# Joshua are turned off under [collections].
 [adapted.bcv_speakers]
 adapter = "bcv"
 dataset = "speakers"
 kinds = ["speech"]
-title = { en = "Speakers and quotations (Hebrew Bible)" }
+title = { en = "Speakers and quotations (bcv-commons)" }
 license = "CC-BY-4.0"
-attribution = "Hebrew Bible Speaker Layer, bcv-commons, CC BY 4.0, https://huggingface.co/datasets/bcv-commons/hebrew-speaker-layer. It builds on MACULA Quotation and Speaker Data © 2023 Clear Bible, Inc (CC BY 4.0), with character data of Glyssen (SIL and Faith Comes By Hearing, MIT), and on MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0)"
+attribution = "Hebrew Bible Speaker Layer and Greek New Testament clause layout, bcv-commons, CC BY 4.0, https://huggingface.co/datasets/bcv-commons/hebrew-speaker-layer and /greek-nt-clause-layout. The speaker layer builds on MACULA Quotation and Speaker Data © 2023 Clear Bible, Inc (CC BY 4.0), with character data of Glyssen (SIL and Faith Comes By Hearing, MIT), and on MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0)"
 books = "all"
 
 [adapted.bcv_addressees]
 adapter = "bcv"
 dataset = "addressees"
 kinds = ["speech"]
-title = { en = "Addressees of the speeches (Hebrew Bible)" }
+title = { en = "Addressees of the speeches (bcv-commons)" }
 license = "CC-BY-SA-4.0"
 attribution = "Addressees, bcv-commons, CC BY-SA 4.0, https://huggingface.co/datasets/bcv-commons/addressees. Built from MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0), ACAI Biblical Entity Data (Mission Mutual, CC BY-SA 4.0) and the bcv-commons speaker layers"
 books = "all"
 
 # Also read for speeches: it gives a speaker's or hearer's name in the
-# chapter where the words at the speech are a pronoun. It covers the New
-# Testament as well (on the Greek text); the other two do not yet.
+# chapter where the words at the speech are a pronoun.
 [adapted.bcv_entities]
 adapter = "bcv"
 dataset = "entities"

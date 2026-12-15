@@ -291,6 +291,15 @@ describe('HTML bodies', () => {
 describe('the bcv-commons speaker layer (adapter)', () => {
     const head =
         'id\tlevel\tparent\tspeaker\tspeaker_ref\tspeaker_basis\tspeaker_id\tspeaker_name\tspeaker_name_ref\tspeaker_members\tdivine\tquote_type\tbasis\tfirst\tlast\tpieces';
+    /** The dataset's rows as it publishes them: one JSON object a line. */
+    const rows = (table: string) => {
+        const lines = table.split('\n').filter((l) => l && !l.startsWith('#'));
+        const cols = lines[0].split('\t');
+        return lines
+            .slice(1)
+            .map((l) => JSON.stringify(Object.fromEntries(cols.map((c, i) => [c, l.split('\t')[i] ?? '']))))
+            .join('\n');
+    };
     const tsv = [
         '# a comment',
         head,
@@ -302,7 +311,7 @@ describe('the bcv-commons speaker layer (adapter)', () => {
 
     it('gives a book’s speeches, named by the Hebrew words and a speaker id', async () => {
         const { convert } = await import('./vendor/bcv.mjs');
-        const c = await convert({ dataset: 'speakers', book: 'GEN', text: tsv });
+        const c = await convert({ dataset: 'speakers', book: 'GEN', files: { quotations: rows(tsv) } });
         const manifest = c.manifest as { files: Array<{ path: string; ref: string }> };
         expect(manifest.files.map((f) => f.ref)).toEqual(['GEN 3']);
         const items = toItems('bcv_speakers', c.files.get(manifest.files[0].path) as RawAnnotationFile, null, 'en');
@@ -319,7 +328,7 @@ describe('the bcv-commons speaker layer (adapter)', () => {
     it('a speech not named here takes the speaker’s name from the chapter’s others', async () => {
         const { convert } = await import('./vendor/bcv.mjs');
         const { nameBySpeaker } = await import('./anchor');
-        const c = await convert({ dataset: 'speakers', book: 'GEN', text: tsv });
+        const c = await convert({ dataset: 'speakers', book: 'GEN', files: { quotations: rows(tsv) } });
         const items = toItems('bcv_speakers', c.files.get('gen003.gilyon.json') as RawAnnotationFile, null, 'en').map((i) =>
             i.speech!.quotation === 'q00030' ? { ...i, speech: { ...i.speech!, speakerLocal: 'the serpent' } } : i
         );
@@ -341,7 +350,7 @@ describe('the bcv-commons speaker layer (adapter)', () => {
         const row = (id: string, speaker: string, first: string) =>
             `${id}\t1\t\tקוֹל\t230060080031\tinquit\t${speaker}\t\t\t\t\tNormal\tblock\t${first}\t${first}\t1`;
         const text = [head, row('q1', 'c0452', '230060080051'), row('q2', 'c0001', '230060090031'), row('q3', 'c0001', '230060110051'), row('q4', '', '230060120011')].join('\n');
-        const c = await convert({ dataset: 'speakers', book: 'ISA', text });
+        const c = await convert({ dataset: 'speakers', book: 'ISA', files: { quotations: rows(text) } });
         const items = joinSpeeches(toItems('bcv_speakers', c.files.get('isa006.gilyon.json') as RawAnnotationFile, null, 'en'), new Map());
         const of = (list: GilyonItem[], q: string) => list.find((i) => i.speech!.quotation === q)!.speech!;
         expect(of(items, 'q4').speakerId).toBe('bcv-speaker:c0001');
@@ -349,7 +358,7 @@ describe('the bcv-commons speaker layer (adapter)', () => {
         expect(of(items, 'q1').speakerWords).toEqual([]);
     });
 
-    it('is configured for the Hebrew Bible, for speeches only, in place of the Joshua collection', async () => {
+    it('is configured for every book, for speeches only, in place of the Joshua collection', async () => {
         const { GILYON_ADAPTED } = await import('./config');
         const a = GILYON_ADAPTED.find((x) => x.adapter === 'bcv')!;
         expect(a.resource).toBe('speakers');
@@ -357,8 +366,8 @@ describe('the bcv-commons speaker layer (adapter)', () => {
         expect(a.yieldsTo).toBeUndefined();
         const { GILYON_DEFAULTS: d } = await import('./config');
         expect(d.collections.speakers).toBe(false);
-        expect(a.books).toHaveLength(39);
-        expect(a.books).not.toContain('MAT');
+        expect(a.books).toHaveLength(66);
+        expect(a.books).toContain('MAT');
     });
 });
 
