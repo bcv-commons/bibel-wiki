@@ -303,6 +303,9 @@ export function decorateGilyon(root: HTMLElement, data: ChapterAnnotations, ctx:
     for (const item of data.items) {
         // Speeches are shown by their tint and the row of speakers.
         if (inText.has(item) || item.speech) continue;
+        // A translation note on a verse of another chapter, as the Hebrew
+        // counts them: anchor.ts brings it here where the Bible has it here.
+        if (item.kind === 'translation' && item.verse != null && item.chapter !== data.chapter) continue;
         if (item.chapter !== data.chapter || item.verse == null) {
             chapterLevel.push(item);
             continue;

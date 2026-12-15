@@ -8,7 +8,8 @@
  * Without one, or when anything doesn't fit, it stays at its verse; nothing
  * is placed more precisely than its anchor allows:
  *
- *  - Words and Range: the words the source words are linked to;
+ *  - Words and Range (or several, a Composite): the words the source words
+ *    are linked to;
  *  - Point (between two words): after the words its `after` word is linked
  *    to, only for anchoring tiers high and medium;
  *  - Passage, or a word no alignment link reaches: the verse.
@@ -77,6 +78,12 @@ export function placeItem(
     let point = false;
     if (ids.words?.length) positions = positionsOfWords(at.links, ids.words);
     else if (ids.first && ids.last) positions = rangePositions(at.links, ids.first, ids.last);
+    else if (ids.parts) {
+        const all = ids.parts.flatMap((p) =>
+            p.words?.length ? positionsOfWords(at.links, p.words) : p.first && p.last ? rangePositions(at.links, p.first, p.last) : []
+        );
+        positions = [...new Set(all)].sort((a, b) => a - b);
+    }
     else if (ids.after && item.anchoring.tier !== 'low') {
         const place = pointPlace(at.links, ids.after, ids.before);
         if (place != null) {
@@ -311,8 +318,9 @@ export function placeItems(
         const named = localEntity(item);
         const placed = placeItem(named, byKey, data.book);
         if (!placed) return named;
-        // The verse follows the edition's numbering even when no word does.
-        return { ...named, placed, verse: placed.verse };
+        // The verse follows the edition's numbering even when no word does,
+        // and the chapter with it (Hebrew Joel 4 is an English Bible's 3).
+        return { ...named, placed, chapter: data.chapter, verse: placed.verse };
     });
     return { ...data, items: nameBySpeaker(items), aligned: parts.edition.edition };
 }

@@ -24,6 +24,8 @@ export interface RawSelector {
     before?: string;
     check?: Record<string, string>;
     lexemes?: Record<string, string>;
+    /** Composite: several selectors together. */
+    items?: RawSelector[];
 }
 
 export interface RawLink {
@@ -119,8 +121,8 @@ export interface GilyonItem {
     mention?: string | null;
     selectorType: string;
     /** The selector's source word ids: Words' words, Range's first and last,
-     *  Point's after and before. */
-    sourceIds: { words?: string[]; first?: string; last?: string; after?: string; before?: string };
+     *  Point's after and before, a Composite's of each part. */
+    sourceIds: SourceIds;
     /** Where it sits in the translation on screen, when an alignment places
      *  it there (anchor.ts): the verse and the word positions in it (a
      *  Point: the words it follows). */
@@ -138,6 +140,15 @@ export interface GilyonItem {
      *  in that verse, null where the speech runs on from the verse before
      *  or into the next. */
     speechSpans?: SpeechSpan[];
+}
+
+export interface SourceIds {
+    words?: string[];
+    first?: string;
+    last?: string;
+    after?: string;
+    before?: string;
+    parts?: SourceIds[];
 }
 
 export interface SpeechSpan {
@@ -286,11 +297,21 @@ export function kindOf(a: RawAnnotation): GilyonKind {
 const WORDS_LANG: Record<string, string> = { heb: 'hbo', grc: 'grc' };
 
 function wordsOf(sel: RawSelector): string[] {
+    // The parts of a Composite: "one … another".
+    if (sel.type === 'Composite') return (sel.items ?? []).map(wordsOf).filter((w) => w.length).flatMap((w, i) => (i ? ['…', ...w] : w));
     const check = sel.check ?? {};
     const ids = sel.type === 'Range' ? [sel.first, sel.last] : (sel.words ?? []);
     const out = ids.map((id) => (id ? check[id] : undefined)).filter((w): w is string => !!w);
     // A range shows its first and last word: "first … last".
     return sel.type === 'Range' && out.length === 2 ? [out[0], '…', out[1]] : out;
+}
+
+function idsOf(sel: RawSelector): SourceIds {
+    if (sel.type === 'Words') return { words: sel.words ?? [] };
+    if (sel.type === 'Range') return { first: sel.first, last: sel.last };
+    if (sel.type === 'Point') return { after: sel.after, before: sel.before };
+    if (sel.type === 'Composite') return { parts: (sel.items ?? []).map(idsOf) };
+    return {};
 }
 
 function pickLabel(label: Record<string, string> | undefined, lang: string | null): string | null {
@@ -357,14 +378,7 @@ export function toItems(
             entityId: a.links?.find((l) => l.rel === 'denotes' && l.entity?.startsWith('bcv-entity:'))?.entity ?? null,
             mention: typeof a.source?.kind === 'string' ? a.source.kind : null,
             selectorType: sel.type,
-            sourceIds:
-                sel.type === 'Words'
-                    ? { words: sel.words ?? [] }
-                    : sel.type === 'Range'
-                      ? { first: sel.first, last: sel.last }
-                      : sel.type === 'Point'
-                        ? { after: sel.after, before: sel.before }
-                        : {},
+            sourceIds: idsOf(sel),
             anchoring: {
                 status: a.target.anchoring?.status ?? 'authored',
                 tier: a.target.anchoring?.tier,

@@ -1,4 +1,4 @@
-// Vendored from bcv-commons/gilyon adapters/js/aquifer.mjs at 7b43f63d002bc3a11df7661ff887176c8b47bd1e
+// Vendored from bcv-commons/gilyon adapters/js/aquifer.mjs at e21642b0cfa61fba7d2f2e6b600b5560ca15e077
 // (2026-12-15), unchanged. To update: copy the file again and change the commit here.
 
 // Aquifer -> Gilyon, converted where it is read (Node 20+ or a browser, no dependencies).
@@ -21,7 +21,7 @@
 // The module refuses input that is not in the shape it knows (AquiferFormatError) instead of
 // converting it half. When Aquifer changes its format, this file is what changes.
 
-export const VERSION = '0.1';
+export const VERSION = '0.2';
 export const RAW = 'https://raw.githubusercontent.com/BibleAquifer';
 export const HOME = 'https://gilyon.org/adapted/aquifer';   // identifiers only; nothing is served there
 
@@ -217,7 +217,7 @@ export async function convert({ resource, info = RESOURCES[resource], book, cont
     + 'original: the HTML is reduced to the elements a Gilyon body may have; a Scripture reference is a `bible:` link '
     + 'and is repeated in `links`; headings are bold paragraphs; links to other Aquifer resources are plain text; the '
     + 'ACAI entities the source associates with a note (not its key terms) are in `links` as `about`. The source does '
-    + 'not say how its translations were made; `x-reviewLevel` in a body document is the source\'s own review level.';
+    + 'not say how its translations were made (`unstated`); `x-reviewLevel` in a body document is the source\'s own review level.';
 
   const files = new Map(), bytes = new Map(), entries = [];
   const put = async (path, obj) => { const b = serialise(obj); files.set(path, obj); bytes.set(path, b); return sha256(b); };
@@ -253,7 +253,7 @@ export async function convert({ resource, info = RESOURCES[resource], book, cont
       const bdoc = { gilyon: '0.1', id, of: docId,
         meta: { title: `${info.title}: ${place} (${tag(lang)})`, language: tag(lang), ...credit, status: 'draft',
           source: { title: info.title, url: `${sourceUrl}/${lang}` }, 'x-reviewLevel': [...levels].sort().join(', ') },
-        ...(lang === src ? {} : { translationOf: tag(src) }), entries: list };
+        ...(lang === src ? {} : { translationOf: tag(src), translation: { status: 'unstated' } }), entries: list };
       entry.bodies[tag(lang)] = { path, id, entries: list.length, sha256: await put(path, bdoc) };
     }
     entries.push(entry);

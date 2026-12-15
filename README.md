@@ -51,7 +51,8 @@ training). See the [bcv-commons overview](https://github.com/bcv-commons) for th
   `src/lib/gilyon/vendor/aquifer.mjs`). Cross-references for every book
   (OpenBible.info, the five best per verse) are read the same way from the
   Free Use Bible API, in every choice but Reading; the Tyndale Open Study Notes too, off unless chosen in
-  Custom (they are the original of the Aquifer notes).
+  Custom (they are the original of the Aquifer notes). unfoldingWord's
+  Translation Notes (English, for Translator) come from its latest release.
 - **Draft texts**: Tanakh drafts from global-tanakh, each its own entry in
   the language picker. They are shown on a grey background under a warning,
   with the chapter's status, a button to review it on review.bibel.wiki,
@@ -122,6 +123,7 @@ Other data the reader reads in the browser:
 | Notes | `gilyon.org/collections/index.json` and the collections it lists | notes in the text (`src/lib/gilyon/`) |
 | Study notes | `raw.githubusercontent.com/BibleAquifer/AquiferOpenStudyNotes` (`<lang>/json/<NN>.content.json`, one file per book and language) | the Aquifer study notes, converted by Gilyon's adapter |
 | Cross-references, Tyndale study notes | `bible.helloao.org/api/d/open-cross-ref/<BOOK>/<chapter>.json`, `/api/c/tyndale/<BOOK>/<chapter>.json` | converted by Gilyon's adapter (`vendor/helloao.mjs`) |
+| Translation notes | `git.door43.org/unfoldingWord/en_tn` (latest release), with the Hebrew words from `Clear-Bible/macula-hebrew` and the Greek from `bcv-commons/greek-nt-clauses` | converted by Gilyon's adapter (`vendor/unfoldingword.mjs`) |
 | Speakers, hearers, people and places | `huggingface.co/datasets/bcv-commons/hebrew-speaker-layer` (`quotations.tsv`), `addressees` (`data/quotations/<BOOK>.jsonl`), `entity-mentions` (`data/mentions/<BOOK>.jsonl`, `data/entities.jsonl`) | who speaks which words, to whom, and who or what a word refers to, in all 39 Old Testament books (people and places also in the New Testament), converted by Gilyon's adapter (`src/lib/gilyon/vendor/bcv.mjs`) |
 | Names in a language | `huggingface.co/datasets/bcv-commons/lexeme-alignments` (`iso=<iso>/top.json`) | the commonest rendering of a Hebrew or Greek word in a language's Bibles: a speaker's or place's name where the Bible on screen has no alignment for it (`src/lib/gilyon/anchor.ts`) |
 | Draft texts | `raw.githubusercontent.com/global-tanakh/<repo>`: `<BOOK>/<BOOK>_<CCC>.md`, `.align`, `.notes` | draft editions (`src/lib/bw/drafts.ts`) |

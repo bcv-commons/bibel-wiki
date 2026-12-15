@@ -23,7 +23,7 @@ import { parseRef } from './refs';
 
 /** One collection, as the catalogue describes it. */
 export interface CollectionInfo {
-    /** The last part of its address (eng_tn). */
+    /** The last part of its address (eng_tsk). */
     key: string;
     id: string;
     manifest: string;
@@ -172,11 +172,12 @@ export function adaptedCollections(): CollectionInfo[] {
     }));
 }
 
-/** An adapted collection's book (HelloAO: its chapter, a file of its own),
- *  converted, once per visit and language: read(path) gives its files. Null when the publisher has no notes on it. */
+/** An adapted collection's book (HelloAO, unfoldingWord: its chapter),
+ *  converted, once per visit and language: read(path) gives its files. Null
+ *  when the publisher has no notes on it. */
 function adaptedBook(a: AdaptedConfig, book: string, chapter: number, lang: string | null): Promise<((path: string) => unknown) | null> {
     const code = (lang && a.languages[lang]) || null;
-    const url = `adapted:${a.key}/${book}/${a.adapter === 'helloao' ? `${chapter}/` : ''}${code ?? ''}`;
+    const url = `adapted:${a.key}/${book}/${a.adapter === 'helloao' || a.adapter === 'unfoldingword' ? `${chapter}/` : ''}${code ?? ''}`;
     let p = cache.get(url) as Promise<((path: string) => unknown) | null> | undefined;
     if (!p) {
         p = (async () => {
@@ -195,6 +196,12 @@ function adaptedBook(a: AdaptedConfig, book: string, chapter: number, lang: stri
                 if (a.adapter === 'helloao') {
                     const { load } = await import('./vendor/helloao.mjs');
                     const c = await load({ source: a.resource, book, chapters: [chapter], ...(a.top ? { top: a.top } : {}) });
+                    return (path: string) => c.files.get(path) ?? null;
+                }
+                if (a.adapter === 'unfoldingword') {
+                    // (The adapter keeps the book's notes for its other chapters.)
+                    const { load } = await import('./vendor/unfoldingword.mjs');
+                    const c = await load({ dataset: a.resource, book, chapters: [chapter] });
                     return (path: string) => c.files.get(path) ?? null;
                 }
                 const { load } = await import('./vendor/aquifer.mjs');

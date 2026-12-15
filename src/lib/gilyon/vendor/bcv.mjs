@@ -1,4 +1,4 @@
-// Vendored from bcv-commons/gilyon adapters/js/bcv.mjs at 7b43f63d002bc3a11df7661ff887176c8b47bd1e
+// Vendored from bcv-commons/gilyon adapters/js/bcv.mjs at e21642b0cfa61fba7d2f2e6b600b5560ca15e077
 // (2026-12-15), unchanged. To update: copy the file again and change the commit here.
 
 // bcv-commons datasets -> Gilyon, converted where they are read (Node 20+ or a browser, no dependencies).

@@ -9,7 +9,7 @@
  *   setGilyonChoice('study')          a preset, or 'off'
  *   setGilyonChoice('custom')         Custom, starting from what is shown now
  *   setGilyonKind('entity', true)     changes Custom (and switches to it)
- *   setGilyonCollection('eng_tn', false)
+ *   setGilyonCollection('eng_tsk', false)
  *   setGilyonOtherLanguages(true)
  *   resetGilyonPrefs()                back to the default
  *

@@ -153,6 +153,11 @@ describe('placeItem (alignment → words)', async () => {
         expect(placeItem(item({ first: 'o060010010031', last: 'o060010010051' }), byKey, 'JOS')?.positions).toEqual([2, 3, 5]);
     });
 
+    it('a Composite takes the words of all its parts', () => {
+        const parts = [{ first: 'o060010010051', last: 'o060010010061' }, { words: ['o060010010031'] }];
+        expect(placeItem(item({ parts }), byKey, 'JOS')?.positions).toEqual([1, 2, 5]);
+    });
+
     it('a Point goes after its `after` word, never for a low tier', () => {
         expect(placeItem(item({ after: 'o060010010012' }, 'high'), byKey, 'JOS')).toEqual({ verse: 1, positions: [4], point: true });
         // "Moses, servant" is "tjänare Mose" here: after both, not between.
@@ -411,5 +416,30 @@ describe('notes counted in English verses', () => {
         const x = GILYON_ADAPTED.find((a) => a.key === 'openbible_xref')!;
         expect(x).toMatchObject({ adapter: 'helloao', resource: 'cross-references', top: 5, books: null, languages: {} });
         expect(GILYON_DEFAULTS.collections.tyndale_study).toBe(false);
+    });
+});
+
+describe('unfoldingWord’s Translation Notes', () => {
+    it('are read for every book, for translators', async () => {
+        const { GILYON_ADAPTED } = await import('./config');
+        expect(GILYON_ADAPTED.find((a) => a.key === 'uw_tn')).toMatchObject({
+            adapter: 'unfoldingword', resource: 'en_tn', kinds: ['translation'], books: null, languages: { en: 'eng' }
+        });
+    });
+
+    it('a note on words apart keeps them all, at the verse of its fallback', () => {
+        const items = [
+            { type: 'Words', ref: 'JHN 3:1', words: ['n1'], check: { n1: 'Ἦν' } },
+            { type: 'Range', ref: 'JHN 3:1', first: 'n3', last: 'n9', check: { n3: 'ἄνθρωπος', n9: 'αὐτῷ' } }
+        ];
+        const file = {
+            gilyon: '0.1', id: 'x',
+            annotations: [{ id: 'a', category: ['gilyon:note/translation'],
+                target: { text: 'grc', selector: { type: 'Composite', items }, fallback: { type: 'Passage', ref: 'JHN 3:1' } } }]
+        } as unknown as RawAnnotationFile;
+        expect(toItems('uw_tn', file, null, 'en')[0]).toMatchObject({
+            kind: 'translation', chapter: 3, verse: 1, words: ['Ἦν', '…', 'ἄνθρωπος', '…', 'αὐτῷ'],
+            sourceIds: { parts: [{ words: ['n1'] }, { first: 'n3', last: 'n9' }] }
+        });
     });
 });

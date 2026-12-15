@@ -86,6 +86,8 @@ bar = ["de"]
 #              file per chapter. resource = "cross-references" or
 #              "commentary:<id>" (the ids are in vendor/helloao.mjs);
 #              top = at most so many references per verse, the best first.
+#              "unfoldingword": unfoldingWord's Translation Notes
+#              (dataset = "en_tn"), the latest release.
 #   kinds      the kinds it holds; it is not downloaded when none of them is
 #              shown. Left out: downloaded whenever notes are on.
 #   yields_to  a catalogue collection's key: left out for the books that
@@ -160,8 +162,21 @@ attribution = "Tyndale Open Study Notes © Tyndale House Publishers, CC BY-SA 4.
 books = "all"
 languages = { en = "eng" }
 
+# Translation notes, on the Hebrew or Greek words they quote. Not released
+# yet for 1 Chronicles, Isaiah, Jeremiah and Ezekiel: those show up here
+# when they are.
+[adapted.uw_tn]
+adapter = "unfoldingword"
+dataset = "en_tn"
+kinds = ["translation"]
+title = { en = "unfoldingWord Translation Notes" }
+license = "CC-BY-SA-4.0"
+attribution = "The original work by unfoldingWord is available from unfoldingword.org/utn (CC BY-SA 4.0). Converted to Gilyon where it is read, its notes placed on the Hebrew and Greek words by software."
+books = "all"
+languages = { en = "eng" }
+
 # Collections shown or not in every preset, by the collection's key (the
-# last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).
+# last part of its address: https://gilyon.org/collections/eng_tsk → eng_tsk).
 # A collection not listed is shown. Custom can still turn one on.
 [collections]
 # The same notes as aquifer_study.
