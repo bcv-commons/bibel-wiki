@@ -124,7 +124,7 @@ export function loadCatalogue(): Promise<Catalogue> {
         }>(GILYON_CATALOGUE);
         const twoLetter: Record<string, string> = {};
         for (const [two, l] of Object.entries(index?.languages ?? {})) {
-            const three = /([a-z]{3})\.json$/.exec(l.path)?.[1];
+            const three = /(?:^|\/)([a-z]{3})\.json$/.exec(l.path)?.[1];
             if (three) twoLetter[three] = two;
         }
         const slices = await Promise.all(

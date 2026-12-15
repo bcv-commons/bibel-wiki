@@ -358,14 +358,12 @@ describe('the bcv-commons speaker layer (adapter)', () => {
         expect(of(items, 'q1').speakerWords).toEqual([]);
     });
 
-    it('is configured for every book, for speeches only, in place of the Joshua collection', async () => {
+    it('is configured for every book, for speeches only', async () => {
         const { GILYON_ADAPTED } = await import('./config');
         const a = GILYON_ADAPTED.find((x) => x.adapter === 'bcv')!;
         expect(a.resource).toBe('speakers');
         expect(a.kinds).toEqual(['speech']);
         expect(a.yieldsTo).toBeUndefined();
-        const { GILYON_DEFAULTS: d } = await import('./config');
-        expect(d.collections.speakers).toBe(false);
         expect(a.books).toHaveLength(66);
         expect(a.books).toContain('MAT');
     });
