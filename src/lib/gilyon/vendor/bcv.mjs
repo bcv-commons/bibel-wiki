@@ -1,5 +1,5 @@
-// Vendored from bcv-commons/gilyon adapters/js/bcv.mjs at efea3afe25be7d047cf2d3eed4c8c32ca7678b86
-// (2026-12-14), unchanged. To update: copy the file again and change the commit here.
+// Vendored from bcv-commons/gilyon adapters/js/bcv.mjs at 7b43f63d002bc3a11df7661ff887176c8b47bd1e
+// (2026-12-15), unchanged. To update: copy the file again and change the commit here.
 
 // bcv-commons datasets -> Gilyon, converted where they are read (Node 20+ or a browser, no dependencies).
 //
@@ -22,8 +22,12 @@
 //                                                   book (the speech's last word); entity-mentions data/entities.jsonl
 //                                                   (lemmas, and which entities have a name), optional
 //   entities    who or what a word refers to        entity-mentions data/mentions/<BOOK>.jsonl, data/entities.jsonl
+//   facts       facts about passages: voice, force, passage-facts data/<BOOK>.jsonl (CC BY-SA 4.0) and sources.tsv
+//               sections, forms, notes ...
+//   facts-cc-by the same, only the facts of sources passage-facts data-cc-by/<BOOK>.jsonl (CC BY 4.0) and sources.tsv
+//               that are not share-alike
 //
-// All three cover the Hebrew Bible and the Greek New Testament.
+// All cover the Hebrew Bible and the Greek New Testament.
 //
 // A file is fetched once per fetcher and kept in memory: entities.jsonl, which every book reads, and the
 // files of the last books read (a book's speeches are read by both speakers and addressees). clearCache()
@@ -48,7 +52,7 @@
 //
 // The module refuses input that is not in the shape it knows (BcvFormatError).
 
-export const VERSION = '0.5';
+export const VERSION = '0.6';
 export const HF = 'https://huggingface.co/datasets/bcv-commons';
 export const HOME = 'https://gilyon.org/adapted/bcv';      // identifiers only; nothing is served there
 
@@ -98,6 +102,12 @@ export const FILES = {
     columns: ['entity', 'type', 'lemmas'] },
   mentions: { repository: 'entity-mentions', path: 'data/mentions/{BOOK}.jsonl', kind: 'jsonl',
     columns: ['key', 'lang', 'entity', 'kind', 'route', 'agree'] },
+  facts: { repository: 'passage-facts', path: 'data/{BOOK}.jsonl', kind: 'jsonl',
+    columns: ['id', 'kind', 'value', 'first', 'last', 'ref', 'basis', 'precision', 'src', 'lic'] },
+  factsCcBy: { repository: 'passage-facts', path: 'data-cc-by/{BOOK}.jsonl', kind: 'jsonl',
+    columns: ['id', 'kind', 'value', 'first', 'last', 'ref', 'basis', 'precision', 'src', 'lic'] },
+  sources: { repository: 'passage-facts', path: 'sources.tsv', kind: 'tsv', shared: true,
+    columns: ['src', 'name', 'licence', 'attribution'] },
 };
 
 const pick = (v, lang) => (typeof v === 'string' ? v : v[lang]);
@@ -136,6 +146,16 @@ export const DATASETS = {
       + 'Entity Data (Mission Mutual, CC BY-SA 4.0, github.com/BibleAquifer/ACAI) and the bcv-commons speaker layers. The '
       + `last word of each speech from the ${SPEECHES[lang]} Lemmas of entities from Entity mentions, bcv-commons, `
       + `${HF}/entity-mentions.`,
+  },
+  facts: {
+    title: 'Passage facts', repository: 'passage-facts', needs: ['facts', 'sources'], optional: [], license: 'CC-BY-SA-4.0',
+    attribution: () => `Passage Facts, bcv-commons, CC BY-SA 4.0, ${HF}/passage-facts.`,
+  },
+  'facts-cc-by': {
+    title: 'Passage facts (CC BY)', repository: 'passage-facts', needs: ['factsCcBy', 'sources'], optional: [],
+    license: 'CC-BY-4.0',
+    attribution: () => `Passage Facts, the facts of sources that are not share-alike (data-cc-by), bcv-commons, CC BY 4.0, `
+      + `${HF}/passage-facts.`,
   },
   entities: {
     title: 'Entity mentions', repository: 'entity-mentions', needs: ['mentions', 'entities'], optional: [],
@@ -431,7 +451,121 @@ function entityMentions({ book, c, home, files }) {
   return { out, report, description };
 }
 
-const BUILD = { speakers, addressees, entities: entityMentions };
+/** passage-facts sources whose words were found from a translation: their facts are `derived`. */
+const FROM_A_TRANSLATION = new Set(['clear', 'layer', 'tn', 'ult', 'bsb']);
+/** Members of a fact this module turns into something else (target, links, categories, identifiers). */
+const HANDLED = new Set(['id', 'kind', 'value', 'first', 'last', 'ref', 'basis', 'precision', 'src', 'lic', 'of', 'verb',
+  'tn_id', 'after', 'lines', 'to_first', 'to_last', 'from_facts']);
+const camel = (k) => k.replace(/_([a-z])/g, (_, x) => x.toUpperCase());
+
+/** The book of a word key, with its words' tools (a cross reference may point into another book). */
+function bookOf(key) {
+  const n = Number(key.slice(0, 2));
+  return n <= OT.length && key.length === 12 ? OT[n - 1] : n >= 40 && key.length === 11 ? NT[n - 40] : null;
+}
+
+function passageFacts({ book, c, home, files }) {
+  const method = `${HF}/passage-facts`;
+  const w = words(book, c);
+  const rows = files.facts || files.factsCcBy;
+  const report = { annotations: 0, unresolved: 0, kinds: {}, notes: 0 };
+  const word = (v) => (typeof v === 'string' && c.key.test(v) ? c.p + v : Array.isArray(v) ? v.map(word) : v);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  // The source's identifiers of Hebrew facts are running numbers that move between builds: make stable ones from
+  // the kind, the code, the first word and the sources (facts alike in all four are numbered in file order).
+  const ids = new Map(), seen = new Map();
+  for (const r of rows) {
+    if (r.kind === 'quote') continue;
+    const base = `${r.kind === 'frame' ? 'frame' : `${r.kind}.${r.value}`}.${c.p}${r.first}.${r.src.join('+')}`;
+    seen.set(base, (seen.get(base) || 0) + 1);
+    ids.set(r.id, `${home}/a/${base}${seen.get(base) > 1 ? '.' + seen.get(base) : ''}`);
+  }
+  const speech = (q) => (q.startsWith('n') ? `${HOME}/greek-nt-clause-layout/a/${q.slice(1)}` : `${HOME}/hebrew-speaker-layer/a/${q}`);
+  const about = (id) => { const r = byId.get(id); return !r ? null : r.kind === 'quote' ? speech(r.quote) : ids.get(id) || null; };
+  const out = [], used = new Set();
+  for (const r of rows) {
+    if (r.kind === 'quote') continue;                    // the speeches are in the speakers collection
+    const derived = r.src.some((s) => FROM_A_TRANSLATION.has(s));
+    const anchoring = derived ? { status: 'derived', method } : { status: 'authored' };
+    const category = [r.kind === 'frame' ? 'pf:frame' : `pf:${r.kind}/${r.value}`];
+    let target;
+    if (r.precision === 'p.verse') {
+      target = { text: c.text, selector: { type: 'Passage', ref: r.ref } };
+    } else if (r.kind === 'section') {                   // a break stands after a word
+      target = w.inBook([r.after])
+        ? { text: c.text, selector: { type: 'Point', ref: reference(book, r.after), after: c.p + r.after }, anchoring }
+        : null;
+    } else if (w.inBook([r.first, r.last]) && r.first <= r.last) {
+      const selector = r.first === r.last ? { type: 'Words', ref: reference(book, r.first), words: [c.p + r.first] }
+        : { type: 'Range', ref: reference(book, r.first, r.last), first: c.p + r.first, last: c.p + r.last };
+      target = { text: c.text, selector, anchoring };
+    }
+    if (!target) {
+      report.unresolved += 1;
+      target = { text: c.text, selector: { type: 'Passage', ref: r.ref }, anchoring: { status: 'unresolved', detail: 'UNKNOWN_WORD' } };
+    }
+    const ann = { id: ids.get(r.id), motivation: 'classifying', category, target };
+    const links = [];
+    for (const id of [r.of, r.verb]) {
+      const url = id && about(id);
+      if (url) links.push({ rel: 'about', url });
+    }
+    if (r.to_first && r.to_last && bookOf(r.to_first) && bookOf(r.to_first) === bookOf(r.to_last)) {
+      const other = bookOf(r.to_first), oc = corpus(other);
+      links.push({ rel: 'related', target: { text: oc.text, selector: { type: 'Range', ref: reference(other, r.to_first, r.to_last),
+        first: oc.p + r.to_first, last: oc.p + r.to_last }, anchoring: { status: 'authored' } } });
+    }
+    const src = { basis: r.basis, sources: r.src, licence: r.lic };
+    if (r.kind === 'frame') src.lemma = nfc(r.value);
+    if (r.kind === 'note') {
+      category.push('uw:' + r.value.split('.').slice(1).join('.'));
+      src.noteId = r.tn_id;
+      report.notes += 1;
+    }
+    if (r.lines) src.lines = r.lines.length;
+    if (r.from_facts) src.fromFacts = r.from_facts.map((id) => about(id) || id);
+    for (const [k, v] of Object.entries(r)) if (!HANDLED.has(k)) src[camel(k)] = word(v);
+    if (r.value === 'fm.tx.refrain' && Array.isArray(r.occurrences) && r.occurrences.length
+      && r.occurrences.every(([a, b]) => w.inBook([a, b]) && a <= b) && target.selector.type !== 'Passage') {
+      category.unshift('gilyon:structure/refrain');
+      const units = r.occurrences.map(([a, b], i) => ({ id: String(i + 1), label: String(i + 1),
+        selector: a === b ? { type: 'Words', ref: reference(book, a), words: [c.p + a] }
+          : { type: 'Range', ref: reference(book, a, b), first: c.p + a, last: c.p + b } }));
+      ann.structure = { units, relations: [{ type: 'repeats', units: units.map((u) => u.id) }] };
+      delete src.occurrences;
+    }
+    if (links.length) ann.links = links;
+    if (r.lic === 'CC BY 4.0' && files.facts) ann.license = 'CC-BY-4.0';
+    ann.source = src;
+    for (const s of r.src) used.add(s);
+    out.push({ first: r.kind === 'section' ? r.after : r.first, annotation: ann });
+    report.kinds[r.kind] = (report.kinds[r.kind] || 0) + 1;
+    report.annotations += 1;
+  }
+  const credits = (files.sources || []).filter((s) => used.has(s.src) && s.attribution).map((s) => s.attribution);
+  const subset = files.facts ? '' : ' (only the facts of sources that are not share-alike: `data-cc-by/`)';
+  const description = `Facts about the passages of ${NAMES[book]}: the bcv-commons Passage Facts dataset${subset}, converted `
+    + 'to Gilyon where it is read; this collection is not stored or published by anyone. Each annotation is one fact of '
+    + `the source, on the ${c.script} words the source ties it to, and its content is its category: \`pf:<kind>/<code>\`, `
+    + 'the source\'s own kind and code, explained in the source\'s table `codes.tsv`. Kinds: `voice` (the narrator\'s '
+    + 'words), `frame` (the verb that introduces a speech; its lemma in `source.lemma`), `domain` (that verb\'s meaning '
+    + 'domain), `delivery`, `force` (a command, prohibition, wish or question, by the grammar; `source.at` names the words '
+    + 'read), `addressee`, `section` (a paragraph mark, as a position after a word), `form` (a song or list layout, '
+    + 'printed or translated poetry lines, a line that comes back), `mood`, `link` (a passage a commentary cites, linked '
+    + 'as `related`), `cue`, `note` (a place where an unfoldingWord Translation Note speaks of speech, address or poetry; '
+    + 'the article is also a `uw:` category, the note\'s identifier is `source.noteId`). A fact about a speech links to '
+    + 'that speech in the speakers collection of this adapter (`about`), and a fact about an introducing verb to the '
+    + '`frame` annotation. A line that comes back in its chapter is a structure of category `gilyon:structure/refrain`. '
+    + '`source.basis`, `source.sources`, `source.licence` and the other members of `source` are the source\'s own (word '
+    + `keys with the ${c.p === 'o' ? '`o`' : '`n`'} prefix)${files.facts ? '; an annotation whose fact is CC BY 4.0 says so in `license`' : ''}. `
+    + 'Anchoring is `authored` where the fact is stated on the original text itself, `derived` where its words were found '
+    + 'from a translation. Changes from the original: the `quote` facts are left out (the speakers collection holds '
+    + 'them); identifiers are made from the kind, the code, the first word and the sources, because the source\'s are '
+    + 'running numbers; the printed lines of a layout are counted, not listed.';
+  return { out, report, description, credits };
+}
+
+const BUILD = { speakers, addressees, entities: entityMentions, facts: passageFacts, 'facts-cc-by': passageFacts };
 
 function lastChapter(ref) {
   const [start, end = ''] = ref.split(' ')[1].split('-');
@@ -466,15 +600,18 @@ export async function convert({ dataset, book, files = {}, text = null, revision
   }
 
   const repository = pick(info.repository, c.lang);
-  const home = `${HOME}/${repository}`, root = `${home}/${book}`, low = book.toLowerCase();
-  const { out, report, description: what } = BUILD[dataset]({ book, c, home, files: rows, repository });
+  const home = `${HOME}/${repository}`, low = book.toLowerCase();
+  const root = dataset === 'facts-cc-by' ? `${home}/cc-by/${book}` : `${home}/${book}`;
+  const { out, report, description: what, credits = [] } = BUILD[dataset]({ book, c, home, files: rows, repository });
   const read = [...new Set([...info.needs, ...info.optional].filter((n) => rows[n]).map((n) => where(n, book).repository))];
   const sources = read.map((repo) => `${HF}/${repo}/tree/${revisions[repo] || 'main'}`);
   const description = `${what} Read from ${sources.join(', ')}.`;
   const credit = { license: info.license,
-    attribution: `${info.attribution(c.lang)} Converted to Gilyon where it is read, by the bcv-commons adapter ${VERSION}; `
+    attribution: `${info.attribution(c.lang)}${credits.length ? ` Sources of the facts used here: ${credits.join('; ')}.` : ''} Converted to Gilyon where it is read, by the bcv-commons adapter ${VERSION}; `
       + 'changes are listed in the description.' };
-  const baseTexts = { [c.text]: TEXTS[c.text] };
+  const used = new Set([c.text]);                         // the texts the targets and links are on (the same in every file)
+  for (const { annotation: a } of out) for (const t of [a.target, ...(a.links || []).map((l) => l.target)]) if (t?.text) used.add(t.text);
+  const declared = Object.fromEntries([...used].sort().map((t) => [t, TEXTS[t]]));
 
   const chapters = new Map();
   for (const x of out) {
@@ -491,16 +628,16 @@ export async function convert({ dataset, book, files = {}, text = null, revision
     const lastC = Math.max(...list.map((a) => lastChapter(a.target.selector.ref)));
     const ref = lastC > chapter ? `${book} ${chapter}-${lastC}` : `${book} ${chapter}`;
     const docId = `${root}/${stem}.gilyon.json`;
-    const doc = { gilyon: '0.1', conformsTo: 1, id: docId, bodies: 'separate',
+    const doc = { gilyon: '0.1', conformsTo: list.some((a) => a.structure) ? 2 : 1, id: docId, bodies: 'separate',
       meta: { title: `${info.title} in ${book} ${chapter}`, description, ...credit, status: 'draft',
         source: { title: `bcv-commons/${repository}`, url: sources[0] },
         generator: { name: 'adapters/js/bcv.mjs (bcv-commons/gilyon)', type: 'Software', version: VERSION } },
-      texts: baseTexts, annotations: list };
+      texts: declared, annotations: list };
     entries.push({ path: `${stem}.gilyon.json`, id: docId, books: [book], ref, annotations: list.length,
       sha256: await put(`${stem}.gilyon.json`, doc) });
   }
   const manifest = { gilyon: '0.1', id: root, title: { en: `${info.title} in ${NAMES[book]}` }, description, ...credit,
-    texts: baseTexts, files: entries };
+    texts: declared, files: entries };
   await put('manifest.json', manifest);
   return { id: root, manifestUrl: `${root}/manifest.json`, manifest, files: result, bytes, report };
 }

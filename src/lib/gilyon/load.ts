@@ -12,7 +12,8 @@
  * Collections listed under [adapted] in the config are not in the
  * catalogue: their publisher keeps them in a format of its own, and an
  * adapter of bcv-commons/gilyon (vendor/) reads a whole book of them (or,
- * for a bcv-commons dataset, its one file) and converts it in the browser. They are then read like the others, from
+ * for a bcv-commons dataset, its one file; from HelloAO, the chapter) and
+ * converts it in the browser. They are then read like the others, from
  * memory.
  */
 
@@ -171,11 +172,11 @@ export function adaptedCollections(): CollectionInfo[] {
     }));
 }
 
-/** An adapted collection's book, converted, once per visit and language:
- *  read(path) gives its files. Null when the publisher has no notes on it. */
-function adaptedBook(a: AdaptedConfig, book: string, lang: string | null): Promise<((path: string) => unknown) | null> {
+/** An adapted collection's book (HelloAO: its chapter, a file of its own),
+ *  converted, once per visit and language: read(path) gives its files. Null when the publisher has no notes on it. */
+function adaptedBook(a: AdaptedConfig, book: string, chapter: number, lang: string | null): Promise<((path: string) => unknown) | null> {
     const code = (lang && a.languages[lang]) || null;
-    const url = `adapted:${a.key}/${book}/${code ?? ''}`;
+    const url = `adapted:${a.key}/${book}/${a.adapter === 'helloao' ? `${chapter}/` : ''}${code ?? ''}`;
     let p = cache.get(url) as Promise<((path: string) => unknown) | null> | undefined;
     if (!p) {
         p = (async () => {
@@ -191,13 +192,18 @@ function adaptedBook(a: AdaptedConfig, book: string, lang: string | null): Promi
                     });
                     return (path: string) => c.files.get(path) ?? null;
                 }
+                if (a.adapter === 'helloao') {
+                    const { load } = await import('./vendor/helloao.mjs');
+                    const c = await load({ source: a.resource, book, chapters: [chapter], ...(a.top ? { top: a.top } : {}) });
+                    return (path: string) => c.files.get(path) ?? null;
+                }
                 const { load } = await import('./vendor/aquifer.mjs');
                 const c = await load({ resource: a.resource, book, languages: code ? [code] : [] });
                 return (path: string) => c.files.get(path) ?? null;
             } catch (e) {
                 console.warn(`[gilyon] ${a.key} ${book}: not read`, e);
-                // A dataset not reached is tried again at the next chapter.
-                if (a.adapter === 'bcv') cache.delete(url);
+                // A dataset or chapter not reached is tried again next time.
+                if (a.adapter !== 'aquifer') cache.delete(url);
                 return null;
             }
         })();
@@ -274,6 +280,7 @@ export async function loadChapterAnnotations(
                 ? await adaptedBook(
                       c.adapted,
                       book,
+                      chapter,
                       (lang && c.languages.includes(lang) && lang) || near.find((l) => c.languages.includes(l)) || null
                   )
                 : null;

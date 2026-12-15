@@ -1,5 +1,5 @@
-// Vendored from bcv-commons/gilyon adapters/js/aquifer.mjs at ea23bcdde0f089d363edb38cb0add2b126c6f92d
-// (2026-12-12), unchanged. To update: copy the file again and change the commit here.
+// Vendored from bcv-commons/gilyon adapters/js/aquifer.mjs at 7b43f63d002bc3a11df7661ff887176c8b47bd1e
+// (2026-12-15), unchanged. To update: copy the file again and change the commit here.
 
 // Aquifer -> Gilyon, converted where it is read (Node 20+ or a browser, no dependencies).
 //

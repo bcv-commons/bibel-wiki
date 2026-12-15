@@ -38,6 +38,7 @@ interface RawAdapted {
     revisions?: Record<string, string>;
     kinds?: string[];
     yields_to?: string;
+    top?: number;
     title?: Record<string, string>;
     license?: string;
     attribution?: string;
@@ -49,13 +50,18 @@ interface RawAdapted {
 export interface AdaptedConfig {
     key: string;
     /** aquifer: Bible Aquifer's notes, a file per book and language. bcv: a
-     *  bcv-commons dataset of the Hebrew Bible and the Greek New Testament. */
-    adapter: 'aquifer' | 'bcv';
-    /** The publisher's resource (aquifer) or dataset (bcv). */
+     *  bcv-commons dataset of the Hebrew Bible and the Greek New Testament.
+     *  helloao: the Free Use Bible API's cross-references and commentaries,
+     *  a file per chapter. */
+    adapter: 'aquifer' | 'bcv' | 'helloao';
+    /** The publisher's resource (aquifer, helloao) or dataset (bcv). */
     resource: string;
     /** Revisions read, when pinned (bcv), by dataset repository; else the
      *  latest. */
     revisions?: Record<string, string>;
+    /** Cross-references (helloao): at most so many per verse, the best
+     *  first. */
+    top?: number;
     /** The kinds it holds, when known: it is not fetched when none of them
      *  is shown. */
     kinds: GilyonKind[] | null;
@@ -89,15 +95,16 @@ const HEBREW_BIBLE = (
 export const GREEK_NT = 'MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ');
 
 export const GILYON_ADAPTED: AdaptedConfig[] = Object.entries(cfg.adapted ?? {})
-    .filter(([, a]) => (a.adapter === 'aquifer' && a.resource) || (a.adapter === 'bcv' && a.dataset))
+    .filter(([, a]) => ((a.adapter === 'aquifer' || a.adapter === 'helloao') && a.resource) || (a.adapter === 'bcv' && a.dataset))
     .map(([key, a]) => {
         const all = a.books === 'all' || !a.books;
         const covered = [...HEBREW_BIBLE, ...GREEK_NT];
         return {
             key,
-            adapter: a.adapter as 'aquifer' | 'bcv',
+            adapter: a.adapter as AdaptedConfig['adapter'],
             resource: (a.adapter === 'bcv' ? a.dataset : a.resource)!,
             revisions: a.revisions,
+            top: a.top,
             kinds: a.kinds ? GILYON_KINDS.filter((k) => a.kinds!.includes(k)) : null,
             yieldsTo: a.yields_to,
             title: a.title ?? { en: key },

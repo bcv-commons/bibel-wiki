@@ -36,10 +36,11 @@ preset = "reading"
 # two-letter code (English notes beside a Spanish Bible). Presets are offered
 # in this order; add or change them freely.
 
+# Reading is kept calm: cross-references would put a mark on nearly every verse.
 [presets.reading]
-kinds = ["intro", "crossref"]
+kinds = ["intro"]
 
-# Reading, and who is speaking: each speech tinted by its speaker, with the
+# Cross-references, and who is speaking: each speech tinted by its speaker, with the
 # row of the chapter's speakers above the text.
 [presets.voices]
 kinds = ["intro", "crossref", "speech"]
@@ -81,6 +82,10 @@ bar = ["de"]
 #              for all 66 books;
 #              revisions = { "hebrew-speaker-layer" = "<commit>" } pins
 #              what is read, by repository (default: the latest).
+#              "helloao": the Free Use Bible API (bible.helloao.org), one
+#              file per chapter. resource = "cross-references" or
+#              "commentary:<id>" (the ids are in vendor/helloao.mjs);
+#              top = at most so many references per verse, the best first.
 #   kinds      the kinds it holds; it is not downloaded when none of them is
 #              shown. Left out: downloaded whenever notes are on.
 #   yields_to  a catalogue collection's key: left out for the books that
@@ -132,6 +137,30 @@ license = "CC-BY-SA-4.0"
 attribution = "Entity Mentions, bcv-commons, CC BY-SA 4.0, https://huggingface.co/datasets/bcv-commons/entity-mentions. Built from ACAI Biblical Entity Data © Mission Mutual / BiblioNexus (CC BY-SA 4.0) and MACULA Hebrew (Clear Bible / Biblica, CC BY 4.0)"
 books = "all"
 
+# Cross-references for every book, best first by OpenBible.info's votes. They
+# have no wording, so every Bible gets them.
+[adapted.openbible_xref]
+adapter = "helloao"
+resource = "cross-references"
+top = 5
+kinds = ["crossref"]
+title = { en = "Cross-references (OpenBible.info)" }
+license = "CC-BY-4.0"
+attribution = "Cross references: OpenBible.info (www.openbible.info/labs/cross-references/), CC BY 4.0; served by the Free Use Bible API (bible.helloao.org, AO Lab)"
+books = "all"
+
+# The original of the Aquifer study notes above, in English only: the same
+# notes, a little differently worded. Off below; Custom can turn it on.
+[adapted.tyndale_study]
+adapter = "helloao"
+resource = "commentary:tyndale"
+kinds = ["note"]
+title = { en = "Tyndale Open Study Notes" }
+license = "CC-BY-SA-4.0"
+attribution = "Tyndale Open Study Notes © Tyndale House Publishers, CC BY-SA 4.0; served by the Free Use Bible API (bible.helloao.org, AO Lab)"
+books = "all"
+languages = { en = "eng" }
+
 # Collections shown or not in every preset, by the collection's key (the
 # last part of its address: https://gilyon.org/collections/eng_tn → eng_tn).
 # A collection not listed is shown. Custom can still turn one on.
@@ -141,4 +170,6 @@ books = "all"
 speakers = false
 addressees = false
 entity_mentions = false
+# The same notes as aquifer_study.
+tyndale_study = false
 # eng_tsk = false

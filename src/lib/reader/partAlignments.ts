@@ -260,6 +260,10 @@ function verseMapFile(name: string): Promise<Record<string, string> | null> {
 
 // ── One chapter ─────────────────────────────────────────────────────────────
 
+/** Source verse key → the verse in English Bibles' numbering, where they
+ *  differ ("PSA 3:2" → "PSA 3:1"). */
+export const englishVerseMap = () => verseMapFile('_versification_eng.json');
+
 /** Target word positions of a span: `5`, `5-7`, `5,9`, `1,4-5`, an ordered
  *  list `L3,1,2`; `_`, `!` and `~` give none. */
 export function decodeSpan(span: string): number[] {

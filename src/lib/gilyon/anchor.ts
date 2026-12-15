@@ -13,13 +13,14 @@
  *    to, only for anchoring tiers high and medium;
  *  - Passage, or a word no alignment link reaches: the verse.
  *
- * The verse itself also follows the edition's verse map: Gilyon's verse
+ * The verse itself also follows the edition's verse map: an anchor's verse
  * numbers are the Hebrew/Greek text's, which the translation can number
- * differently.
+ * differently. A note tied to verses only may count them as English Bibles
+ * do (`english`): it goes by way of the source verse.
  */
 
 import type { ChapterVerse } from '../sofria';
-import { getChapterParts, partsIndex, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
+import { englishVerseMap, getChapterParts, partsIndex, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
 import { loadCatalogue, type ChapterAnnotations } from './load';
 import { GILYON_NEAR_LANGUAGES, GREEK_NT } from './config';
 import { draftFor, fetchDraftWordLinks, isPublishedChapter } from '../bw/drafts';
@@ -84,6 +85,36 @@ export function placeItem(
         }
     }
     return { verse: at.verse, positions, point };
+}
+
+/** Verses as English Bibles count them → the source verse, where the two
+ *  differ, from the map of the other direction. A psalm's title has no
+ *  number there. */
+export function fromEnglish(map: Record<string, string>): (key: string) => string | null {
+    const back = new Map<string, string>();
+    for (const [source, english] of Object.entries(map)) if (!back.has(english)) back.set(english, source);
+    // (A key the map moves elsewhere is not itself the English verse.)
+    return (key) => back.get(key) ?? (key in map ? null : key);
+}
+
+/** An item counted in English verses, at the verse the Bible on screen has
+ *  for it; null when that verse is in another chapter here. Left as it is
+ *  when the alignment doesn't know the verse. */
+export function placeEnglish(
+    item: GilyonItem,
+    byKey: Map<string, { verse: number }>,
+    book: string,
+    source: (key: string) => string | null
+): GilyonItem | null {
+    if (item.verse == null || item.chapter == null) return item;
+    const key = `${book} ${item.chapter}:${item.verse}`;
+    const from = source(key);
+    const at = from ? byKey.get(from) : undefined;
+    if (!at) return from === key || !from ? item : null;
+    const shift = at.verse - item.verse;
+    if (!shift) return item;
+    const m = /^(\d+)-(\d+)$/.exec(item.verseSpan ?? '');
+    return { ...item, verse: at.verse, verseSpan: m ? `${+m[1] + shift}-${+m[2] + shift}` : item.verseSpan };
 }
 
 /** Verse of a source word id ("o060010020011" → 2), when in `chapter`. */
@@ -238,8 +269,14 @@ function localNames(s: SpeechInfo, render: (ids: string[]) => string | null, dat
 
 /** The chapter's items with their places in the translation, where an
  *  alignment gives them. The input is left as it was. `texts`: the verse
- *  texts the alignment was checked on, by verse, for names in its words. */
-export function placeItems(data: ChapterAnnotations, parts: ChapterParts, texts?: Map<number, string>): ChapterAnnotations {
+ *  texts the alignment was checked on, by verse, for names in its words.
+ *  `english`: the source verse of a verse counted as in English Bibles. */
+export function placeItems(
+    data: ChapterAnnotations,
+    parts: ChapterParts,
+    texts?: Map<number, string>,
+    english?: (key: string) => string | null
+): ChapterAnnotations {
     // Hebrew/Greek verse key → the edition's verse and its links.
     const byKey = new Map<string, { verse: number; links: PartsVerseLinks }>();
     for (const [verse, list] of parts.verses) for (const links of list) byKey.set(links.key, { verse, links });
@@ -260,8 +297,9 @@ export function placeItems(data: ChapterAnnotations, parts: ChapterParts, texts?
         const name = entityNames.get(item.entityId);
         return name ? { ...item, label: name, labelHbo: false } : item;
     };
-    const items = data.items.map((item) => {
+    const items = data.items.flatMap((item): GilyonItem | GilyonItem[] => {
         if (parts.edition.index !== '_index') return item;
+        if (item.english) return english ? (placeEnglish(item, byKey, data.book, english) ?? []) : item;
         // A speech is tinted, not marked word by word; its speaker and hearer
         // are named in the Bible's own words where it can be done.
         if (item.speech?.role === 'quotation') {
@@ -325,7 +363,8 @@ export async function anchorAnnotations(
     // The verse texts (a verse set as poetry is in parts: joined).
     const texts = new Map<number, string>();
     for (const v of verses) if (v.num != null) texts.set(v.num, texts.has(v.num) ? `${texts.get(v.num)} ${v.text}` : v.text);
-    return glossNames(placeItems(data, parts, texts), language);
+    const map = data.items.some((i) => i.english) ? await englishVerseMap().catch(() => null) : null;
+    return glossNames(placeItems(data, parts, texts, map ? fromEnglish(map) : undefined), language);
 }
 
 // ── Names from the language's Bibles ────────────────────────────────────────

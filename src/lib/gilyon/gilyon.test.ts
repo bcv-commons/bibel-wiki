@@ -390,3 +390,28 @@ describe('names from the language’s Bibles', () => {
         expect(glossOf(['o999'], lexemeOf, glosses, 'hbo:')).toBeNull();
     });
 });
+
+describe('notes counted in English verses', () => {
+    const map = { 'PSA 3:1': 'PSA 3:title', 'PSA 3:2': 'PSA 3:1', 'PSA 3:3': 'PSA 3:2', 'JOL 3:1': 'JOL 2:28', 'JOL 4:1': 'JOL 3:1' };
+    const item = (chapter: number, verse: number, verseSpan: string | null = null) => ({ chapter, verse, verseSpan }) as unknown as GilyonItem;
+
+    it('stay at their verse in an English Bible, and move with a Bible that numbers as the Hebrew', async () => {
+        const { fromEnglish, placeEnglish } = await import('./anchor');
+        const source = fromEnglish(map);
+        const english = new Map([['PSA 3:2', { verse: 1 }], ['PSA 3:3', { verse: 2 }]]);
+        const hebrew = new Map([['PSA 3:1', { verse: 1 }], ['PSA 3:2', { verse: 2 }], ['PSA 3:3', { verse: 3 }]]);
+        expect(placeEnglish(item(3, 1), english, 'PSA', source)?.verse).toBe(1);
+        expect(placeEnglish(item(3, 1, '1-2'), hebrew, 'PSA', source)).toMatchObject({ verse: 2, verseSpan: '2-3' });
+        // English Joel 3:1 is in chapter 4 there: not shown at its 3:1.
+        expect(placeEnglish(item(3, 1), new Map([['JOL 3:1', { verse: 1 }]]), 'JOL', source)).toBeNull();
+        // A verse the alignment doesn't have: as it was.
+        expect(placeEnglish(item(1, 5), new Map(), 'GEN', source)?.verse).toBe(5);
+    });
+
+    it('cross-references are read for every book and language, Tyndale only when chosen', async () => {
+        const { GILYON_ADAPTED, GILYON_DEFAULTS } = await import('./config');
+        const x = GILYON_ADAPTED.find((a) => a.key === 'openbible_xref')!;
+        expect(x).toMatchObject({ adapter: 'helloao', resource: 'cross-references', top: 5, books: null, languages: {} });
+        expect(GILYON_DEFAULTS.collections.tyndale_study).toBe(false);
+    });
+});

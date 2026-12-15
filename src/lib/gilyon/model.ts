@@ -91,6 +91,9 @@ export interface GilyonItem {
      *  book as a whole. */
     chapter: number | null;
     verse: number | null;
+    /** Its reference counts verses as English Bibles do (a note tied to
+     *  verses, not to Hebrew or Greek words), not as the original texts. */
+    english?: boolean;
     /** The verse label ("2-9"), when the item spans verses. */
     verseSpan: string | null;
     /** The original-language words it is about, in order (from `check`). */
@@ -341,6 +344,7 @@ export function toItems(
             ref,
             chapter: r.chapter,
             verse: r.verse,
+            ...(file.texts?.[a.target.text ?? '']?.versification === 'eng' ? { english: true } : {}),
             verseSpan: span,
             words: wordsOf(sel),
             wordsLang: WORDS_LANG[a.target.text ?? ''] ?? null,
