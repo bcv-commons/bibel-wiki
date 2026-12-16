@@ -19,3 +19,12 @@ export function load(opts: {
     top?: number;
     fetcher?: typeof fetch;
 }): Promise<HelloaoCollection>;
+export function lexicon(opts: { lexemes: string[]; hebrewDefinitions?: boolean; fetcher?: typeof fetch }): Promise<{
+    annotations: Array<{
+        id: string;
+        source: { entry: string; url: string; senses: Array<{ id: string; lemma: string; transliteration: string | null; gloss: string }> };
+    }>;
+    license: string;
+    attribution: string;
+    report: { annotations: number; noEntry: string[]; missing: string[] };
+}>;

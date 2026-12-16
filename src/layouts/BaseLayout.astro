@@ -749,8 +749,8 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
         $playerCardInfo.subscribe(({ title, imageUrl }) => {
           if ($playerMediaKind.get() === "video" && !isYouTubeVideoActive()) {
             syncMiniPlayerVideo()
-          } else if ($audioKind.get() === "reader") {
-            // Reader audio has no picture: the chapter's name.
+          } else if ($audioKind.get() !== "story") {
+            // The reader's audio, spoken or sung: the chapter's name.
             const label = document.createElement("div")
             label.className = "listen-player-label"
             label.textContent = title
@@ -796,7 +796,7 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
         // page) the mini player opens the focus panel; anywhere else it leads
         // back to the story that is playing.
         playerEl.addEventListener("click", () => {
-          if ($playerMediaKind.get() !== "video" && $audioKind.get() === "reader") {
+          if ($playerMediaKind.get() !== "video" && $audioKind.get() !== "story") {
             // The reader's audio: to the chapter that is playing.
             const href = $audioPageHref.get()
             if (href && window.location.pathname !== href) navigate(href)

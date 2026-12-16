@@ -21,11 +21,22 @@
  */
 
 import type { ChapterVerse } from '../sofria';
-import { englishVerseMap, getChapterParts, partsIndex, positionsOfWords, type ChapterParts, type PartsVerseLinks } from '../reader/partAlignments';
+import {
+    chapterNumbers,
+    englishVerseMap,
+    getChapterParts,
+    numbersFrom,
+    partsIndex,
+    positionsOfWords,
+    type ChapterNumbers,
+    type ChapterParts,
+    type PartsVerseLinks
+} from '../reader/partAlignments';
 import { loadCatalogue, type ChapterAnnotations } from './load';
 import { GILYON_NEAR_LANGUAGES, GREEK_NT } from './config';
 import { draftFor, fetchDraftWordLinks, isPublishedChapter } from '../bw/drafts';
 import type { GilyonItem, SpeechInfo, SpeechSpan } from './model';
+import { parseRef } from './refs';
 import { tokenize } from '../sofria/vendor/verse-text/tokenize.js';
 
 const strip = (id: string) => id.replace(/^[a-z]/, '');
@@ -104,68 +115,106 @@ export function fromEnglish(map: Record<string, string>): (key: string) => strin
     return (key) => back.get(key) ?? (key in map ? null : key);
 }
 
+/** Does a note that begins in an earlier chapter run into this one
+ *  ("PSA 20:1-24:10" in 22)? It is then listed with the chapter's notes. */
+export function runsInto(item: GilyonItem, chapter: number): boolean {
+    const r = parseRef(item.ref ?? '');
+    return r?.chapter != null && r.chapter < chapter && (r.endChapter ?? r.chapter) >= chapter;
+}
+
+/** Is a source verse in another chapter of the Bible on screen? */
+export type Elsewhere = (key: string) => boolean;
+
 /** An item counted in English verses, at the verse the Bible on screen has
- *  for it; null when that verse is in another chapter here. Left as it is
- *  when the alignment doesn't know the verse. */
+ *  for it in chapter `screen`; null when that verse is in another chapter
+ *  here. A note on a whole chapter goes where the chapter's first verse is. */
 export function placeEnglish(
     item: GilyonItem,
     byKey: Map<string, { verse: number }>,
     book: string,
-    source: (key: string) => string | null
+    source: (key: string) => string | null,
+    screen: number,
+    elsewhere: Elsewhere
 ): GilyonItem | null {
-    if (item.verse == null || item.chapter == null) return item;
-    const key = `${book} ${item.chapter}:${item.verse}`;
+    if (item.chapter == null) return item;
+    const key = `${book} ${item.chapter}:${item.verse ?? 1}`;
     const from = source(key);
     const at = from ? byKey.get(from) : undefined;
-    if (!at) return from === key || !from ? item : null;
+    if (!at) {
+        // A verse the alignment doesn't know stays at its own number.
+        if (runsInto(item, screen)) return item;
+        return item.chapter === screen && (!from || (from === key && !elsewhere(from))) ? item : null;
+    }
+    if (item.verse == null) return item;
     const shift = at.verse - item.verse;
-    if (!shift) return item;
+    if (!shift && item.chapter === screen) return item;
     const m = /^(\d+)-(\d+)$/.exec(item.verseSpan ?? '');
-    return { ...item, verse: at.verse, verseSpan: m ? `${+m[1] + shift}-${+m[2] + shift}` : item.verseSpan };
+    return {
+        ...item,
+        chapter: screen,
+        verse: at.verse,
+        verseSpan: m ? `${+m[1] + shift}-${+m[2] + shift}` : item.verseSpan
+    };
 }
 
-/** Verse of a source word id ("o060010020011" → 2), when in `chapter`. */
-function verseOfId(id: string, chapter: number): number | null {
+/** Verse key of a source word id ("o060010020011" → "JOS 1:2"). */
+function keyOfId(id: string, book: string): string {
     const s = strip(id);
-    return Number(s.slice(2, 5)) === chapter ? Number(s.slice(5, 8)) : null;
+    return `${book} ${Number(s.slice(2, 5))}:${Number(s.slice(5, 8))}`;
 }
+
+/** A source verse as one number, for order: chapter 2 verse 5 → 2005. */
+const order = (chapter: number, verse: number) => chapter * 1000 + verse;
+const orderOfId = (id: string) => Number(strip(id).slice(2, 8));
+const orderOfKey = (key: string) => {
+    const m = /(\d+):(\d+)$/.exec(key);
+    return m ? order(Number(m[1]), Number(m[2])) : 0;
+};
 
 /**
  * A speech's words in the translation, verse by verse: in its first verse
  * from the first word its own first word or any after it is linked to, in
  * its last up to the last word linked to its last word or any before it,
- * the verses between whole. A verse the alignment has no key for is left out
- * (the page then finds the speech's edges itself, dom.ts).
+ * the verses between whole. Only the verses on the page. A verse the
+ * alignment has no key for is left out (the page then finds the speech's
+ * edges itself, dom.ts).
  */
-export function speechSpans(
-    item: GilyonItem,
-    byKey: Map<string, { verse: number; links: PartsVerseLinks }>,
-    book: string,
-    chapter: number
-): SpeechSpan[] {
+export function speechSpans(item: GilyonItem, byKey: ByKey): SpeechSpan[] {
     const { first, last } = item.sourceIds;
     if (!first || !last) return [];
     const a = strip(first);
     const b = strip(last);
-    const from = verseOfId(first, chapter) ?? (a.slice(2, 5) < String(chapter).padStart(3, '0') ? 1 : null);
-    const to = verseOfId(last, chapter) ?? (b.slice(2, 5) > String(chapter).padStart(3, '0') ? 999 : null);
-    if (from == null || to == null) return [];
     const out: SpeechSpan[] = [];
-    for (let v = from; v <= to; v++) {
-        const at = byKey.get(`${book} ${chapter}:${v}`);
-        if (!at) {
-            if (v > from && v < to) continue;
-            if (to === 999) break;
-            continue;
-        }
+    const on = [...byKey].map(([key, at]) => ({ n: orderOfKey(key), at })).sort((x, y) => x.n - y.n);
+    for (const { n, at } of on) {
+        if (n < orderOfId(first) || n > orderOfId(last)) continue;
         const ids = at.links.source.tokens.map((t) => t[0]).filter((id) => id >= a.slice(0, id.length) && id <= b.slice(0, id.length));
         const pos = positionsOfWords(at.links, ids);
-        const isFirst = v === verseOfId(first, chapter);
-        const isLast = v === verseOfId(last, chapter);
+        const isFirst = n === orderOfId(first);
+        const isLast = n === orderOfId(last);
         if (!pos.length && (isFirst || isLast)) continue;
         out.push({ verse: at.verse, from: isFirst ? pos[0] : null, to: isLast ? pos[pos.length - 1] : null });
     }
     return out;
+}
+
+/** The verses of the page a speech is in, from its reference: 0 and 999
+ *  where it began before the page or runs on after it. Null when none of
+ *  its verses is on the page. */
+export function versesHere(item: GilyonItem, byKey: Map<string, { verse: number }>): { first: number; last: number } | null {
+    const r = parseRef(item.ref);
+    if (r?.chapter == null || r.verse == null) return null;
+    const start = order(r.chapter, r.verse);
+    const end = order(r.endChapter ?? r.chapter, r.endVerse ?? r.verse);
+    const page = [...byKey].map(([key, at]) => ({ n: orderOfKey(key), verse: at.verse })).sort((x, y) => x.n - y.n);
+    const on = page.filter(({ n }) => n >= start && n <= end);
+    if (!on.length) return null;
+    const head = on[0];
+    const tail = on[on.length - 1];
+    return {
+        first: head.n === start || page[0].n < start ? head.verse : 0,
+        last: tail.n === end || page[page.length - 1].n > end ? tail.verse : 999
+    };
 }
 
 type ByKey = Map<string, { verse: number; links: PartsVerseLinks }>;
@@ -193,13 +242,11 @@ export function renderedWords(
     wordIds: string[],
     byKey: ByKey,
     book: string,
-    chapter: number,
     texts: Map<number, string>
 ): string | null {
     const byVerse = new Map<number, Set<number>>();
     for (const w of wordIds) {
-        const v = verseOfId(w, chapter);
-        const at = v == null ? undefined : byKey.get(`${book} ${chapter}:${v}`);
+        const at = byKey.get(keyOfId(w, book));
         if (!at) continue;
         const set = byVerse.get(at.verse) ?? new Set<number>();
         for (const p of positionsOfWords(at.links, [w])) set.add(p);
@@ -287,6 +334,10 @@ export function placeItems(
     // Hebrew/Greek verse key → the edition's verse and its links.
     const byKey = new Map<string, { verse: number; links: PartsVerseLinks }>();
     for (const [verse, list] of parts.verses) for (const links of list) byKey.set(links.key, { verse, links });
+    const elsewhere: Elsewhere = (key) => {
+        const m = /(\d+):\d+$/.exec(parts.map?.[key] ?? key);
+        return !!m && Number(m[1]) !== data.chapter;
+    };
     // A person or place known by a Hebrew name only: the Bible's own word
     // for it, the most frequent of the chapter's explicit mentions (else
     // of this word, when it is one).
@@ -296,7 +347,7 @@ export function placeItems(
         if (!entityNames.has(item.entityId)) {
             const seen = new Map<string, number>();
             for (const w of data.mentions?.get(item.entityId) ?? []) {
-                const r = renderedWords([w], byKey, data.book, data.chapter, texts);
+                const r = renderedWords([w], byKey, data.book, texts);
                 if (r) seen.set(r, (seen.get(r) ?? 0) + 1);
             }
             entityNames.set(item.entityId, seen.size ? [...seen].reduce((a, b) => (b[1] > a[1] ? b : a))[0] : null);
@@ -305,19 +356,30 @@ export function placeItems(
         return name ? { ...item, label: name, labelHbo: false } : item;
     };
     const items = data.items.flatMap((item): GilyonItem | GilyonItem[] => {
-        if (parts.edition.index !== '_index') return item;
-        if (item.english) return english ? (placeEnglish(item, byKey, data.book, english) ?? []) : item;
+        // (Notes of a neighbouring chapter are loaded where this Bible
+        // divides the text differently: only what is on this page stays.)
+        const here = item.chapter == null || item.chapter === data.chapter;
+        if (parts.edition.index !== '_index') return here ? item : [];
+        if (item.english)
+            return english ? (placeEnglish(item, byKey, data.book, english, data.chapter, elsewhere) ?? []) : here ? item : [];
         // A speech is tinted, not marked word by word; its speaker and hearer
         // are named in the Bible's own words where it can be done.
         if (item.speech?.role === 'quotation') {
-            const spans = speechSpans(item, byKey, data.book, data.chapter);
-            const render = (ids: string[]) => (texts ? renderedWords(ids, byKey, data.book, data.chapter, texts) : null);
+            const verses = versesHere(item, byKey);
+            if (!verses && (!here || elsewhere(`${data.book} ${item.chapter}:${item.verse}`))) return [];
+            const spans = speechSpans(item, byKey);
+            const render = (ids: string[]) => (texts ? renderedWords(ids, byKey, data.book, texts) : null);
             const speech = localNames(item.speech, render, data);
-            return spans.length ? { ...item, speech, speechSpans: spans } : { ...item, speech };
+            return {
+                ...item,
+                speech,
+                ...(verses ? { here: verses, chapter: data.chapter, verse: verses.first || 1 } : {}),
+                ...(spans.length ? { speechSpans: spans } : {})
+            };
         }
         const named = localEntity(item);
         const placed = placeItem(named, byKey, data.book);
-        if (!placed) return named;
+        if (!placed) return here && (item.verse == null || !elsewhere(`${data.book} ${item.chapter}:${item.verse}`)) ? named : [];
         // The verse follows the edition's numbering even when no word does,
         // and the chapter with it (Hebrew Joel 4 is an English Bible's 3).
         return { ...named, placed, chapter: data.chapter, verse: placed.verse };
@@ -348,6 +410,40 @@ export function nameBySpeaker(items: GilyonItem[]): GilyonItem[] {
     });
 }
 
+/** The word alignment of the text on screen, or null: a draft's own, except
+ *  for a chapter of the published text joined with it, which is found among
+ *  its language's editions. */
+export async function partsOnScreen(
+    iso: string,
+    book: string,
+    chapter: number,
+    verses: ChapterVerse[],
+    hint: string | null
+): Promise<ChapterParts | null> {
+    const draft = draftFor(iso);
+    const published = !!draft && isPublishedChapter(draft, book, chapter);
+    return draft && !published
+        ? await draftParts(draft.code, await fetchDraftWordLinks(draft, book, chapter, verses).catch(() => null), book, chapter)
+        : await getChapterParts(published ? draft!.language : iso, book, chapter, verses, hint).catch(() => null);
+}
+
+/** The chapters to load notes of for the text on screen. */
+export async function numbersOnScreen(
+    iso: string,
+    book: string,
+    chapter: number,
+    verses: ChapterVerse[],
+    hint: string | null
+): Promise<ChapterNumbers> {
+    const draft = draftFor(iso);
+    if (draft && !isPublishedChapter(draft, book, chapter)) {
+        // A draft counts as the Hebrew does.
+        const map = await englishVerseMap().catch(() => null);
+        return map ? numbersFrom(book, chapter, {}, map) : { source: [chapter], english: [chapter] };
+    }
+    return chapterNumbers(draft?.language ?? iso, book, chapter, verses, hint).catch(() => ({ source: [chapter], english: [chapter] }));
+}
+
 /** Place a chapter's annotations on the words of the text on screen.
  *  `verses` is that text (chapterVerses), `hint` its source edition id. */
 export async function anchorAnnotations(
@@ -357,17 +453,11 @@ export async function anchorAnnotations(
     hint: string | null
 ): Promise<ChapterAnnotations> {
     if (!data.items.some((i) => i.verse != null)) return data;
-    // A draft's own alignment, except for a chapter of the published text
-    // joined with it: that is found among its language's editions.
-    const draft = draftFor(iso);
-    const published = !!draft && isPublishedChapter(draft, data.book, data.chapter);
-    const parts =
-        draft && !published
-            ? await draftParts(draft.code, await fetchDraftWordLinks(draft, data.book, data.chapter, verses).catch(() => null), data.book, data.chapter)
-            : await getChapterParts(published ? draft!.language : iso, data.book, data.chapter, verses, hint).catch(() => null);
+    const parts = await partsOnScreen(iso, data.book, data.chapter, verses, hint);
     // The language's usual words for names the Bible's own text didn't give.
-    const language = draft?.language ?? iso;
-    if (!parts) return glossNames(data, language);
+    const language = draftFor(iso)?.language ?? iso;
+    if (!parts)
+        return glossNames({ ...data, items: data.items.filter((i) => i.chapter == null || i.chapter === data.chapter || runsInto(i, data.chapter)) }, language);
     // The verse texts (a verse set as poetry is in parts: joined).
     const texts = new Map<number, string>();
     for (const v of verses) if (v.num != null) texts.set(v.num, texts.has(v.num) ? `${texts.get(v.num)} ${v.text}` : v.text);
@@ -378,26 +468,32 @@ export async function anchorAnnotations(
 // ── Names from the language's Bibles ────────────────────────────────────────
 
 const LEXEME_GLOSSES = 'https://huggingface.co/datasets/bcv-commons/lexeme-alignments/resolve/main';
-const glossCache = new Map<string, Promise<Map<string, string> | null>>();
+const glossCache = new Map<string, Promise<Map<string, string[]> | null>>();
 
-/** Lexeme ("hbo:4872") → its commonest rendering in the Bibles of a
- *  language (bcv-commons/lexeme-alignments `iso=<iso>/top.json`, by anaf,
- *  CC0), or null when the language has no table. Once per visit. */
-function lexemeGlosses(iso: string): Promise<Map<string, string> | null> {
+/** Lexeme ("hbo:4872") → its renderings in the Bibles of a language, the
+ *  commonest first (bcv-commons/lexeme-alignments `iso=<iso>/top.json`, by
+ *  anaf, CC0), or null when the language has no table. Once per visit. */
+export function lexemeRenderings(iso: string): Promise<Map<string, string[]> | null> {
     let p = glossCache.get(iso);
     if (!p) {
         p = fetch(`${LEXEME_GLOSSES}/iso=${iso}/top.json`)
             .then(async (res) => {
                 if (!res.ok) return null;
                 const top = (await res.json()) as { lexemes?: Record<string, Array<[string, number]>> };
-                const out = new Map<string, string>();
-                for (const [lx, r] of Object.entries(top.lexemes ?? {})) if (r.length) out.set(lx, r[0][0]);
+                const out = new Map<string, string[]>();
+                for (const [lx, r] of Object.entries(top.lexemes ?? {})) if (r.length) out.set(lx, r.map(([w]) => w));
                 return out;
             })
             .catch(() => null);
         glossCache.set(iso, p);
     }
     return p;
+}
+
+/** The commonest rendering of each lexeme. */
+async function lexemeGlosses(iso: string): Promise<Map<string, string> | null> {
+    const all = await lexemeRenderings(iso);
+    return all && new Map([...all].map(([lx, r]) => [lx, r[0]]));
 }
 
 /** The first table there is: the language's own, else a close language's

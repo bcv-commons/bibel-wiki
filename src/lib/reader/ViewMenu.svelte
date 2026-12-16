@@ -5,12 +5,14 @@
      * (Reading, Study, Translator) or Custom (/settings/notes) — or the
      * parallel view, which shows no notes. One choice at a time; the notes
      * choice is kept while the parallel view is on, so leaving it returns to
-     * the same notes.
+     * the same notes. Below them, on its own: the word card (a tap on a word
+     * shows the Hebrew or Greek behind it), off unless turned on.
      */
     import { navigate } from 'astro:transitions/client';
     import { t } from '../bw/ui-locales';
     import { currentUiLang } from '../../stores/region-store';
     import { $parallelView as parallelViewStore, setParallelView } from '../../stores/parallel-view-store';
+    import { $wordCard as wordCardStore, $wordCardHere as wordCardHere, setWordCard } from '../../stores/word-card-store';
     import { GILYON_CHOICES } from '../gilyon/config';
     import { gilyonChoice, gilyonCollections, gilyonHasCustom, setGilyonChoice } from '../gilyon/prefs';
     import { choiceLabel, rememberReturn, NOTES_SETTINGS_PATH } from '../gilyon/labels';
@@ -38,6 +40,8 @@
         custom:
             '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
         // two columns
+        // a letter in a tapped word
+        word: '<path d="M4 17 8.5 6 13 17M5.6 13.5h5.8"/><path d="M15 20.5h6M18 17.5V9M15.5 11.5 18 9l2.5 2.5"/>',
         parallel: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/>'
     };
     const NOTES_ICON =
@@ -62,6 +66,15 @@
         setGilyonChoice(choice);
         if (firstCustom) openCustom();
     }
+
+    /** On or off; the parallel view has no cards, so turning it on leaves that. */
+    function toggleWordCard() {
+        const on = !$wordCardStore || $parallelViewStore;
+        if (on) setParallelView(false);
+        setWordCard(on);
+        if (!on) open = false;
+    }
+    let wordCardOn = $derived($wordCardStore && !$parallelViewStore);
 
     function openCustom() {
         open = false;
@@ -144,6 +157,17 @@
                     {t(uiLang, 'nav.parallelView')}
                 </button>
             </div>
+            <hr />
+            <div class="view-menu-row">
+                <button type="button" role="menuitemcheckbox" aria-checked={wordCardOn} class="view-menu-item" onclick={toggleWordCard}>
+                    {@render icon('word', 20)}
+                    {tr('wordCard')}
+                    <span class="view-menu-check" aria-hidden="true">{wordCardOn ? '✓' : ''}</span>
+                </button>
+            </div>
+            {#if wordCardOn}
+                <p class="view-menu-note">{tr($wordCardHere === false ? 'wordCardNotHere' : 'wordCardHint')}</p>
+            {/if}
         </div>
     {/if}
 </div>
@@ -224,6 +248,9 @@
         padding: 0.55rem 0.9rem;
         cursor: pointer;
         white-space: nowrap;
+    }
+    .view-menu-check {
+        margin-inline-start: auto;
     }
     .view-menu-note {
         margin: 0 0.9rem 0.3rem 2.95rem;

@@ -25,8 +25,8 @@
         onMenu?: () => void;
         /** The parallel view is on (ViewMenu switches it). */
         parallelViewActive?: boolean;
-        /** This chapter sung on TheSinging.Bible, when it has it. */
-        sungUrl?: string | null;
+        /** Go to the player of the chapter sung, when there is one below it. */
+        onSung?: (() => void) | null;
         /** The picture story that tells this chapter, when there is one. */
         storyUrl?: string | null;
     };
@@ -37,7 +37,7 @@
         onChapterTap,
         onMenu,
         parallelViewActive = false,
-        sungUrl = null,
+        onSung = null,
         storyUrl = null
     }: Props = $props();
 
@@ -154,12 +154,11 @@
                     </svg>
                 </a>
             {/if}
-            {#if sungUrl}
-                <a
+            {#if onSung}
+                <button
+                    type="button"
                     class="tb-icon reader-topbar-sung-btn"
-                    href={sungUrl}
-                    target="_blank"
-                    rel="noopener"
+                    onclick={onSung}
                     aria-label={t(uiLang, 'nav.listenSung')}
                     title={t(uiLang, 'nav.listenSung')}
                 >
@@ -168,7 +167,7 @@
                         <circle cx="6" cy="18" r="3" />
                         <circle cx="18" cy="16" r="3" />
                     </svg>
-                </a>
+                </button>
             {/if}
             <ViewMenu />
         </div>

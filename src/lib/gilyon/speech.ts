@@ -74,8 +74,8 @@ function edges(
     if (!text.trim()) return null;
     const r = parseRef(item.ref);
     if (!r || r.verse == null) return null;
-    const firstVerse = r.chapter === chapter ? r.verse : 0;
-    const lastVerse = (r.endChapter ?? r.chapter) === chapter ? (r.endVerse ?? r.verse) : 999;
+    const firstVerse = item.here?.first ?? (r.chapter === chapter ? r.verse : 0);
+    const lastVerse = item.here?.last ?? ((r.endChapter ?? r.chapter) === chapter ? (r.endVerse ?? r.verse) : 999);
     const span = item.speechSpans?.find((s) => s.verse === verse);
     const words = span && verseText ? wordRanges(layout, verseText) : null;
 
@@ -162,8 +162,8 @@ export function decorateSpeeches(
     for (const item of speeches) {
         const r = parseRef(item.ref);
         if (!r || r.verse == null) continue;
-        const first = r.chapter === chapter ? r.verse : 1;
-        const last = (r.endChapter ?? r.chapter) === chapter ? (r.endVerse ?? r.verse) : 999;
+        const first = item.here ? item.here.first || 1 : r.chapter === chapter ? r.verse : 1;
+        const last = item.here?.last ?? ((r.endChapter ?? r.chapter) === chapter ? (r.endVerse ?? r.verse) : 999);
         const key = speakerKey(item);
         for (let v = first; v <= last; v++) {
             const phrases = phrasesOf(v);

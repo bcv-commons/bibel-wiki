@@ -265,7 +265,8 @@ body.audio-paused .focus-panel-content .listen-verse-images img { -webkit-animat
 }
 
 /* The reader's own audio bar is on screen: it replaces the mini player. */
-body.reader-audio-bar .listen-player {
+body.reader-audio-bar .listen-player,
+body.sung-card-bar .listen-player {
   display: none !important;
 }
 

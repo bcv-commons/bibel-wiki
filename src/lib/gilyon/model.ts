@@ -140,6 +140,9 @@ export interface GilyonItem {
      *  in that verse, null where the speech runs on from the verse before
      *  or into the next. */
     speechSpans?: SpeechSpan[];
+    /** The verses a speech has on the page, as the Bible on screen numbers
+     *  them (anchor.ts): 0 and 999 where it began before or runs on. */
+    here?: { first: number; last: number };
 }
 
 export interface SourceIds {

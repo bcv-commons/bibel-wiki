@@ -310,3 +310,47 @@
 .reader-root #content {
     position: relative;
 }
+
+/* The word card (wordcard.ts): the tapped word, and its card under it. */
+.reader-root .gil-card-word {
+    background: color-mix(in srgb, var(--gil-accent, #2f6fb0) 22%, transparent);
+    border-radius: 0.2em;
+}
+.reader-root .gil-card {
+    position: relative;
+    padding-inline-end: 2.4em;
+}
+.reader-root .gil-card-entry + .gil-card-entry {
+    margin-top: 0.5em;
+    padding-top: 0.5em;
+    border-top: 1px solid color-mix(in srgb, var(--gil-accent, #2f6fb0) 20%, transparent);
+}
+.reader-root .gil-card-lemma {
+    font-family: 'SBL Hebrew', 'Ezra SIL', 'Noto Serif Hebrew', 'Times New Roman', serif;
+    font-size: 1.5em;
+    unicode-bidi: isolate;
+}
+.reader-root .gil-card-lemma[lang='grc'] {
+    font-family: 'SBL Greek', 'Gentium Plus', 'Noto Serif', serif;
+}
+.reader-root .gil-card-label {
+    opacity: 0.65;
+}
+.reader-root .gil-card-credit {
+    margin-top: 0.5em;
+    font-size: 0.8em;
+    opacity: 0.65;
+}
+.reader-root .gil-card-close {
+    position: absolute;
+    top: 0.1em;
+    inset-inline-end: 0.2em;
+    width: 1.8em;
+    height: 1.8em;
+    font-size: 1.2em;
+    line-height: 1;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}

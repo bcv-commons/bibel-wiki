@@ -41,11 +41,15 @@
     import { resolveChapterAudioUrl, loadAudioChapterTiming, type ResolvedAudio } from '../bw/dbt-media';
     import { loadChapterTiming, verseAtTime, type TimingRow } from '../bw/pkf-timing';
     import { loadVernacularFontFace } from '../bw/vernacular-font';
-    import { singingBibleUrl, SINGING_BIBLE_LINK_ENABLED } from '../bw/singing-bible';
+    import { singingBibleOn, sungOptions } from '../bw/singing-bible';
+    import SingingPlayer from './SingingPlayer.svelte';
     import { biblePath, isReaderPath, parseBiblePath } from './bible-url';
     import { t, localeCode } from '../bw/ui-locales';
     import { loadChapterAnnotations, type ChapterAnnotations } from '../gilyon/load';
-    import { anchorAnnotations } from '../gilyon/anchor';
+    import { anchorAnnotations, numbersOnScreen, partsOnScreen } from '../gilyon/anchor';
+    import { closeWordCard, openWordCard } from '../gilyon/wordcard';
+    import type { ChapterParts } from './partAlignments';
+    import { $wordCard as wordCardStore, $wordCardHere as wordCardHere } from '../../stores/word-card-store';
     import { gilyonPrefs, gilyonCollections } from '../gilyon/prefs';
     import { clearGilyon, decorateGilyon, handleGilyonClick, type GilyonContext } from '../gilyon/dom';
     import '../gilyon/gilyon.css';
@@ -409,6 +413,17 @@
             $readerPlaying.book === currentBook?.bookCode &&
             $readerPlaying.chapter === currentChapter
     );
+    /** The chapter is sung (TheSinging.Bible): its player is below the text. */
+    const sungOn = singingBibleOn();
+    let sungHere = $derived(
+        sungOn && mode === 'text' && !$parallelViewStore && !!currentBook && !!sungOptions(iso, currentBook.bookCode, currentChapter)
+    );
+    let sungEl = $state<HTMLElement>();
+    function showSung() {
+        sungEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        sungEl?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    }
+
     /** Name of the chapter that is playing, when it is another one. */
     let playingLabel = $derived.by(() => {
         const p = $readerPlaying;
@@ -633,15 +648,22 @@
         // notes to download), then with them, so the others need not wait.
         // The first never replaces the second.
         let complete = false;
+        const ready = !!text && text.book === book && text.chapter === chapter;
+        // Where this Bible divides the chapters its own way, the notes of
+        // more than one chapter of the source (or of English Bibles).
+        const numbers = ready && prefs.enabled ? numbersOnScreen(iso, book, chapter, text.verses, text.hint) : Promise.resolve(undefined);
         const show = (withAdapted: boolean) =>
-            loadChapterAnnotations(draft?.language ?? iso, book, chapter, prefs, { adapted: withAdapted })
+            numbers
+                .then((n) => loadChapterAnnotations(draft?.language ?? iso, book, chapter, prefs, { adapted: withAdapted, numbers: n }))
                 .then(async (data) => {
                     if (!alive || (!withAdapted && complete)) return;
                     if (withAdapted) complete = true;
                     // At the verses first, then on the words when they can be.
-                    gilyon = data;
+                    const n = await numbers;
+                    const plain = !n || (n.source.length === 1 && n.english.length === 1);
+                    gilyon = plain ? data : { ...data, items: [] };
                     gilyonCollections.set(data.available);
-                    if (!data.items.length || !text || text.book !== book || text.chapter !== chapter) return;
+                    if (!data.items.length || !ready) return;
                     const placed = await anchorAnnotations(data, iso, text.verses, text.hint);
                     if (alive && placed !== data && (withAdapted || !complete)) gilyon = placed;
                 })
@@ -694,10 +716,56 @@
         tick().then(() => {
             const root = document.getElementById('content');
             if (!root) return;
+            closeWordCard(root);
             if (showing && data && data.book === book && data.chapter === chapter) decorateGilyon(root, data, gilyonContext);
             else clearGilyon(root);
         });
     });
+
+    // ---- The word card (src/lib/gilyon/wordcard.ts) ----------------------
+    // Only while it is turned on: the word alignment of the text on screen.
+    let wordParts = $state.raw<{ book: string; chapter: number; parts: ChapterParts } | null>(null);
+    $effect(() => {
+        const text = chapterText;
+        const on = $wordCardStore;
+        wordParts = null;
+        wordCardHere.set(null);
+        const root = document.getElementById('content');
+        if (!on && root) closeWordCard(root);
+        if (!on || !text) return;
+        let alive = true;
+        partsOnScreen(iso, text.book, text.chapter, text.verses, text.hint)
+            .catch(() => null)
+            .then((parts) => {
+                if (!alive) return;
+                wordParts = parts && { book: text.book, chapter: text.chapter, parts };
+                wordCardHere.set(!!parts);
+            });
+        return () => {
+            alive = false;
+        };
+    });
+
+    /** A tap on the text with the word card on; true when it was a word's. */
+    function tapWord(phrase: HTMLElement, root: HTMLElement, e: MouseEvent): boolean {
+        const w = wordParts;
+        if (!$wordCardStore || !w || w.book !== currentBook?.bookCode || w.chapter !== currentChapter) return false;
+        return openWordCard(root, phrase, e.clientX, e.clientY, {
+            parts: w.parts,
+            book: w.book,
+            iso: draft?.language ?? iso,
+            labels: {
+                meanings: tr('wordCardMeanings'),
+                renderings: tr('wordCardRenderings'),
+                none: tr('wordCardNone'),
+                failed: tr('wordCardFailed'),
+                loading: tr('wordCardLoading'),
+                close: tr('close')
+            },
+            verseText: (v) => gilyonContext.verseText?.(v) ?? null,
+            phrasesOf: (v) => [...root.querySelectorAll<HTMLElement>(`.seltxt[data-verse="${v}"]`)]
+        });
+    }
 
     // Still used by the pinch-to-zoom gesture (doPinch, below) even though
     // the topbar's own A-/A+ buttons were removed — pinch-zoom isn't one of
@@ -979,6 +1047,10 @@
         // Gilyon markers, panels and their references (a button's Enter
         // arrives as a click as well, so keys are left to that).
         const contentRoot = document.getElementById('content');
+        if (contentRoot && target.closest('.gil-card-close')) {
+            closeWordCard(contentRoot);
+            return;
+        }
         if (isKey ? target.closest('.gil-mark, .gil-panel, .gil-chapter, .gil-sources, .gil-inline') : contentRoot && handleGilyonClick(target, contentRoot, e))
             return;
 
@@ -1012,6 +1084,7 @@
         const phrase = target.closest<HTMLElement>('.seltxt[data-verse]');
         if (phrase) {
             if (!isKey && window.getSelection()?.toString()) return;
+            if (!isKey && contentRoot && tapWord(phrase, contentRoot, e as MouseEvent)) return;
             const at = verseStartTime(verseLabelStart(phrase.dataset.verse ?? ''));
             if (at == null || chapterAudio.length === 0) return;
             audioInline = true;
@@ -1039,7 +1112,7 @@
             onChapterTap={(r) => openPicker(r, 'chapter')}
             onMenu={openSidebar}
             parallelViewActive={$parallelViewStore}
-            sungUrl={SINGING_BIBLE_LINK_ENABLED ? singingBibleUrl(iso, currentBook.bookCode, currentChapter) : null}
+            onSung={sungHere ? showSung : null}
             storyUrl={storyIndex && currentBook ? chapterStoryPath(storyIndex, iso, currentBook.bookCode, currentChapter, currentAllowedTemplates()) : null}
         />
 
@@ -1228,6 +1301,12 @@
                 {/if}
             {/if}
         </div>
+
+        {#if sungHere && currentBook && rendered && !rendering}
+            <div bind:this={sungEl}>
+                <SingingPlayer {iso} book={currentBook.bookCode} chapter={currentChapter} title={`${bookLabel} ${chapterLabel}`} />
+            </div>
+        {/if}
 
         <!-- Bottom-pinned inline audio bar (toggle via ♪ in the topbar). -->
         {#if mode === 'text' && audioInline && chapterAudio.length > 0}

@@ -60,9 +60,13 @@ export function markAudioPage(storyKey: string) {
   $audioPageStory.set(storyKey)
   if (typeof window !== "undefined") $audioPageHref.set(window.location.pathname + window.location.search)
 }
-/** What started the audio: a story page (sections, focus panel) or the Bible
- *  reader (whole chapters, played from start to end). */
-export const $audioKind = atom<"story" | "reader">("story")
+/** What started the audio: a story page (sections, focus panel), the Bible
+ *  reader (whole chapters, played from start to end), or a chapter sung
+ *  (TheSinging.Bible, lib/reader/singing-audio.ts). */
+export const $audioKind = atom<"story" | "reader" | "sung">("story")
+/** The `distinctId` of whole-chapter audio that could not be played; cleared
+ *  when something plays again. */
+export const $audioFailed = atom<string | null>(null)
 /** Position in the file now loaded, for a scrub bar. */
 export const $audioPosition = atom<{ time: number; duration: number }>({ time: 0, duration: 0 })
 /** Playback speed (1 = normal). */
@@ -215,6 +219,10 @@ export function playContinuous(params: {
   audioUrl: string
   href: string
   at?: number
+  kind?: "reader" | "sung"
+  /** For the mini player and the lock screen; else book and chapter. */
+  title?: string
+  imageUrl?: string | null
 }) {
   const handlers = { onEnd: onQueueEnd, onSkip: trackSkipper }
   setAudioForChapter({
@@ -230,7 +238,8 @@ export function playContinuous(params: {
   continuousMode = true
   onQueueEnd = handlers.onEnd
   trackSkipper = handlers.onSkip
-  $audioKind.set("reader")
+  $audioKind.set(params.kind ?? "reader")
+  $audioFailed.set(null)
   $audioPageStory.set("")
   $audioPageHref.set(params.href)
 
@@ -239,7 +248,7 @@ export function playContinuous(params: {
   $audioPlayState.set("playing_primary")
   $pausedState.set(null)
   $focusMode.set(false)
-  $playerCardInfo.set({ title: `${params.bookName} ${params.chapter}`, imageUrl: null })
+  $playerCardInfo.set({ title: params.title ?? `${params.bookName} ${params.chapter}`, imageUrl: params.imageUrl ?? null })
   $playerVisible.set(true)
   const at = params.at ?? 0
   primaryLastTime = at
@@ -304,6 +313,14 @@ let lastRecoveryAt = 0
 /** No second attempt within this time: the new URL failed too. */
 const RECOVERY_MIN_INTERVAL_MS = 15000
 
+/** Give up on the file now loaded, so that playing it again loads it anew. */
+export function failPlayback() {
+  const id = continuousMode ? ($audioContext.get()?.distinctId ?? null) : null
+  primaryAudioSrc = ""
+  stopAll()
+  $audioFailed.set(id)
+}
+
 async function recoverPrimary() {
   if (recovering) return
   const entries = $currentVerseEntries.get()
@@ -311,7 +328,7 @@ async function recoverPrimary() {
   const entry = entries[idx]
   const now = Date.now()
   if (!urlRefresher || !entry || now - lastRecoveryAt < RECOVERY_MIN_INTERVAL_MS) {
-    stopAll()
+    failPlayback()
     return
   }
   recovering = true
@@ -331,7 +348,7 @@ async function recoverPrimary() {
   // Stopped, paused or moved to another story while waiting: leave it.
   if ($audioPlayState.get() !== "playing_primary" || $currentVerseEntries.get() !== entries) return
   if (!fresh) {
-    stopAll()
+    failPlayback()
     return
   }
   if (fresh !== oldUrl) {
@@ -460,6 +477,8 @@ function seekAndPlay(
     if (debug) {
       console.log(`[audiodebug/seek] applying target=${target.toFixed(2)} readyState=${audioEl.readyState} after=${audioEl.currentTime.toFixed(2)}`)
     }
+    // Stopped or paused while the file was loading: it stays silent.
+    if ($audioPlayState.get() === "idle") return
     audioEl.play().catch(isPrimary ? onPrimaryPlayRejected : () => {})
   }
 

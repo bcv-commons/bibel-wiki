@@ -304,6 +304,57 @@ export interface ChapterParts {
     edition: PartsEdition;
     /** The edition's verse number in this chapter → its source verse(s). */
     verses: Map<number, PartsVerseLinks[]>;
+    /** The edition's verse map (source key → its own), where they differ. */
+    map?: Record<string, string>;
+}
+
+/** The chapters a page draws on, as the source text and as English Bibles
+ *  number them. */
+export interface ChapterNumbers {
+    source: number[];
+    english: number[];
+}
+
+const placeOf = (key: string) => {
+    const m = /^\S+ (\d+):/.exec(key);
+    return m ? Number(m[1]) : null;
+};
+
+/** The chapters `chapter` of an edition draws on, from its verse map and
+ *  the English one: Malachi 3 as the Hebrew counts is English 3 and 4.
+ *  Always holds `chapter` itself, which may turn out to have no verse here. */
+export function numbersFrom(
+    book: string,
+    chapter: number,
+    own: Record<string, string>,
+    english: Record<string, string>
+): ChapterNumbers {
+    const source = new Set([chapter]);
+    const eng = new Set([chapter]);
+    for (const key of new Set([...Object.keys(own), ...Object.keys(english)])) {
+        if (!key.startsWith(`${book} `) || placeOf(own[key] ?? key) !== chapter) continue;
+        const s = placeOf(key);
+        const e = placeOf(english[key] ?? key);
+        if (s) source.add(s);
+        if (e) eng.add(e);
+    }
+    const sorted = (s: Set<number>) => [...s].sort((a, b) => a - b);
+    return { source: sorted(source), english: sorted(eng) };
+}
+
+/** The same for the text on screen; the chapter alone when no published
+ *  edition has exactly this text. */
+export async function chapterNumbers(
+    iso: string,
+    bookCode: string,
+    chapter: number,
+    verses: ChapterVerse[],
+    hint: string | null
+): Promise<ChapterNumbers> {
+    const fp = await chapterFingerprint(chapter, verses);
+    const edition = fp ? await findPartsEdition(iso, bookCode, chapter, fp, hint) : null;
+    const [own, english] = edition ? await Promise.all([verseMapFile(edition.verseMap), englishVerseMap()]) : [null, null];
+    return own && english ? numbersFrom(bookCode, chapter, own, english) : { source: [chapter], english: [chapter] };
 }
 
 /**
@@ -343,7 +394,7 @@ export async function getChapterParts(
         list.push({ key, position: i, source: index[key], links: parseLinks(lines[i]) });
         out.set(verse, list);
     });
-    return { edition, verses: out };
+    return { edition, verses: out, map };
 }
 
 // ── Reading a verse ─────────────────────────────────────────────────────────

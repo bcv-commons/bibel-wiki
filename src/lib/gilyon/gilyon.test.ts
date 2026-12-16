@@ -250,7 +250,7 @@ describe('speeches', () => {
         const byKey = new Map([1, 2, 3].map((v) => [`JOS 1:${v}`, { verse: v, links: verse(v, 4) as unknown as import('../reader/partAlignments').PartsVerseLinks }]));
         const ids = (v: number) => byKey.get(`JOS 1:${v}`)!.links.source.tokens.map((t) => t[0]);
         const item = { sourceIds: { first: 'o' + ids(1)[2], last: 'o' + ids(3)[1] } } as GilyonItem;
-        expect(speechSpans(item, byKey, 'JOS', 1)).toEqual([
+        expect(speechSpans(item, byKey)).toEqual([
             { verse: 1, from: 2, to: null },
             { verse: 2, from: null, to: null },
             { verse: 3, from: null, to: 1 }
@@ -274,9 +274,9 @@ describe('names in the Bible’s own words', () => {
         };
         const byKey = new Map([['JOS 9:7', { verse: 7, links }]]);
         const texts = new Map([[7, 'Maka orang-orang Israel berkata kepada orang Hewi itu']]);
-        expect(renderedWords(['o060090070021'], byKey, 'JOS', 9, texts)).toBe('orang-orang Israel');
-        expect(renderedWords(['o060090070041'], byKey, 'JOS', 9, texts)).toBe('orang Hewi');
-        expect(renderedWords(['o060090080011'], byKey, 'JOS', 9, texts)).toBeNull();
+        expect(renderedWords(['o060090070021'], byKey, 'JOS', texts)).toBe('orang-orang Israel');
+        expect(renderedWords(['o060090070041'], byKey, 'JOS', texts)).toBe('orang Hewi');
+        expect(renderedWords(['o060090080011'], byKey, 'JOS', texts)).toBeNull();
     });
 });
 
@@ -401,14 +401,15 @@ describe('notes counted in English verses', () => {
     it('stay at their verse in an English Bible, and move with a Bible that numbers as the Hebrew', async () => {
         const { fromEnglish, placeEnglish } = await import('./anchor');
         const source = fromEnglish(map);
+        const here = () => false;
         const english = new Map([['PSA 3:2', { verse: 1 }], ['PSA 3:3', { verse: 2 }]]);
         const hebrew = new Map([['PSA 3:1', { verse: 1 }], ['PSA 3:2', { verse: 2 }], ['PSA 3:3', { verse: 3 }]]);
-        expect(placeEnglish(item(3, 1), english, 'PSA', source)?.verse).toBe(1);
-        expect(placeEnglish(item(3, 1, '1-2'), hebrew, 'PSA', source)).toMatchObject({ verse: 2, verseSpan: '2-3' });
+        expect(placeEnglish(item(3, 1), english, 'PSA', source, 3, here)?.verse).toBe(1);
+        expect(placeEnglish(item(3, 1, '1-2'), hebrew, 'PSA', source, 3, here)).toMatchObject({ verse: 2, verseSpan: '2-3' });
         // English Joel 3:1 is in chapter 4 there: not shown at its 3:1.
-        expect(placeEnglish(item(3, 1), new Map([['JOL 3:1', { verse: 1 }]]), 'JOL', source)).toBeNull();
+        expect(placeEnglish(item(3, 1), new Map([['JOL 3:1', { verse: 1 }]]), 'JOL', source, 3, here)).toBeNull();
         // A verse the alignment doesn't have: as it was.
-        expect(placeEnglish(item(1, 5), new Map(), 'GEN', source)?.verse).toBe(5);
+        expect(placeEnglish(item(1, 5), new Map(), 'GEN', source, 1, here)?.verse).toBe(5);
     });
 
     it('cross-references are read for every book and language, Tyndale only when chosen', async () => {
@@ -441,5 +442,102 @@ describe('unfoldingWord’s Translation Notes', () => {
             kind: 'translation', chapter: 3, verse: 1, words: ['Ἦν', '…', 'ἄνθρωπος', '…', 'αὐτῷ'],
             sourceIds: { parts: [{ words: ['n1'] }, { first: 'n3', last: 'n9' }] }
         });
+    });
+});
+
+describe('Bibles that divide the chapters their own way', () => {
+    // Joel: Hebrew 3:1-5 is English 2:28-32, Hebrew 4 is English 3.
+    const eng: Record<string, string> = { 'JOL 3:1': 'JOL 2:28', 'JOL 3:2': 'JOL 2:29', 'JOL 4:1': 'JOL 3:1', 'JOL 4:2': 'JOL 3:2' };
+
+    it('a page draws on the chapters its verses have in each numbering', async () => {
+        const { numbersFrom } = await import('../reader/partAlignments');
+        expect(numbersFrom('JOL', 3, eng, eng)).toEqual({ source: [3, 4], english: [3] });
+        expect(numbersFrom('JOL', 2, eng, eng)).toEqual({ source: [2, 3], english: [2] });
+        expect(numbersFrom('JOL', 4, {}, eng)).toEqual({ source: [4], english: [3, 4] });
+        expect(numbersFrom('GEN', 1, eng, eng)).toEqual({ source: [1], english: [1] });
+    });
+
+    it('keeps the notes of its own verses only, under its own chapter', async () => {
+        const { placeItems, fromEnglish } = await import('./anchor');
+        const links = (key: string) => ({ key, position: 0, source: { units: [], tokens: [] }, links: new Map() });
+        const note = (over: object) =>
+            ({ id: 'x', kind: 'note', chapter: 3, verse: 1, verseSpan: null, sourceIds: {}, anchoring: { status: 'authored' }, ...over }) as unknown as GilyonItem;
+        const page = (chapter: number, map: Record<string, string>, keys: Array<[number, string]>, items: GilyonItem[]) =>
+            placeItems(
+                { book: 'JOL', chapter, lang: 'en', available: [], shown: new Map(), items },
+                { edition: { edition: 'e', file: '', verseMap: '', index: '_index' }, map, verses: new Map(keys.map(([v, k]) => [v, [links(k)]])) },
+                undefined,
+                fromEnglish(eng)
+            ).items.map((i) => [i.id, i.chapter, i.verse]);
+        // Hebrew numbering, Joel 4: the English notes on chapter 3.
+        expect(
+            page(4, {}, [[1, 'JOL 4:1'], [2, 'JOL 4:2']], [
+                note({ id: 'intro3', english: true, verse: null }),
+                note({ id: 'e3:2', english: true, verse: 2 }),
+                note({ id: 'h4:1', chapter: 4 })
+            ])
+        ).toEqual([['intro3', 3, null], ['e3:2', 4, 2], ['h4:1', 4, 1]]);
+        // Hebrew Joel 3 has English 2:28, not its 3:1 nor the rest of 2.
+        expect(
+            page(3, {}, [[1, 'JOL 3:1'], [2, 'JOL 3:2']], [
+                note({ id: 'intro3', english: true, verse: null }),
+                note({ id: 'e3:1', english: true }),
+                note({ id: 'e2:28', english: true, chapter: 2, verse: 28 }),
+                note({ id: 'e2:5', english: true, chapter: 2, verse: 5 })
+            ])
+        ).toEqual([['e2:28', 3, 1]]);
+        // English numbering, Joel 3: words of Hebrew 4, none of Hebrew 3.
+        expect(page(3, eng, [[1, 'JOL 4:1']], [note({ id: 'h3:1' }), note({ id: 'h4:1', chapter: 4 })])).toEqual([['h4:1', 3, 1]]);
+    });
+
+    it('keeps a note that runs on into the chapter from an earlier one', async () => {
+        const { runsInto } = await import('./anchor');
+        const note = (ref: string) => ({ ref }) as GilyonItem;
+        expect(runsInto(note('PSA 20:1-24:10'), 22)).toBe(true);
+        expect(runsInto(note('PSA 20:1-9'), 22)).toBe(false);
+        expect(runsInto(note('PSA 22:1-23:6'), 22)).toBe(false);
+    });
+
+    it('a speech has its verses in the Bible’s own numbers', async () => {
+        const { versesHere } = await import('./anchor');
+        const byKey = new Map([['JOL 4:1', { verse: 1 }], ['JOL 4:2', { verse: 2 }]]);
+        expect(versesHere({ ref: 'JOL 3:1-4:2' } as GilyonItem, byKey)).toEqual({ first: 0, last: 2 });
+        expect(versesHere({ ref: 'JOL 4:1-8' } as GilyonItem, byKey)).toEqual({ first: 1, last: 999 });
+        expect(versesHere({ ref: 'JOL 3:1' } as GilyonItem, byKey)).toBeNull();
+    });
+});
+
+describe('the word card', () => {
+    it('finds the words that carry meaning behind a word, else the others', async () => {
+        const { lexemesAt } = await import('./wordcard');
+        const { parseLinks } = await import('../reader/partAlignments');
+        // "In the beginning": the prefix on "In", both on "the".
+        const v = {
+            key: 'GEN 1:1',
+            position: 0,
+            source: {
+                units: [['', '', '', 0], ['', '', '', 1], ['', '', '', 2]],
+                tokens: [['010010010011', '0871a', 0, 0], ['010010010012', '7225', 1, 1], ['010010010021', '1537+4053', 1, 2]]
+            },
+            links: parseLinks('0:0-1 1:1-2 2:3')
+        } as unknown as import('../reader/partAlignments').PartsVerseLinks;
+        const parts = { edition: { edition: 'e', file: '', verseMap: '', index: '_index' }, verses: new Map([[1, [v]]]) };
+        expect(lexemesAt(parts, 1, 0, false)).toEqual(['hbo:0871a']);
+        expect(lexemesAt(parts, 1, 2, false)).toEqual(['hbo:7225']);
+        expect(lexemesAt(parts, 1, 3, true)).toEqual(['grc:1537', 'grc:4053']);
+        expect(lexemesAt(parts, 1, 9, false)).toEqual([]);
+    });
+
+    it('says each meaning once, and nothing without an entry', async () => {
+        const { entryFrom, cardHtml } = await import('./wordcard');
+        const sense = (gloss: string) => ({ lemma: 'רֵאשִׁית', transliteration: 're.shit', gloss });
+        const e = entryFrom('hbo:7225', [sense('first'), sense('first'), sense('<best>')], ['anfang', 'b', 'c', 'd', 'e', 'f'])!;
+        expect(e.glosses).toEqual(['first', '<best>']);
+        expect(e.renderings).toHaveLength(5);
+        expect(entryFrom('hbo:0871a', null, ['in'])).toBeNull();
+        const labels = { meanings: 'M', renderings: 'R', none: 'None', failed: '', loading: '', close: '' };
+        expect(cardHtml([e], labels, 'deu')).toContain('first · &lt;best&gt;');
+        expect(cardHtml([e], labels, 'deu')).toContain('STEPBible.org');
+        expect(cardHtml([], labels, 'deu')).toBe('<div>None</div>');
     });
 });

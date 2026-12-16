@@ -17,6 +17,7 @@
  * memory.
  */
 
+import type { ChapterNumbers } from '../reader/partAlignments';
 import { GILYON_ADAPTED, GILYON_CATALOGUE, GILYON_NEAR_LANGUAGES, type AdaptedConfig, type GilyonPrefs } from './config';
 import { explicitMentions, hasContent, joinSpeeches, toItems, wordNames, type GilyonItem, type RawAnnotationFile, type RawBodyFile, forTranslators } from './model';
 import { parseRef } from './refs';
@@ -175,9 +176,9 @@ export function adaptedCollections(): CollectionInfo[] {
 /** An adapted collection's book (HelloAO, unfoldingWord: its chapter),
  *  converted, once per visit and language: read(path) gives its files. Null
  *  when the publisher has no notes on it. */
-function adaptedBook(a: AdaptedConfig, book: string, chapter: number, lang: string | null): Promise<((path: string) => unknown) | null> {
+function adaptedBook(a: AdaptedConfig, book: string, chapters: number[], lang: string | null): Promise<((path: string) => unknown) | null> {
     const code = (lang && a.languages[lang]) || null;
-    const url = `adapted:${a.key}/${book}/${a.adapter === 'helloao' || a.adapter === 'unfoldingword' ? `${chapter}/` : ''}${code ?? ''}`;
+    const url = `adapted:${a.key}/${book}/${a.adapter === 'helloao' || a.adapter === 'unfoldingword' ? `${chapters.join('+')}/` : ''}${code ?? ''}`;
     let p = cache.get(url) as Promise<((path: string) => unknown) | null> | undefined;
     if (!p) {
         p = (async () => {
@@ -195,13 +196,13 @@ function adaptedBook(a: AdaptedConfig, book: string, chapter: number, lang: stri
                 }
                 if (a.adapter === 'helloao') {
                     const { load } = await import('./vendor/helloao.mjs');
-                    const c = await load({ source: a.resource, book, chapters: [chapter], ...(a.top ? { top: a.top } : {}) });
+                    const c = await load({ source: a.resource, book, chapters, ...(a.top ? { top: a.top } : {}) });
                     return (path: string) => c.files.get(path) ?? null;
                 }
                 if (a.adapter === 'unfoldingword') {
                     // (The adapter keeps the book's notes for its other chapters.)
                     const { load } = await import('./vendor/unfoldingword.mjs');
-                    const c = await load({ dataset: a.resource, book, chapters: [chapter] });
+                    const c = await load({ dataset: a.resource, book, chapters });
                     return (path: string) => c.files.get(path) ?? null;
                 }
                 const { load } = await import('./vendor/aquifer.mjs');
@@ -242,8 +243,16 @@ export async function loadChapterAnnotations(
     prefs: GilyonPrefs,
     /** adapted: false leaves out the collections an adapter reads (they
      *  download a whole book): for showing the others first. */
-    opts: { adapted?: boolean } = {}
+    opts: {
+        adapted?: boolean;
+        /** The chapters the page draws on (anchor.ts numbersOnScreen), where
+         *  the Bible divides the text its own way; anchorAnnotations then
+         *  keeps what is on the page. */
+        numbers?: ChapterNumbers;
+    } = {}
 ): Promise<ChapterAnnotations> {
+    const numbers = opts.numbers ?? { source: [chapter], english: [chapter] };
+    const wanted = [...new Set([...numbers.source, ...numbers.english])];
     const { collections, twoLetter } = await loadCatalogue();
     // The Bible's language, two-letter: by the catalogue, else by an adapted
     // collection's languages (their publisher's codes are three-letter too).
@@ -287,7 +296,7 @@ export async function loadChapterAnnotations(
                 ? await adaptedBook(
                       c.adapted,
                       book,
-                      chapter,
+                      numbers.english,
                       (lang && c.languages.includes(lang) && lang) || near.find((l) => c.languages.includes(l)) || null
                   )
                 : null;
@@ -305,7 +314,7 @@ export async function loadChapterAnnotations(
                 (manifest.sourceLanguage && bodyLangs.includes(manifest.sourceLanguage) && manifest.sourceLanguage) ||
                 bodyLangs[0] ||
                 null;
-            const files = manifest.files.filter((f) => coversChapter(f, book, chapter));
+            const files = manifest.files.filter((f) => wanted.some((n) => coversChapter(f, book, n)));
             const items = forTranslators((
                 await Promise.all(
                     files.map(async (f) => {
