@@ -6,7 +6,7 @@
  * Its catalog (`/manifest.json`) has no CORS header, so what it covers is
  * kept here (2026-12-16; `node scripts/check-singing-bible.mjs` compares):
  *
- *   sbe  English (Singing Bible Edition)  all 1,189 chapters, 20 styles
+ *   sbe  English (Berean Standard Bible)  all 1,189 chapters, 20 styles
  *   rv9  Spanish (Reina-Valera 1909)      all 1,189 chapters, 2 styles
  *   rom  Romanian                         John only, 1 style
  *
@@ -27,8 +27,8 @@ export const SINGING_BIBLE_ENABLED = false
 
 const PREVIEW_KEY = "bw-sung-preview"
 
-export function singingBibleOn(): boolean {
-  if (SINGING_BIBLE_ENABLED) return true
+/** A visit that opened a page with `?sung=1`: shows every player (./sung.ts). */
+export function sungPreview(): boolean {
   if (typeof window === "undefined") return false
   try {
     if (new URLSearchParams(window.location.search).get("sung") === "1") sessionStorage.setItem(PREVIEW_KEY, "1")
@@ -68,11 +68,12 @@ const CHAPTERS = (
 
 export type SungVoice = "male" | "female"
 export type SungStyle = { id: string; name: string }
-export type SungChoice = { style: string; voice: SungVoice }
+/** Empty where an edition leaves no choice. */
+export type SungChoice = { style: string; voice: SungVoice | "" }
 
 export interface SungEdition {
   id: string
-  /** What is sung: not always the words on screen. */
+  /** The text that is sung: not always the one on screen. */
   edition: string
   voices: SungVoice[]
   /** The first is where a visitor starts. Names as TheSinging.Bible writes them. */
@@ -90,7 +91,7 @@ const styles = (list: string): SungStyle[] =>
 export const SUNG: Record<string, SungEdition> = {
   eng: {
     id: "sbe",
-    edition: "Singing Bible Edition",
+    edition: "Berean Standard Bible",
     voices: ["male", "female"],
     styles: styles(
       "country:Country|sea-shanty:Sea Shanty/Pirate|praise:Praise|opera:Dramatic/Opera|hip-hop:Hip-Hop|rnb:R&B/Soul|" +
@@ -114,19 +115,24 @@ export const SUNG: Record<string, SungEdition> = {
   },
 }
 
+/** The place of a chapter that an English Bible has, or null. */
+export function canonBook(book: string, chapter: number): { num: number; slug: string } | null {
+  const b = BOOK_BY_CODE.get(book.toUpperCase())
+  return b && Number.isInteger(chapter) && chapter >= 1 && chapter <= CHAPTERS[b.num - 1] ? b : null
+}
+
 /** What there is to choose from for a chapter, or null when it isn't sung. */
 export function sungOptions(iso: string, book: string, chapter: number): SungEdition | null {
-  const b = BOOK_BY_CODE.get(book.toUpperCase())
   const e = Object.hasOwn(SUNG, iso) ? SUNG[iso] : undefined
-  if (!b || !e || !Number.isInteger(chapter) || chapter < 1 || chapter > CHAPTERS[b.num - 1]) return null
+  if (!e || !canonBook(book, chapter)) return null
   return e.books && !e.books.includes(book.toUpperCase()) ? null : e
 }
 
 /** A saved choice made good: what an edition doesn't have becomes its default. */
 export function sungChoice(e: SungEdition, saved?: Partial<Record<keyof SungChoice, unknown>> | null): SungChoice {
   return {
-    style: e.styles.find((s) => s.id === saved?.style)?.id ?? e.styles[0].id,
-    voice: e.voices.find((v) => v === saved?.voice) ?? e.voices[0],
+    style: e.styles.find((s) => s.id === saved?.style)?.id ?? e.styles[0]?.id ?? "",
+    voice: e.voices.find((v) => v === saved?.voice) ?? e.voices[0] ?? "",
   }
 }
 

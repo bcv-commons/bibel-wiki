@@ -1,11 +1,12 @@
 <script lang="ts">
     /**
      * The chapter sung: a card in the manner of the players other music
-     * services let sites embed, with TheSinging.Bible's mark and colours. Our
-     * own code (their pages can't be framed); its props are what an embed's
-     * address could carry, so that a real one can take its place.
+     * services let sites embed, with the mark and colours of who sings it
+     * (../bw/sung.ts). Our own code (their pages can't be framed); its props
+     * are what an embed's address could carry, so that a real one can take
+     * its place.
      *
-     * Nothing is fetched from TheSinging.Bible before play is pressed.
+     * Nothing is fetched from them before play is pressed.
      */
     import { t } from '../bw/ui-locales';
     import { currentUiLang } from '../../stores/region-store';
@@ -16,10 +17,12 @@
         resumePlayback,
         seekTo
     } from '../../stores/audio-store';
-    import { singingBibleUrl, sungChoice, sungOptions, type SungChoice } from '../bw/singing-bible';
+    import { sungChoice, type SungChoice } from '../bw/singing-bible';
+    import type { SungSource } from '../bw/sung';
     import { $sungPlaying as sungPlaying, $sungFailed as sungFailed, playSung, sameSong, savedChoice, saveChoice } from './singing-audio';
 
     type Props = {
+        source: SungSource;
         iso: string;
         book: string;
         chapter: number;
@@ -28,12 +31,12 @@
         style?: string;
         voice?: 'male' | 'female';
     };
-    let { iso, book, chapter, title, style, voice }: Props = $props();
+    let { source, iso, book, chapter, title, style, voice }: Props = $props();
 
     const uiLang = currentUiLang();
-    const tr = (k: string) => t(uiLang, 'reader.' + k);
+    const tr = (k: string, name = '') => t(uiLang, 'reader.' + k).replace('{name}', name);
 
-    let options = $derived(sungOptions(iso, book, chapter));
+    let options = $derived(source.options(iso, book, chapter));
     let picked = $state<{ iso: string; choice: SungChoice } | null>(null);
     let choice = $derived.by(() => {
         if (!options) return null;
@@ -41,7 +44,7 @@
         const saved = savedChoice(iso, options);
         return sungChoice(options, { style: style ?? saved.style, voice: voice ?? saved.voice });
     });
-    let song = $derived(choice && { iso, book, chapter, ...choice });
+    let song = $derived(choice && { source: source.id, iso, book, chapter, ...choice });
 
     let here = $derived(sameSong($sungPlaying, song));
     let playing = $derived(here && $audioPlayState !== 'idle');
@@ -51,7 +54,7 @@
     /** Where the bar is being dragged to; the song moves when it is let go. */
     let dragged = $state<number | null>(null);
     let time = $derived(dragged ?? (here ? $audioPosition.time : 0));
-    let link = $derived(choice && singingBibleUrl(iso, book, chapter, choice));
+    let link = $derived(choice && source.pageUrl(iso, book, chapter, choice));
 
     // The floating mini player gives way while this card shows the song.
     let card = $state<HTMLElement>();
@@ -86,26 +89,27 @@
         picked = { iso, choice: next };
         saveChoice(iso, next);
         // Another recording, of another length: from its start.
-        if (wasPlaying) playSung({ iso, book, chapter, ...next }, title);
+        if (wasPlaying) playSung({ source: source.id, iso, book, chapter, ...next }, title);
     }
 </script>
 
 {#if options && choice}
-    <section class="sung" bind:this={card} aria-label={tr('sungLabel')}>
-        <img class="mark" src="/img/thesinging-bible/icon.svg" alt="" width="96" height="96" />
+    <section class="sung {source.id}" bind:this={card} aria-label={tr('sungLabel', source.name)}>
+        <img class="mark" src={source.mark} alt="" width="96" height="96" />
         <div class="head">
             <div class="title" dir="auto">{title}</div>
             <div class="sub">{tr('sungWordForWord')} · <span dir="auto">{options.edition}</span></div>
         </div>
-        <a class="logo" href={link} target="_blank" rel="noopener" aria-label={tr('sungOpen')} title={tr('sungOpen')}>
-            <img src="/img/thesinging-bible/logo-tm.svg" alt="TheSinging.Bible" width="102" height="40" />
+        <a class="logo" href={link} target="_blank" rel="noopener" aria-label={tr('sungOpen', source.site)} title={tr('sungOpen', source.site)}>
+            {#if source.logo}<img src={source.logo} alt={source.site} width="102" height="40" />{:else}{source.site}{/if}
         </a>
+        {#if options.styles.length || options.voices.length}
         <div class="picks">
             {#if options.styles.length > 1}
                 <select aria-label={tr('sungStyle')} value={choice.style} onchange={(e) => choose({ style: e.currentTarget.value })}>
                     {#each options.styles as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
                 </select>
-            {:else}
+            {:else if options.styles.length}
                 <span class="only">{options.styles[0].name}</span>
             {/if}
             {#if options.voices.length > 1}
@@ -118,6 +122,7 @@
                 </select>
             {/if}
         </div>
+        {/if}
         <div class="bar" dir="ltr">
             <button type="button" class="play" onclick={toggle} aria-label={t(uiLang, playing ? 'audioPlayer.pause' : 'audioPlayer.play')} aria-busy={loading}>
                 {#if loading}
@@ -157,7 +162,8 @@
 <style>
     /* Its own look in every theme, as an embedded player would have. */
     .sung {
-        --teal: #00877d;
+        --tint: #00877d;
+        --tint-deep: #006f66;
         display: grid;
         grid-template: 'mark head logo' auto 'mark picks picks' auto 'mark bar bar' auto / 96px minmax(0, 1fr) auto;
         column-gap: 16px;
@@ -166,7 +172,7 @@
         box-sizing: border-box;
         width: 100%;
         max-width: 620px;
-        margin: 28px auto;
+        margin: 0 auto;
         padding: 14px 16px;
         border: 1px solid #d9e2e1;
         border-radius: 12px;
@@ -181,6 +187,10 @@
             sans-serif;
         text-align: start;
         scroll-margin: 40vh 0;
+    }
+    .sung.musical {
+        --tint: #2f6bb3;
+        --tint-deep: #24558f;
     }
     .mark {
         grid-area: mark;
@@ -207,6 +217,9 @@
         grid-area: logo;
         align-self: start;
         border-radius: 6px;
+        color: var(--tint-deep);
+        font-size: 14px;
+        font-weight: 600;
     }
     .logo img {
         display: block;
@@ -251,12 +264,12 @@
         padding: 0;
         border: 0;
         border-radius: 50%;
-        background: var(--teal);
+        background: var(--tint);
         color: #fff;
         cursor: pointer;
     }
     .play:hover {
-        background: #006f66;
+        background: var(--tint-deep);
     }
     .play:focus-visible,
     .logo:focus-visible,
@@ -282,7 +295,7 @@
         margin: 0;
         appearance: none;
         -webkit-appearance: none;
-        background: linear-gradient(to right, var(--teal) var(--done), #dbe4e3 var(--done)) center / 100% 4px no-repeat;
+        background: linear-gradient(to right, var(--tint) var(--done), #dbe4e3 var(--done)) center / 100% 4px no-repeat;
         cursor: pointer;
     }
     input[type='range']:disabled {
@@ -294,14 +307,14 @@
         width: 14px;
         height: 14px;
         border-radius: 50%;
-        background: var(--teal);
+        background: var(--tint);
     }
     input[type='range']::-moz-range-thumb {
         width: 14px;
         height: 14px;
         border: 0;
         border-radius: 50%;
-        background: var(--teal);
+        background: var(--tint);
     }
     input[type='range']:disabled::-webkit-slider-thumb {
         visibility: hidden;
@@ -339,6 +352,8 @@
         }
         .logo {
             align-self: center;
+            font-size: 13px;
+            white-space: nowrap;
         }
         .logo img {
             width: 64px;

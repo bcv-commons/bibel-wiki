@@ -41,8 +41,9 @@
     import { resolveChapterAudioUrl, loadAudioChapterTiming, type ResolvedAudio } from '../bw/dbt-media';
     import { loadChapterTiming, verseAtTime, type TimingRow } from '../bw/pkf-timing';
     import { loadVernacularFontFace } from '../bw/vernacular-font';
-    import { singingBibleOn, sungOptions } from '../bw/singing-bible';
-    import SingingPlayer from './SingingPlayer.svelte';
+    import { sungPreview } from '../bw/singing-bible';
+    import { sungSources } from '../bw/sung';
+    import SungChapter from './SungChapter.svelte';
     import { biblePath, isReaderPath, parseBiblePath } from './bible-url';
     import { t, localeCode } from '../bw/ui-locales';
     import { loadChapterAnnotations, type ChapterAnnotations } from '../gilyon/load';
@@ -413,15 +414,15 @@
             $readerPlaying.book === currentBook?.bookCode &&
             $readerPlaying.chapter === currentChapter
     );
-    /** The chapter is sung (TheSinging.Bible): its player is below the text. */
-    const sungOn = singingBibleOn();
+    /** Who has the chapter sung: their player is below the text. */
+    const sungAll = sungPreview();
     let sungHere = $derived(
-        sungOn && mode === 'text' && !$parallelViewStore && !!currentBook && !!sungOptions(iso, currentBook.bookCode, currentChapter)
+        mode === 'text' && !$parallelViewStore && currentBook ? sungSources(iso, currentBook.bookCode, currentChapter, sungAll) : []
     );
     let sungEl = $state<HTMLElement>();
     function showSung() {
         sungEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        sungEl?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+        sungEl?.querySelector<HTMLElement>('button.play')?.focus({ preventScroll: true });
     }
 
     /** Name of the chapter that is playing, when it is another one. */
@@ -1112,7 +1113,7 @@
             onChapterTap={(r) => openPicker(r, 'chapter')}
             onMenu={openSidebar}
             parallelViewActive={$parallelViewStore}
-            onSung={sungHere ? showSung : null}
+            onSung={sungHere.length ? showSung : null}
             storyUrl={storyIndex && currentBook ? chapterStoryPath(storyIndex, iso, currentBook.bookCode, currentChapter, currentAllowedTemplates()) : null}
         />
 
@@ -1302,9 +1303,9 @@
             {/if}
         </div>
 
-        {#if sungHere && currentBook && rendered && !rendering}
+        {#if sungHere.length && currentBook && rendered && !rendering}
             <div bind:this={sungEl}>
-                <SingingPlayer {iso} book={currentBook.bookCode} chapter={currentChapter} title={`${bookLabel} ${chapterLabel}`} />
+                <SungChapter sources={sungHere} {iso} book={currentBook.bookCode} chapter={currentChapter} title={`${bookLabel} ${chapterLabel}`} />
             </div>
         {/if}
 

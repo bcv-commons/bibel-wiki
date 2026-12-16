@@ -1,5 +1,5 @@
 /**
- * A chapter sung (TheSinging.Bible), played through the app's one audio
+ * A chapter sung (whoever sings it: ../bw/sung.ts), played through the app's one audio
  * engine (stores/audio-store.ts) like the reader's own audio: it carries on
  * when the visitor turns the page, and stops at the end of the chapter.
  */
@@ -16,10 +16,11 @@ import {
   setContinuousHandlers,
   unlockAudio,
 } from "../../stores/audio-store"
-import { sungAudioUrl, sungChoice, type SungChoice, type SungEdition } from "../bw/singing-bible"
+import { sungChoice, type SungChoice, type SungEdition } from "../bw/singing-bible"
+import { SUNG_SOURCES, type SungSource } from "../bw/sung"
 import { biblePath } from "./bible-url"
 
-export type SungChapter = SungChoice & { iso: string; book: string; chapter: number }
+export type SungChapter = SungChoice & { source: SungSource["id"]; iso: string; book: string; chapter: number }
 
 /** The song that is loaded (playing or paused), or null. */
 export const $sungPlaying = atom<SungChapter | null>(null)
@@ -40,8 +41,9 @@ $audioFailed.subscribe((id) => {
 /** The song last started, by its engine id. */
 let last: { id: string; song: SungChapter } | null = null
 
-/** A song that hasn't begun after this long is given up. */
-const START_WITHIN_MS = 30_000
+/** A song that hasn't begun after this long is given up. (Bible Hub's server
+ *  has taken over 20 seconds.) */
+const START_WITHIN_MS = 60_000
 let startTimer: ReturnType<typeof setTimeout> | undefined
 $audioPosition.subscribe(({ time }) => {
   if (time > 0) clearTimeout(startTimer)
@@ -51,29 +53,30 @@ $audioPlayState.subscribe((state) => {
 })
 
 export const sameSong = (a: SungChapter | null, b: SungChapter | null) =>
-  !!a && !!b && a.iso === b.iso && a.book === b.book && a.chapter === b.chapter && a.style === b.style && a.voice === b.voice
+  !!a && !!b && a.source === b.source && a.iso === b.iso && a.book === b.book && a.chapter === b.chapter && a.style === b.style && a.voice === b.voice
 
 /** Play a chapter's song from its start. Call it directly from a tap.
  *  `title`: the chapter's name in the reader's language. */
 export function playSung(song: SungChapter, title: string) {
-  const url = sungAudioUrl(song.iso, song.book, song.chapter, song)
-  if (!url) return
+  const source = SUNG_SOURCES.find((s) => s.id === song.source)
+  const url = source?.audioUrl(song.iso, song.book, song.chapter, song)
+  if (!source || !url) return
   // One thing at a time: the reader's own videos stop.
   document.querySelectorAll<HTMLVideoElement>("#reader-root video").forEach((v) => v.pause())
   setContinuousHandlers(null)
   setAudioUrlRefresher(null)
   unlockAudio()
   // (Style and voice are in the id: another recording is another file.)
-  const id = `sung:${song.iso}:${song.voice}:${song.style}`
+  const id = `sung:${song.source}:${song.iso}:${song.voice}:${song.style}`
   last = { id, song }
   playContinuous({
     kind: "sung",
     distinctId: id,
     bookCode: song.book,
     chapter: song.chapter,
-    bookName: "TheSinging.Bible",
-    title: `${title} · TheSinging.Bible`,
-    imageUrl: "/img/thesinging-bible/apple-touch-icon.png",
+    bookName: source.name,
+    title: `${title} · ${source.name}`,
+    imageUrl: source.picture,
     audioUrl: url,
     href: biblePath(song.iso, { book: song.book, chapter: song.chapter }),
   })
@@ -99,6 +102,26 @@ export function savedChoice(iso: string, e: SungEdition): SungChoice {
 export function saveChoice(iso: string, c: SungChoice) {
   try {
     localStorage.setItem(key(iso), JSON.stringify(c))
+  } catch {
+    /* private mode */
+  }
+}
+
+// ---- Which player the visitor chose ----
+
+const SOURCE_KEY = "bw-sung-source"
+
+export function savedSource(): string | null {
+  try {
+    return localStorage.getItem(SOURCE_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function saveSource(id: SungSource["id"]) {
+  try {
+    localStorage.setItem(SOURCE_KEY, id)
   } catch {
     /* private mode */
   }

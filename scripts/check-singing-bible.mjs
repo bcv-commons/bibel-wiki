@@ -1,5 +1,7 @@
-// Compares src/lib/bw/singing-bible.ts with TheSinging.Bible's own catalogue:
+// Compares src/lib/bw/singing-bible.ts with TheSinging.Bible's own catalogue,
+// and src/lib/bw/musical-bible.ts with Bible Hub's folder of recordings:
 // node scripts/check-singing-bible.mjs  (by hand, now and then; they add styles)
+import { musicalAudioUrl } from "../src/lib/bw/musical-bible.ts"
 import { SUNG, sungAudioUrl, sungOptions } from "../src/lib/bw/singing-bible.ts"
 
 const res = await fetch("https://thesinging.bible/manifest.json")
@@ -35,4 +37,15 @@ for (const e of [SUNG.eng])
     const t = m.styles.find((x) => x.id === s.id)
     if (t && t.name !== s.name) console.log(`name of ${s.id}: "${t.name}" there, "${s.name}" here`)
   }
-process.exitCode = gone.length || extra.length ? 1 : 0
+
+const list = await fetch("https://openbible.com/audio/bsb_musical/")
+if (!list.ok) throw new Error(`bsb_musical: HTTP ${list.status}`)
+const files = new Set([...(await list.text()).matchAll(/href="([^"/]+\.mp3)"/g)].map((x) => x[1]))
+const named = new Set()
+for (const book of CODES) for (let c = 1, u; (u = musicalAudioUrl("eng", book, c)); c++) named.add(u.split("/").pop())
+const wrong = [...named].filter((f) => !files.has(f))
+const more = [...files].filter((f) => !named.has(f))
+console.log(`Musical Bible: ${named.size} chapters here, ${files.size} in their folder`)
+if (wrong.length) console.log(`not in their folder: ${wrong.slice(0, 20).join(", ")}`)
+if (more.length) console.log(`not here: ${more.slice(0, 20).join(", ")}`)
+process.exitCode = gone.length || extra.length || wrong.length || more.length ? 1 : 0
