@@ -152,6 +152,8 @@ export const fr = {
     wordCardNone: "Le lexique n’a pas d’entrée pour ce mot.",
     wordCardFailed: "Le mot n’a pas pu être chargé.",
     wordCardLoading: "Chargement…",
+    chapterFailed: "Le texte de ce chapitre n’a pas pu être chargé.",
+    chapterRetry: "Réessayer",
     sungBy: "Chanté par :",
     sungLabel: "Ce chapitre chanté, par {name}",
     sungWordForWord: "Chanté mot pour mot",

@@ -48,17 +48,23 @@ export interface ChapterVerse {
   label: string
   num: number | null
   text: string
+  /** The psalm's title, when `text` begins with one. */
+  title?: string
 }
 
 /** A chapter's verses in reading order, headings/notes/intro excluded — the
  *  text every non-HTML consumer uses (story verse text, parallel view,
  *  search, audio sync). */
 export function chapterVerses(doc: SofriaDoc): ChapterVerse[] {
-  return verseList(extractEntries(doc)).map((v) => ({
-    label: v.verse,
-    num: verseLabelStart(v.verse),
-    text: v.text,
-  }))
+  return verseList(extractEntries(doc)).map((v) => {
+    const title = doc.titles?.[v.verse]
+    return {
+      label: v.verse,
+      num: verseLabelStart(v.verse),
+      text: v.text,
+      ...(title && v.text.startsWith(title) ? { title } : {}),
+    }
+  })
 }
 
 /** A video placed at a verse (from a PKF language's media manifest). */

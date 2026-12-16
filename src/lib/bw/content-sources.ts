@@ -2,6 +2,7 @@
  * Multi-source content resolution for Bible text and audio.
  */
 
+import { fetchText } from "./fetch-text"
 import type { SofriaSeq } from "../sofria/types"
 import type { FlatVerse } from "../sofria/convert"
 
@@ -42,7 +43,7 @@ export async function fetchHelloaoChapter(
   chapter: number,
 ): Promise<HelloaoChapterJson | null> {
   try {
-    const resp = await fetch(`${HELLOAO_API}/${tid}/${book}/${chapter}.json`)
+    const resp = await fetchText(`${HELLOAO_API}/${tid}/${book}/${chapter}.json`)
     if (!resp.ok) return null
     const json = await resp.json()
     if (!Array.isArray(json?.chapter?.content)) return null
@@ -58,7 +59,7 @@ async function fetchDbtTextOnce(
   chapter: number,
 ): Promise<FlatVerse[] | null> {
   const url = `${DBT_PROXY}?type=text&fileset_id=${filesetId}&book_id=${book}&chapter_id=${chapter}`
-  const resp = await fetch(url)
+  const resp = await fetchText(url)
   if (!resp.ok) return null
 
   const json = await resp.json()
@@ -124,7 +125,7 @@ export async function fetchDbtSofria(
 ): Promise<SofriaSeq | null> {
   try {
     const url = `${DBT_PROXY}?type=text&fileset_id=${jsonFilesetId}&book_id=${book}&chapter_id=${chapter}`
-    const resp = await fetch(url)
+    const resp = await fetchText(url)
     if (!resp.ok) return null
 
     const json = await resp.json()
@@ -136,7 +137,7 @@ export async function fetchDbtSofria(
     // The fileset endpoint above only returns a signed URL pointing at the
     // actual structured file — a second, unauthenticated request (straight
     // to DBT's CDN, no proxy/key needed) fetches the real Sofria document.
-    const fileResp = await fetch(path)
+    const fileResp = await fetchText(path)
     if (!fileResp.ok) return null
     const doc = await fileResp.json()
     return doc?.sequence ?? null
@@ -160,7 +161,7 @@ export async function fetchDbtSofria(
 export async function fetchDbtUsx(filesetId: string, book: string): Promise<string | null> {
   try {
     const url = `${DBT_PROXY}?type=text&fileset_id=${filesetId}&book_id=${book}&chapter_id=1`
-    const resp = await fetch(url)
+    const resp = await fetchText(url)
     if (!resp.ok) return null
 
     const json = await resp.json()
@@ -169,7 +170,7 @@ export async function fetchDbtUsx(filesetId: string, book: string): Promise<stri
     const path = item?.path
     if (typeof path !== "string") return null
 
-    const fileResp = await fetch(path)
+    const fileResp = await fetchText(path)
     if (!fileResp.ok) return null
     return await fileResp.text()
   } catch {

@@ -142,6 +142,8 @@ export const zh = {
     wordCardNone: "词典中没有这个词。",
     wordCardFailed: "无法加载该词。",
     wordCardLoading: "加载中…",
+    chapterFailed: "无法加载本章经文。",
+    chapterRetry: "重试",
     sungBy: "演唱：",
     sungLabel: "本章演唱版，由 {name} 提供",
     sungWordForWord: "逐字演唱",

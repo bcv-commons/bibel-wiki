@@ -143,6 +143,8 @@ export const id = {
     wordCardNone: "Leksikon tidak memuat kata ini.",
     wordCardFailed: "Kata tidak dapat dimuat.",
     wordCardLoading: "Memuat…",
+    chapterFailed: "Teks pasal ini tidak dapat dimuat.",
+    chapterRetry: "Coba lagi",
     sungBy: "Dinyanyikan oleh:",
     sungLabel: "Pasal ini dinyanyikan, oleh {name}",
     sungWordForWord: "Dinyanyikan kata demi kata",

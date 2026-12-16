@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 interface Props {
   /** Shown immediately — small, fast to load. */
@@ -28,6 +28,10 @@ interface Props {
  *
  * Each image upgrades independently (no page-wide "wait for everything"
  * gate) — simpler, and one slow/failed image never holds up the rest.
+ *
+ * A "lazy" image upgrades only once it is on screen, or nearly: the story
+ * cards are in every Bible page too, hidden, and their full pictures (over
+ * 1 MB each) must not compete with the chapter's text.
  */
 export default function ProgressiveImage({
   thumbSrc,
@@ -40,6 +44,19 @@ export default function ProgressiveImage({
 }: Props) {
   const [src, setSrc] = useState(thumbSrc)
   const [thumbFailed, setThumbFailed] = useState(false)
+  const ref = useRef<HTMLImageElement>(null)
+  const [seen, setSeen] = useState(loading !== "lazy")
+
+  useEffect(() => {
+    if (seen || !ref.current) return
+    if (typeof IntersectionObserver === "undefined") {
+      setSeen(true)
+      return
+    }
+    const near = new IntersectionObserver(([e]) => e.isIntersecting && setSeen(true), { rootMargin: "200px" })
+    near.observe(ref.current)
+    return () => near.disconnect()
+  }, [seen])
 
   useEffect(() => {
     setSrc(thumbSrc)
@@ -47,7 +64,7 @@ export default function ProgressiveImage({
   }, [thumbSrc])
 
   useEffect(() => {
-    if (!fullSrc || fullSrc === thumbSrc) return
+    if (!seen || !fullSrc || fullSrc === thumbSrc) return
     let cancelled = false
     const img = new Image()
     // Not a visible DOM element — deprioritize relative to whatever's
@@ -78,10 +95,11 @@ export default function ProgressiveImage({
     return () => {
       cancelled = true
     }
-  }, [thumbSrc, fullSrc, fallbackSrc])
+  }, [seen, thumbSrc, fullSrc, fallbackSrc])
 
   return (
     <img
+      ref={ref}
       src={src}
       alt={alt}
       className={className}

@@ -1,3 +1,4 @@
+import { fetchText } from "./fetch-text"
 import { pkfUrl } from "./pkf-url"
 
 /**
@@ -89,9 +90,12 @@ const overlapCache = new Map<string, Promise<LanguageOverlap | null>>()
 export function loadLanguageOverlap(iso: string): Promise<LanguageOverlap | null> {
   const cached = overlapCache.get(iso)
   if (cached) return cached
-  const p = fetch(pkfUrl(`/catalog/${iso[0]}/${iso}/overlap.json`))
+  const p = fetchText(pkfUrl(`/catalog/${iso[0]}/${iso}/overlap.json`))
     .then((r) => (r.ok ? (r.json() as Promise<LanguageOverlap>) : null))
-    .catch(() => null)
+    .catch(() => {
+      overlapCache.delete(iso) // not reached: asked again next time
+      return null
+    })
   overlapCache.set(iso, p)
   return p
 }
@@ -104,10 +108,13 @@ const bookCountCache = new Map<string, Promise<number | null>>()
 function helloaoBookCount(id: string): Promise<number | null> {
   const cached = bookCountCache.get(id)
   if (cached) return cached
-  const p = fetch(`${HELLOAO_API}/${encodeURIComponent(id)}/books.json`)
+  const p = fetchText(`${HELLOAO_API}/${encodeURIComponent(id)}/books.json`)
     .then((r) => (r.ok ? (r.json() as Promise<{ books?: unknown[] }>) : null))
     .then((d) => (Array.isArray(d?.books) ? d!.books.length : null))
-    .catch(() => null)
+    .catch(() => {
+      bookCountCache.delete(id)
+      return null
+    })
   bookCountCache.set(id, p)
   return p
 }

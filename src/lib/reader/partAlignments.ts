@@ -42,7 +42,7 @@
 
 import type { ChapterVerse } from '../sofria';
 import { fingerprints } from '../sofria/vendor/verse-text/text_fingerprint.mjs';
-import { TOKENIZER_VERSION } from '../sofria/vendor/verse-text/tokenize.js';
+import { TOKENIZER_VERSION, tokenize } from '../sofria/vendor/verse-text/tokenize.js';
 
 export const PART_ALIGNMENTS_URL = 'https://huggingface.co/datasets/bcv-commons/part-alignments/resolve/main';
 /** Hex digits of a chapter fingerprint in `_fingerprints.txt`. */
@@ -132,6 +132,30 @@ export async function chapterFingerprint(chapter: number, verses: ChapterVerse[]
     }
     const { chapters } = await fingerprints(byVerse);
     return chapters[chapter]?.slice(0, CHAPTER_FP_HEX) ?? null;
+}
+
+/** The verses without the titles some begin with, as editions that don't
+ *  count a psalm's title into verse 1 publish them; null when none does. */
+export function withoutTitles(verses: ChapterVerse[]): ChapterVerse[] | null {
+    if (!verses.some((v) => v.title)) return null;
+    return verses.map((v) => (v.title ? { ...v, text: v.text.slice(v.title.length).trim() } : v));
+}
+
+/** The published edition whose text of the chapter is the one on screen,
+ *  with the titles verses begin with or (`untitled`) without them. */
+async function editionOnScreen(
+    iso: string,
+    bookCode: string,
+    chapter: number,
+    verses: ChapterVerse[],
+    hint: string | null
+): Promise<{ edition: PartsEdition; untitled: boolean } | null> {
+    for (const text of [verses, withoutTitles(verses)]) {
+        const fp = text && (await chapterFingerprint(chapter, text));
+        const edition = fp ? await findPartsEdition(iso, bookCode, chapter, fp, hint) : null;
+        if (edition) return { edition, untitled: text !== verses };
+    }
+    return null;
 }
 
 // ── Editions ────────────────────────────────────────────────────────────────
@@ -306,6 +330,9 @@ export interface ChapterParts {
     verses: Map<number, PartsVerseLinks[]>;
     /** The edition's verse map (source key → its own), where they differ. */
     map?: Record<string, string>;
+    /** Verses that begin with a title the edition doesn't count: their word
+     *  positions are already moved past it. */
+    titled?: Set<number>;
 }
 
 /** The chapters a page draws on, as the source text and as English Bibles
@@ -351,8 +378,7 @@ export async function chapterNumbers(
     verses: ChapterVerse[],
     hint: string | null
 ): Promise<ChapterNumbers> {
-    const fp = await chapterFingerprint(chapter, verses);
-    const edition = fp ? await findPartsEdition(iso, bookCode, chapter, fp, hint) : null;
+    const edition = (await editionOnScreen(iso, bookCode, chapter, verses, hint))?.edition;
     const [own, english] = edition ? await Promise.all([verseMapFile(edition.verseMap), englishVerseMap()]) : [null, null];
     return own && english ? numbersFrom(bookCode, chapter, own, english) : { source: [chapter], english: [chapter] };
 }
@@ -369,10 +395,12 @@ export async function getChapterParts(
     verses: ChapterVerse[],
     hint: string | null
 ): Promise<ChapterParts | null> {
-    const fp = await chapterFingerprint(chapter, verses);
-    if (!fp) return null;
-    const edition = await findPartsEdition(iso, bookCode, chapter, fp, hint);
-    if (!edition) return null;
+    const found = await editionOnScreen(iso, bookCode, chapter, verses, hint);
+    if (!found) return null;
+    const { edition } = found;
+    // Verse → the words of the title before its first word.
+    const titles = new Map<number, number>();
+    if (found.untitled) for (const v of verses) if (v.title && v.num != null) titles.set(v.num, (tokenize(v.title) as string[]).length);
     const [index, lines, map] = await Promise.all([
         partsIndex(bookCode, edition.index),
         cached(`book:${iso}:${edition.edition}:${edition.file}`, () =>
@@ -391,10 +419,13 @@ export async function getChapterParts(
         if (!m || Number(m[1]) !== chapter) return;
         const verse = Number(m[2]);
         const list = out.get(verse) ?? [];
-        list.push({ key, position: i, source: index[key], links: parseLinks(lines[i]) });
+        const links = parseLinks(lines[i]);
+        const skip = titles.get(verse);
+        if (skip) for (const [unit, at] of links) links.set(unit, at.map((p) => p + skip));
+        list.push({ key, position: i, source: index[key], links });
         out.set(verse, list);
     });
-    return { edition, verses: out, map };
+    return { edition, verses: out, map, ...(titles.size ? { titled: new Set(titles.keys()) } : {}) };
 }
 
 // ── Reading a verse ─────────────────────────────────────────────────────────

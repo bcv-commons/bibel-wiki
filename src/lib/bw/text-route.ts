@@ -1,3 +1,4 @@
+import { fetchText } from "./fetch-text"
 import { pkfUrl } from "./pkf-url"
 
 /**
@@ -34,9 +35,12 @@ const fileCache = new Map<string, Promise<TextRouteFile | null>>()
 function loadTextRouteFile(iso: string): Promise<TextRouteFile | null> {
   const cached = fileCache.get(iso)
   if (cached) return cached
-  const p = fetch(pkfUrl(`/catalog/${iso[0]}/${iso}/text-route.json`))
+  const p = fetchText(pkfUrl(`/catalog/${iso[0]}/${iso}/text-route.json`))
     .then((r) => (r.ok ? (r.json() as Promise<TextRouteFile>) : null))
-    .catch(() => null)
+    .catch(() => {
+      fileCache.delete(iso) // not reached: asked again next time
+      return null
+    })
   fileCache.set(iso, p)
   return p
 }

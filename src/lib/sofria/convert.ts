@@ -19,7 +19,29 @@ export interface Translation {
 
 /** One helloAO chapter response (`/api/<tid>/<BOOK>/<ch>.json`) → Sofria. */
 export function helloaoToSofria(chapterJson: unknown, book: string, translation: Translation): SofriaDoc {
-  return usjChapterToSofriaNative(chapterToUsj(chapterJson, book), translation)
+  const doc = usjChapterToSofriaNative(chapterToUsj(chapterJson, book), translation) as SofriaDoc
+  const titles = versedTitles(chapterJson)
+  return titles ? { ...doc, titles } : doc
+}
+
+/** The titles that verses begin with: the BSB has a psalm's title inside
+ *  verse 1, marked `descriptive`, a mark the converter has no place for. */
+function versedTitles(chapterJson: unknown): Record<string, string> | null {
+  type Item = { type?: string; number?: number; content?: unknown[] }
+  const items = (chapterJson as { chapter?: { content?: Item[] } } | null)?.chapter?.content ?? []
+  const titles: Record<string, string> = {}
+  for (const v of items) {
+    if (v?.type !== "verse" || !Array.isArray(v.content)) continue
+    const parts: string[] = []
+    for (const c of v.content as Array<{ text?: string; descriptive?: boolean } | string>) {
+      if (typeof c === "object" && c && typeof c.text !== "string") continue // a line break, a note
+      if (typeof c !== "object" || !c?.descriptive) break
+      parts.push(c.text!)
+    }
+    const title = parts.join(" ").replace(/\s+/g, " ").trim()
+    if (title) titles[String(v.number)] = title
+  }
+  return Object.keys(titles).length ? titles : null
 }
 
 export interface FlatVerse {

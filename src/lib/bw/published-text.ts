@@ -1,3 +1,4 @@
+import { fetchText } from "./fetch-text"
 import { pkfUrl } from "./pkf-url"
 import type { SofriaDoc } from "../sofria/types"
 
@@ -46,9 +47,12 @@ export function loadPublishedMeta(path: string): Promise<PublishedMeta | null> {
   const folder = editionFolder(path)
   const cached = metaCache.get(folder)
   if (cached) return cached
-  const p = fetch(pkfUrl(`/${folder}_meta.json`))
+  const p = fetchText(pkfUrl(`/${folder}_meta.json`))
     .then((r) => (r.ok ? (r.json() as Promise<PublishedMeta>) : null))
-    .catch(() => null)
+    .catch(() => {
+      metaCache.delete(folder) // not reached: asked again next time
+      return null
+    })
   metaCache.set(folder, p)
   return p
 }
@@ -63,10 +67,13 @@ export async function fetchPublishedChapter(path: string, book: string, chapter:
   const url = pkfUrl(`/${publishedChapterPath(path, meta, book, chapter)}`)
   const cached = chapterCache.get(url)
   if (cached) return cached
-  const p = fetch(url)
+  const p = fetchText(url)
     .then((r) => (r.ok ? (r.json() as Promise<SofriaDoc>) : null))
     .then((doc) => (doc?.sequence ? doc : null))
-    .catch(() => null)
+    .catch(() => {
+      chapterCache.delete(url)
+      return null
+    })
   chapterCache.set(url, p)
   return p
 }

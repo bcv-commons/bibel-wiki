@@ -1,3 +1,4 @@
+import { fetchText } from '../bw/fetch-text';
 import type { Catalog, CatalogDoc } from './catalog';
 import staticBooks from '../bw/bible-books';
 
@@ -28,7 +29,7 @@ export function fetchHelloaoCatalog(translationId: string): Promise<Catalog> {
     if (cached) return cached;
 
     const p = (async () => {
-        const resp = await fetch(`${HELLOAO_API}/${translationId}/books.json`);
+        const resp = await fetchText(`${HELLOAO_API}/${translationId}/books.json`);
         if (!resp.ok) throw new Error(`fetch helloao catalog ${translationId}: ${resp.status}`);
         const json = await resp.json();
         const documents: CatalogDoc[] = (json.books ?? []).map((b: any) => ({

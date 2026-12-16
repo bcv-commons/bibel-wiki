@@ -295,8 +295,11 @@ export async function getChapterAlignment(
             // A verse the edition makes of two source verses keeps the first:
             // ordinals count within one source verse.
             const v = list[0];
-            const layerMain = main?.[v.position];
-            const layerFn = meta?.fn?.[v.position];
+            // (A full alignment's positions don't know of a title before the
+            // verse's first word.)
+            const titled = parts.titled?.has(verse);
+            const layerMain = titled ? undefined : main?.[v.position];
+            const layerFn = titled ? undefined : meta?.fn?.[v.position];
             if (layerMain || layerFn) {
                 result.set(verse, layerFn ? { compact: layerMain ?? '', fn: layerFn } : { compact: layerMain ?? '' });
                 continue;

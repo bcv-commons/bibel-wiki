@@ -28,6 +28,9 @@ export type SofriaDoc = {
   sequence: SofriaSeq
   /** Set by the whole-book fallback (see pkf.ts / vendored sliceChapter). */
   fallback?: string
+  /** Verse label → the psalm's title that its text begins with, where the
+   *  source counts the title into the verse but marks it (convert.ts). */
+  titles?: Record<string, string>
   [key: string]: unknown
 }
 

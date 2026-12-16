@@ -379,6 +379,10 @@ export function placeItems(
         }
         const named = localEntity(item);
         const placed = placeItem(named, byKey, data.book);
+        // A psalm's title, which the Hebrew counts as a verse or two and this
+        // Bible doesn't, is at its first verse.
+        if (!placed && parts.map?.[`${data.book} ${item.chapter}:${item.verse}`] === `${data.book} ${data.chapter}:title`)
+            return { ...named, chapter: data.chapter, verse: 1, verseSpan: null };
         if (!placed) return here && (item.verse == null || !elsewhere(`${data.book} ${item.chapter}:${item.verse}`)) ? named : [];
         // The verse follows the edition's numbering even when no word does,
         // and the chapter with it (Hebrew Joel 4 is an English Bible's 3).

@@ -1,3 +1,4 @@
+import { fetchText } from "./fetch-text"
 import { chapterVerses, type ChapterVerse, type SofriaDoc } from "../sofria"
 import { pkfChapterSofria } from "../sofria/pkf"
 import { flatVersesToSofria, helloaoToSofria } from "../sofria/convert"
@@ -42,7 +43,7 @@ export interface ChapterDoc {
 async function fetchPkfChapterSofria(template: string, book: string, chapter: number): Promise<SofriaDoc | null | undefined> {
   const url = template.replace("<BOOK>", book).replace("<chapter>", String(chapter))
   try {
-    const response = await fetch(url)
+    const response = await fetchText(url)
     if (response.status === 404) return null
     if (!response.ok) return undefined
     return (await response.json()) as SofriaDoc
@@ -169,6 +170,8 @@ export async function loadChapterDoc(iso: string, book: string, chapter: number)
       winnerSource.set(`${iso}-${book}.${chapter}`, source)
       return { doc, source, edition }
     }
+    // Not there, or not reached: looked for again next time.
+    docCache.delete(cacheKey)
   }
   return null
 }

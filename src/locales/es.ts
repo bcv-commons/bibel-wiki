@@ -150,6 +150,8 @@ export const es = {
     wordCardNone: "El léxico no tiene una entrada para esta palabra.",
     wordCardFailed: "No se pudo cargar la palabra.",
     wordCardLoading: "Cargando…",
+    chapterFailed: "No se pudo cargar el texto de este capítulo.",
+    chapterRetry: "Intentar de nuevo",
     sungBy: "Cantado por:",
     sungLabel: "Este capítulo cantado, por {name}",
     sungWordForWord: "Cantado palabra por palabra",

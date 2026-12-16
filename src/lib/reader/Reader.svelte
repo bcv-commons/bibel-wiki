@@ -329,6 +329,7 @@
         try {
             const [res] = await Promise.all([loadChapterDoc(iso, book.bookCode, ch), appCfgReady]);
             rendered = res ? renderChapter(res.doc, book.bookCode, ch) : null;
+            if (!res) renderError = tr('chapterFailed');
             const draftChapter = !!draft && !isPublishedChapter(draft, book.bookCode, ch);
             draftStatus = draftChapter ? ((await fetchDraftChapter(draft!, book.bookCode, ch))?.status ?? null) : null;
             draftNotes = draftChapter ? await fetchDraftNotes(draft!, book.bookCode, ch) : [];
@@ -1269,7 +1270,12 @@
                     {#if rendering}
                         <div class="text-sm text-base-content/60">{tr('loadingChapter')}</div>
                     {:else if renderError}
-                        <div class="alert alert-error text-sm">{renderError}</div>
+                        <div class="alert alert-error text-sm">
+                            {renderError}
+                            <button type="button" class="btn btn-sm" onclick={() => currentBook && openBookChapter(currentBook, currentChapter)}>
+                                {tr('chapterRetry')}
+                            </button>
+                        </div>
                     {:else if rendered}
                         {#if rendered.introduction}
                             <details class="reader-intro">

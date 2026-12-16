@@ -142,6 +142,8 @@ export const ar = {
     wordCardNone: "لا يوجد مدخل لهذه الكلمة في المعجم.",
     wordCardFailed: "تعذّر تحميل الكلمة.",
     wordCardLoading: "جارٍ التحميل…",
+    chapterFailed: "تعذّر تحميل نص هذا الأصحاح.",
+    chapterRetry: "حاول مرة أخرى",
     sungBy: "ترنيم:",
     sungLabel: "هذا الأصحاح مُرنَّمًا، من {name}",
     sungWordForWord: "مُرنَّم كلمة بكلمة",

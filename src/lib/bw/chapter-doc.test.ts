@@ -218,7 +218,7 @@ describe('loadChapterDoc — PKF per-chapter Sofria', () => {
         const res = await loadChapterDoc('xx10', 'JHN', 3)
         expect(res?.doc).toEqual(doc)
         expect(res?.source).toEqual({ provider: 'pkf', id: 'lang_C04' })
-        expect(fetchMock).toHaveBeenCalledWith('https://x/sofria/JHN/3.sofria.json')
+        expect(fetchMock).toHaveBeenCalledWith('https://x/sofria/JHN/3.sofria.json', expect.anything())
         expect(mockLoadDocSet).not.toHaveBeenCalled()
     })
 
