@@ -19,3 +19,5 @@ export function load(opts: {
     anchors?: string | null;
     fetcher?: typeof fetch;
 }): Promise<AdaptedCollection>;
+/** Let go of the files kept in memory (the last 12 read). */
+export function clearCache(): void;

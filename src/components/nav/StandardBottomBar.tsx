@@ -4,10 +4,11 @@ import { navigate } from "astro:transitions/client"
 import {
   $activePane,
   clearStoriesReturn,
+  enterStories,
+  leaveStories,
   rememberTab,
   showBible,
   showSearch,
-  showStory,
   storiesReturn,
 } from "../../stores/branch-view-store"
 import { currentUiLang } from "../../stores/region-store"
@@ -28,7 +29,8 @@ const HINT_KEY = "bw-stories-hint-seen"
  * Stories is a full-screen mode: on its pages (the stories list on the
  * language's home, collections, stories) the bar gives way to one Bible
  * button in the top corner — "← John 3" when the visitor came from that
- * chapter through the reader's story icon. `html[data-stories-mode]`
+ * chapter. Opening Stories is a step in the browser's history, so Back leads
+ * to the chapter too. `html[data-stories-mode]`
  * (set here) lets CSS free the space the bar took.
  *
  * Bible and Stories are both the language's home page (/<iso>/), each a
@@ -117,6 +119,7 @@ export function StandardBottomBar() {
     const back = storiesReturn()
     clearStoriesReturn()
     rememberTab("bible")
+    if (onReaderPage && leaveStories()) return
     if (back && back.href !== window.location.pathname) navigate(back.href)
     else if (onReaderPage) showBible()
     else navigate(`/${iso}/`)
@@ -125,7 +128,7 @@ export function StandardBottomBar() {
   function openStories() {
     hintSeen()
     if (onReaderPage) {
-      showStory()
+      enterStories()
       window.scrollTo(0, 0)
     } else {
       rememberTab("story")

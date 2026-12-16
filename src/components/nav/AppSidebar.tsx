@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { currentAllowedTemplates, isTemplateAllowed } from "../../lib/data/site-resolve"
 import { useStore } from "@nanostores/react"
 import { $selectedIso, initIsoFromUrl } from "../../stores/iso-store"
-import { $activePane, showBible, showStory } from "../../stores/branch-view-store"
+import { $activePane, enterStories, leaveStories, showBible, showStory } from "../../stores/branch-view-store"
 import { getUILevel, type UILevel } from "../../stores/ui-level-store"
 import { loadReaderCatalog } from "../../lib/reader/readerCatalog"
 import { t as translate } from "../../lib/bw/ui-locales"
@@ -541,7 +541,7 @@ export function AppSidebar({ iso: isoProp, storyTree: allStories, bibleBooks }: 
                   type="button"
                   onClick={() => {
                     toggleTopLevel("story")
-                    showStory()
+                    enterStories()
                   }}
                   aria-expanded={storyOpen}
                 >
@@ -567,7 +567,7 @@ export function AppSidebar({ iso: isoProp, storyTree: allStories, bibleBooks }: 
                   type="button"
                   onClick={() => {
                     toggleTopLevel("bible")
-                    showBible()
+                    if (!leaveStories()) showBible()
                   }}
                   aria-expanded={bibleOpen}
                 >

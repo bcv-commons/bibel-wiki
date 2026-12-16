@@ -36,7 +36,7 @@
     import { getProskomma } from './store';
     import { glossaryFromJson, loadGlossary, lookup as lookupGlossary, type Glossary } from './glossary';
     import { saveLastPosition, loadLastPosition, hasLastPosition, resolvePosition, saveLastIso } from './position';
-    import { $activePane as activePaneStore } from '../../stores/branch-view-store';
+    import { $activePane as activePaneStore, rememberStoriesReturn } from '../../stores/branch-view-store';
     import { loadAppConfig, parseStartRef, type AppConfig } from '../data/app-config';
     import { resolveChapterAudioUrl, loadAudioChapterTiming, type ResolvedAudio } from '../bw/dbt-media';
     import { loadChapterTiming, verseAtTime, type TimingRow } from '../bw/pkf-timing';
@@ -194,8 +194,24 @@
 
         // Initial visibility from the current pane.
         paneVisible = bibleAllowed() && activePaneStore.get().pane === 'bible';
+        onWindow('pane-will-change', saveScroll);
+        // Off to another page (not when it is swapped: the text is gone then).
+        document.addEventListener('astro:before-preparation', saveScroll);
         onWindow('pane-changed', ((e: CustomEvent) => {
-            paneVisible = bibleAllowed() && e.detail?.pane === 'bible';
+            const was = paneVisible;
+            const now = bibleAllowed() && e.detail?.pane === 'bible';
+            // Leaving the text for Stories: the chapter to come back to.
+            if (was && !now && bibleAllowed() && e.detail?.pane === 'story' && currentBook)
+                rememberStoriesReturn(biblePath(iso, { book: currentBook.bookCode, chapter: currentChapter }), `${bookLabel} ${chapterLabel}`);
+            paneVisible = now;
+            if (!was && now) tick().then(restoreScroll);
+        }) as EventListener);
+        // The browser's Back to a chapter's address (branch-view-store.ts).
+        onWindow('return-to-chapter', ((e: CustomEvent) => {
+            const { book, chapter } = e.detail;
+            if (book === currentBook?.bookCode && chapter === currentChapter) return;
+            const doc = catalog?.documents.find((d) => d.bookCode === book);
+            if (doc) openBookChapter(doc, chapter);
         }) as EventListener);
         // If the user drops below Standard while viewing the Bible, hide it.
         onWindow('ui-level-changed', (() => {
@@ -291,6 +307,7 @@
     onDestroy(() => {
         if (!browser) return;
         destroyed = true;
+        document.removeEventListener('astro:before-preparation', saveScroll);
         document.removeEventListener('play', onMediaPlay, true);
         document.body.classList.remove('reader-audio-bar');
         for (const [name, fn] of windowListeners) window.removeEventListener(name, fn);
@@ -344,8 +361,7 @@
         // After the new chapter is in the DOM, restore prior scroll for this
         // reference (or jump to top for first visit).
         await tick();
-        const restored = scrollByChapter.get(chapterKey(book.bookCode, ch));
-        if (browser) window.scrollTo(0, restored ?? 0);
+        if (currentBook === book && currentChapter === ch) restoreScroll();
     }
 
     /** Render a chapter doc through bibles' reference renderer (SAB DOM). PKF
@@ -577,11 +593,34 @@
     }
 
     /* ---- saved scroll position per book/chapter --------------------------- */
-    const scrollByChapter = new Map<string, number>();
-    const chapterKey = (b: string, ch: number) => `${b}|${ch}`;
+    // (In the tab's storage: a story is another page, and the way back from
+    // it makes the reader anew.)
+    const SCROLL_KEY = 'bw-reader-scroll';
+    const SCROLL_KEPT = 100;
+    const chapterKey = (b: string, ch: number) => `${iso}|${b}|${ch}`;
+    function savedScrolls(): Array<[string, number]> {
+        try {
+            const v = JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? '[]');
+            return Array.isArray(v) ? v : [];
+        } catch {
+            return [];
+        }
+    }
     function saveScroll() {
-        if (!browser || !currentBook) return;
-        scrollByChapter.set(chapterKey(currentBook.bookCode, currentChapter), window.scrollY);
+        // Not while another pane shows (its scroll), nor before there is text.
+        if (!browser || !currentBook || !paneVisible || rendering || !rendered) return;
+        const key = chapterKey(currentBook.bookCode, currentChapter);
+        const kept = savedScrolls().filter(([k]) => k !== key);
+        try {
+            sessionStorage.setItem(SCROLL_KEY, JSON.stringify([...kept, [key, Math.round(window.scrollY)]].slice(-SCROLL_KEPT)));
+        } catch {
+            // no storage: chapters open at their start
+        }
+    }
+    function restoreScroll() {
+        if (!browser || !currentBook || !paneVisible || destroyed) return;
+        const key = chapterKey(currentBook.bookCode, currentChapter);
+        window.scrollTo(0, savedScrolls().find(([k]) => k === key)?.[1] ?? 0);
     }
 
     /** Footnote / xref / glossary popover. Rendered as a bottom-pinned stack

@@ -1,4 +1,5 @@
 import { atom } from "nanostores"
+import { isReaderPath, parseBiblePath } from "../lib/reader/bible-url"
 
 // Which top-level view the right pane shows
 export type ActivePane = "bible" | "story" | "search"
@@ -15,6 +16,7 @@ const LAST_TAB_KEY = "bw-last-tab"
 function defaultPane(): PaneState {
   if (typeof window === "undefined") return { pane: "bible" }
   if (/^\/[a-z]{3}(?:-[a-z0-9]+)*\/b(\/|$)/i.test(window.location.pathname)) return { pane: "bible" }
+  if (isStoriesStep()) return { pane: "story" }
   try {
     if (localStorage.getItem("bw-ui-level") === "1") return { pane: "story" }
     if (localStorage.getItem(LAST_TAB_KEY) === "story") return { pane: "story" }
@@ -24,6 +26,11 @@ function defaultPane(): PaneState {
   return { pane: "bible" }
 }
 
+/** Is the browser's current history step one that enterStories() made? */
+function isStoriesStep(): boolean {
+  return typeof window !== "undefined" && !!window.history.state?.bwStories && !parseBiblePath(window.location.pathname)
+}
+
 const STORIES_RETURN_KEY = "bw-stories-return"
 
 export interface StoriesReturn {
@@ -31,8 +38,8 @@ export interface StoriesReturn {
   label: string
 }
 
-/** The chapter a visitor left for a story (the reader's story icon): Stories'
- *  Bible button then reads "← John 3" and goes back to it. Per tab. */
+/** The chapter a visitor left for Stories (its tab, or the reader's story
+ *  icon): Stories' Bible button then reads "← John 3" and goes back to it. Per tab. */
 export function rememberStoriesReturn(href: string, label: string) {
   try {
     sessionStorage.setItem(STORIES_RETURN_KEY, JSON.stringify({ href, label }))
@@ -44,7 +51,9 @@ export function rememberStoriesReturn(href: string, label: string) {
 export function storiesReturn(): StoriesReturn | null {
   try {
     const v = JSON.parse(sessionStorage.getItem(STORIES_RETURN_KEY) ?? "null")
-    return v && typeof v.href === "string" && typeof v.label === "string" ? v : null
+    if (!v || typeof v.href !== "string" || typeof v.label !== "string") return null
+    // Another language has been chosen since: not its chapter any more.
+    return v.href.split("/")[1] === window.location.pathname.split("/")[1]?.toLowerCase() ? v : null
   } catch {
     return null
   }
@@ -77,6 +86,8 @@ export function resetPane() {
 
 function emitPaneChange(state: PaneState) {
   if (typeof window !== "undefined") {
+    // First while the page still stands as it was: the reader keeps its place.
+    window.dispatchEvent(new CustomEvent("pane-will-change"))
     window.dispatchEvent(new CustomEvent("pane-changed", { detail: state }))
   }
 }
@@ -102,6 +113,46 @@ export function showStory() {
   const s = { pane: "story" as const }
   $activePane.set(s)
   emitPaneChange(s)
+}
+
+/** Open Stories from the reader as a step of its own in the browser's
+ *  history, so that Back (the button, or a phone's swipe) returns to the
+ *  chapter. Both are panes of one page: nothing is loaded again. */
+export function enterStories() {
+  const { pathname, search } = window.location
+  if (isReaderPath(pathname) && $activePane.get().pane !== "story") {
+    // (index, scrollX, scrollY: what Astro's router keeps in every step.)
+    const index = (window.history.state?.index ?? 0) + 1
+    window.history.pushState({ index, scrollX: 0, scrollY: 0, bwStories: true }, "", `/${pathname.split("/")[1]}/${search}`)
+  }
+  showStory()
+}
+
+/** Back to the chapter that enterStories() left, as the browser's Back does;
+ *  false when this is not such a step. */
+export function leaveStories(): boolean {
+  if ($activePane.get().pane !== "story" || !isStoriesStep()) return false
+  window.history.back()
+  return true
+}
+
+/** Back and Forward between a chapter and Stories switch the pane of the page
+ *  that is already there; any other step is the router's. Called by the
+ *  listener in BaseLayout's head, which comes before the router's. */
+export function initStoriesHistory() {
+  ;(window as { __bwPopstate?: (e: PopStateEvent) => void }).__bwPopstate = (e) => {
+    const iso = document.getElementById("reader-mount")?.dataset.iso
+    if (!iso || !e.state || !isReaderPath(window.location.pathname, iso)) return
+    e.stopImmediatePropagation()
+    if (isStoriesStep()) {
+      showStory()
+      return
+    }
+    clearStoriesReturn()
+    const ref = parseBiblePath(window.location.pathname)
+    showBible()
+    if (ref) window.dispatchEvent(new CustomEvent("return-to-chapter", { detail: ref }))
+  }
 }
 
 // Standard-mode "Search" tab — a UI placeholder for now (search is reserved

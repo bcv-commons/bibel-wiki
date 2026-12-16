@@ -1,5 +1,5 @@
-// Vendored from bcv-commons/gilyon adapters/js/aquifer.mjs at e21642b0cfa61fba7d2f2e6b600b5560ca15e077
-// (2026-12-15), unchanged. To update: copy the file again and change the commit here.
+// Vendored from bcv-commons/gilyon adapters/js/aquifer.mjs at fe9792720cee717a571c4d4ea068a2135bf32c5b
+// (2026-12-16), unchanged. To update: copy the file again and change the commit here.
 
 // Aquifer -> Gilyon, converted where it is read (Node 20+ or a browser, no dependencies).
 //
@@ -7,7 +7,8 @@
 // resource, language and Bible book. This module reads those files from where their publisher
 // keeps them and gives back a Gilyon collection in memory: a manifest, one annotation document
 // per chapter and one body document per chapter and language (spec sections 9 and 16). Nothing
-// is stored or republished; the wording is the publisher's current one.
+// is stored or republished; the wording is the publisher's current one. The files of the last books
+// read stay in memory, so that the next chapter of a book is not fetched again; clearCache() lets them go.
 //
 //   load({ resource, book, languages, revision, anchors })   fetch and convert
 //   convert({ resource, info, book, content, anchors })      convert what was fetched (no network)
@@ -21,7 +22,7 @@
 // The module refuses input that is not in the shape it knows (AquiferFormatError) instead of
 // converting it half. When Aquifer changes its format, this file is what changes.
 
-export const VERSION = '0.2';
+export const VERSION = '0.3';
 export const RAW = 'https://raw.githubusercontent.com/BibleAquifer';
 export const HOME = 'https://gilyon.org/adapted/aquifer';   // identifiers only; nothing is served there
 
@@ -269,6 +270,22 @@ export async function convert({ resource, info = RESOURCES[resource], book, cont
 
 // ---------------------------------------------------------------- fetching
 
+const KEEP = 12;                                             // book files and anchor tables kept, per fetcher
+let cache = new WeakMap();                                   // fetcher -> key -> Promise; gone with its fetcher
+
+/** Let go of the files kept in memory. */
+export function clearCache() { cache = new WeakMap(); }
+
+/** What `make` gives for this key, made once. Every caller gets a copy of its own. */
+async function once(key, fetcher, make) {
+  if (!cache.has(fetcher)) cache.set(fetcher, new Map());
+  const kept = cache.get(fetcher);
+  const hit = kept.get(key) || make().catch((e) => { kept.delete(key); throw e; });
+  kept.delete(key); kept.set(key, hit);                      // the most recently used last
+  for (const old of [...kept.keys()].slice(0, Math.max(0, kept.size - KEEP))) kept.delete(old);
+  return structuredClone(await hit);
+}
+
 async function getJson(url, fetcher, optional = false) {
   const res = await fetcher(url);
   if (optional && res.status === 404) return null;
@@ -293,6 +310,7 @@ export async function anchorTable(manifestUrl, book, fetcher = fetch) {
  *  languages  Aquifer language codes besides the resource's own ('fra', 'arb'); a language the
  *             resource does not have is left out and named in `report.missing`.
  *  revision   'main' for the latest, or a commit to pin what is read.
+ *  The files are kept in memory (the last 12 read): clearCache() before reading 'main' anew.
  *  anchors    the manifest address of an anchor table, or what anchorTable() returns. */
 export async function load({ resource, info = RESOURCES[resource], book, languages = [], revision = 'main', anchors = null, fetcher = fetch }) {
   if (!info) throw new Error(`unknown Aquifer resource ${resource}: give its info`);
@@ -300,10 +318,11 @@ export async function load({ resource, info = RESOURCES[resource], book, languag
   if (number === '00') throw new Error(`no such book: ${book}`);
   const content = {}, missing = [];
   for (const lang of [info.language, ...languages.filter((l) => l !== info.language)]) {
-    const items = await getJson(`${RAW}/${resource}/${revision}/${lang}/json/${number}.content.json`, fetcher, lang !== info.language);
+    const url = `${RAW}/${resource}/${revision}/${lang}/json/${number}.content.json`;
+    const items = await once(url, fetcher, () => getJson(url, fetcher, lang !== info.language));
     if (items) content[lang] = items; else missing.push(lang);
   }
-  const table = typeof anchors === 'string' ? await anchorTable(anchors, book, fetcher) : anchors;
+  const table = typeof anchors === 'string' ? await once(`${anchors}#${book}`, fetcher, () => anchorTable(anchors, book, fetcher)) : anchors;
   const collection = await convert({ resource, info, book, content, revision, anchors: table });
   collection.report.missing = missing;
   return collection;

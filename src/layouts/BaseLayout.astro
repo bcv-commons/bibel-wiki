@@ -224,6 +224,14 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
       }
       applyHtmlState();
       document.addEventListener("astro:after-swap", applyHtmlState);
+
+      // Back and Forward between a chapter and Stories (initStoriesHistory in
+      // branch-view-store.ts). Listened for here, before the router does: it
+      // would load the page anew, and browsers call the listeners of the
+      // window in the order they were added, capturing or not.
+      window.addEventListener("popstate", function (e) {
+        if (window.__bwPopstate) window.__bwPopstate(e);
+      });
     </script>
   </head>
   <body class="min-h-screen">
@@ -350,7 +358,7 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
       import { initIsoFromUrl } from "../stores/iso-store"
       import { initLanguageFromUrl } from "../stores/language-store"
       import { $uiLevel, requestUILevel, type UILevel } from "../stores/ui-level-store"
-      import { $activePane, resetPane } from "../stores/branch-view-store"
+      import { $activePane, initStoriesHistory, resetPane } from "../stores/branch-view-store"
       import { navigate } from "astro:transitions/client"
       import {
         $audioPlayState,
@@ -526,6 +534,7 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
       // After a swap, before the new page's islands start: they read the
       // stores set here (pane, language, region).
       document.addEventListener("astro:after-swap", initPage)
+      initStoriesHistory()
 
       $uiLevel.subscribe((level: UILevel) => renderBadge(level))
       window.addEventListener("pane-changed", ((e: CustomEvent) => {
