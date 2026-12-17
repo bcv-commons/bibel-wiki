@@ -52,22 +52,14 @@
     /** The code on the language button: a draft entry shows its language's
      *  (dan-x-tanakh → dan). */
     const shortCode = (code: string) => draftFor(code)?.language ?? code;
-    import ParallelLeftLangSelector from './ParallelLeftLangSelector.svelte';
-    import PrimaryLangSelector from './PrimaryLangSelector.svelte';
+    import { openLanguagePicker } from '../bw/open-language-picker';
     import ViewMenu from './ViewMenu.svelte';
     const uiLang = currentUiLang();
     const tr = (k: string) => t(uiLang, 'reader.' + k);
 
-    let leftLangSelectorOpen = $state(false);
     let leftLangLabel = $derived(
         $parallelLeftLangStore === 'original' ? tr('parallelOriginal') : displayName($parallelLeftLangStore)
     );
-
-    // Primary-language button — needed here because the app's own outer
-    // header (with its own LanguageButton) is hidden while the reader is
-    // showing (see BaseLayout.astro's data-page-type toggle), so this is
-    // now the only way to see/change it on that page.
-    let primaryLangSelectorOpen = $state(false);
 </script>
 
 <header class="reader-topbar">
@@ -109,7 +101,7 @@
                 <button
                     type="button"
                     class="lang-btn reader-topbar-lang-btn"
-                    onclick={() => (leftLangSelectorOpen = true)}
+                    onclick={() => openLanguagePicker('parallel-left')}
                     aria-label={tr('parallelLeftLangButton')}
                     title={tr('parallelLeftLangButton')}
                 >
@@ -119,14 +111,11 @@
                     </div>
                     <span class="lang-name">{leftLangLabel}</span>
                 </button>
-                {#if leftLangSelectorOpen}
-                    <ParallelLeftLangSelector onClose={() => (leftLangSelectorOpen = false)} />
-                {/if}
             {/if}
             <button
                 type="button"
                 class="lang-btn reader-topbar-lang-btn"
-                onclick={() => (primaryLangSelectorOpen = true)}
+                onclick={() => openLanguagePicker()}
                 aria-label={t(uiLang, 'languageSelector.title')}
                 title={t(uiLang, 'languageSelector.title')}
             >
@@ -136,9 +125,6 @@
                 </div>
                 <span class="lang-name">{displayName($selectedLanguageStore)}</span>
             </button>
-            {#if primaryLangSelectorOpen}
-                <PrimaryLangSelector onClose={() => (primaryLangSelectorOpen = false)} />
-            {/if}
             {#if storyUrl}
                 <a
                     class="tb-icon reader-topbar-story-btn"

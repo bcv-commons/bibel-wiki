@@ -1,10 +1,8 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro"
-import LanguageSearch from "../lib/components/LanguageSearch.svelte"
 import SuggestedLanguages from "../lib/components/SuggestedLanguages.svelte"
 import { regions } from "../lib/data/regions"
 import { regionConfigByCode } from "../lib/data/region-config"
-import { displayName, altName } from "../lib/data/languageNames"
 import { en as t } from "../locales/en"
 import "../styles/home-landing.css"
 
@@ -28,26 +26,6 @@ const regionCards = listedRegions.map((r) => {
     headline: cfg?.landing?.headline?.en,
   }
 })
-
-// Search still needs the flat iso list (region cards only link out to /r/<code>/,
-// they don't enumerate languages here). Only from listed regions — an
-// unlisted region's languages shouldn't surface here either.
-const seen = new Set<string>()
-const allLanguages: Array<{
-  iso: string
-  name: string
-  alt?: string
-  regionId: string
-  regionName: string
-}> = []
-for (const r of listedRegions) {
-  for (const iso of r.available) {
-    if (seen.has(iso)) continue
-    seen.add(iso)
-    allLanguages.push({ iso, name: displayName(iso), alt: altName(iso), regionId: r.id, regionName: r.displayName })
-  }
-}
-allLanguages.sort((a, b) => a.name.localeCompare(b.name))
 ---
 
 <BaseLayout title="Bibel Wiki" landing={true}>
@@ -60,9 +38,13 @@ allLanguages.sort((a, b) => a.name.localeCompare(b.name))
     </h1>
   </section>
 
-  <div class="mb-8">
-    <LanguageSearch client:load languages={allLanguages} />
-  </div>
+  <button type="button" class="home-language-field" data-language-picker>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="M20 20l-3.8-3.8"></path>
+    </svg>
+    {t.picker.search}
+  </button>
 
   <SuggestedLanguages client:load />
 
@@ -84,16 +66,4 @@ allLanguages.sort((a, b) => a.name.localeCompare(b.name))
       </a>
     ))}
   </div>
-
-  <div class="home-browse-all">
-    <button type="button" class="home-browse-all-btn" id="home-all-btn">
-      🌐 {t.regionLanding.searchAll}
-    </button>
-  </div>
-
-  <script is:inline data-astro-rerun>
-    document.getElementById("home-all-btn")?.addEventListener("click", () => {
-      window.dispatchEvent(new CustomEvent("open-language-picker"))
-    })
-  </script>
 </BaseLayout>

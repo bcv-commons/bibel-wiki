@@ -2,8 +2,6 @@
 import BaseLayout from "../../../layouts/BaseLayout.astro"
 import { regionConfigs } from "../../../lib/data/region-config"
 import { displayName, altName } from "../../../lib/data/languageNames"
-import { hasPkf } from "../../../lib/bw/language-list"
-import { isStudyLanguage } from "../../../lib/bw/study-languages"
 import { t } from "../../../lib/bw/ui-locales"
 import "../../../styles/region-landing.css"
 
@@ -14,29 +12,14 @@ export function getStaticPaths() {
 const { rc } = Astro.props
 const lang = rc.uiLanguage || "en"
 
-// The grouping that drives the browse (picker.filterBy, else the first one).
-const grouping =
-  rc.grouping.find((g) => g.id === rc.picker?.filterBy) ?? rc.grouping[0] ?? null
-
-function tile(iso: string) {
+function chip(iso: string) {
   return {
     iso,
     name: displayName(iso),
     alt: altName(iso),
-    pkf: hasPkf(iso),
-    study: isStudyLanguage(iso),
     href: `/${iso}/`,
   }
 }
-
-// Groups with their language tiles, largest group first.
-const groups = (grouping?.group ?? [])
-  .map((g) => ({
-    slug: g.slug,
-    name: g.name[lang] ?? g.name.en,
-    tiles: g.languages.map(tile),
-  }))
-  .sort((a, b) => b.tiles.length - a.tiles.length)
 
 // Hero image (from the region config). Featured-template chips were removed:
 // this page is a language picker, not a story browser — clicking a template
@@ -45,10 +28,10 @@ const groups = (grouping?.group ?? [])
 const heroImage = rc.landing?.heroImage
 
 // Trade/bridge language(s) — a visible escape hatch for visitors whose own
-// minority language has no resources yet. Kept out of the island/family
-// tile grid entirely (it's not "one of the region's languages" in the same
-// sense) and always shown, however many there are (regions can have 2-3).
-const tradeLangs = rc.tradeLanguages.map(tile)
+// minority language has no resources yet. Always shown, however many there
+// are (regions can have 2-3). The region's own languages lead the language
+// selector on this page.
+const tradeLangs = rc.tradeLanguages.map(chip)
 
 const tr = (k: string) => t(lang, `regionLanding.${k}`)
 
@@ -64,8 +47,8 @@ const title = rc.name[lang] ?? rc.code
       <h1>{rc.landing?.headline?.[lang] ?? title}</h1>
       {rc.landing?.subhead?.[lang] && <p>{rc.landing.subhead[lang]}</p>}
       <div class="region-hero-actions">
-        <button type="button" class="region-all-btn" id="region-all-btn">
-          🌐 {tr("searchAll")}
+        <button type="button" class="region-all-btn" data-language-picker>
+          🌐 {t(lang, "picker.pick")}
         </button>
       </div>
     </section>
@@ -83,65 +66,21 @@ const title = rc.name[lang] ?? rc.code
         </div>
       </section>
     )}
-
-    <section class="region-groups">
-      {groups.map((g) =>
-        g.tiles.length === 1 ? (
-          <a class="group-card group-card--single" href={g.tiles[0].href} data-lang={g.tiles[0].iso}>
-            <span class="group-card-title">{g.name}</span>
-            <span class="lang-tile-alt">{g.tiles[0].name}</span>
-          </a>
-        ) : (
-          <details class="group-card">
-            <summary>
-              <span class="group-card-title">{g.name}</span>
-              <span class="group-card-count">{g.tiles.length}</span>
-            </summary>
-            <div class="lang-tile-grid">
-              {g.tiles.map((tl) => (
-                <a class="lang-tile" href={tl.href} data-lang={tl.iso}>
-                  <span class="lang-tile-name">{tl.name}</span>
-                  {tl.alt && <span class="lang-tile-alt">{tl.alt}</span>}
-                  {(tl.pkf || tl.study) && (
-                    <span class="lang-tile-badges">
-                      {tl.pkf && <span title={tr("fullTextAudio")}>📖</span>}
-                      {tl.study && <span class="study" title={tr("studyAvailable")}> ✦</span>}
-                    </span>
-                  )}
-                </a>
-              ))}
-            </div>
-          </details>
-        ),
-      )}
-    </section>
   </div>
 
   <script is:inline data-astro-rerun>
-    // An address offering only some languages (config/sites.toml, e.g.
-    // cas.injil.tv): BaseLayout's head script hides the other tiles by
-    // their data-lang; drop the groups left empty and fix their counts.
-    document.querySelectorAll(".region-landing details.group-card").forEach((card) => {
-      const shown = [...card.querySelectorAll("[data-lang]")].filter((a) => getComputedStyle(a).display !== "none")
-      const count = card.querySelector(".group-card-count")
-      if (count) count.textContent = String(shown.length)
-      if (!shown.length) card.style.display = "none"
-    })
+    // An address offering only some languages (config/sites.toml):
+    // BaseLayout's head script hides the other chips by their data-lang;
+    // drop the section when none is left.
     document.querySelectorAll(".region-trade").forEach((sec) => {
       const shown = [...sec.querySelectorAll("[data-lang]")].filter((a) => getComputedStyle(a).display !== "none")
       if (!shown.length) sec.style.display = "none"
-    })
-
-    // Region landing: the "search all languages" button opens the header picker
-    // (full 2000+ list, global search) — Option 2's escape hatch.
-    document.getElementById("region-all-btn")?.addEventListener("click", () => {
-      window.dispatchEvent(new CustomEvent("open-language-picker"))
     })
   </script>
 
   <script>
     // Start a PKF language's full-Bible binary downloading as soon as the
-    // visitor's pointer lands on (or taps) its tile — before navigation even
+    // visitor's pointer lands on (or taps) its chip — before navigation even
     // completes — so it's already in flight by the time the reader mounts.
     // See src/lib/reader/prefetch.ts for why this is the high-leverage spot
     // (the .pkf fetch+parse, not any catalog lookup, is what's slow).
@@ -152,10 +91,10 @@ const title = rc.name[lang] ?? rc.code
       return m ? m[1] : null
     }
 
-    // Runs once per visit; the tiles are new elements after each page swap.
-    function bindTiles() {
+    // Runs once per visit; the chips are new elements after each page swap.
+    function bindChips() {
       document
-        .querySelectorAll<HTMLAnchorElement>(".lang-tile, .group-card--single, .region-trade-chip")
+        .querySelectorAll<HTMLAnchorElement>(".region-trade-chip")
         .forEach((a) => {
           const iso = isoFromHref(new URL(a.href).pathname)
           if (!iso) return
@@ -164,7 +103,7 @@ const title = rc.name[lang] ?? rc.code
           a.addEventListener("pointerdown", trigger, { once: true })
         })
     }
-    bindTiles()
-    document.addEventListener("astro:after-swap", bindTiles)
+    bindChips()
+    document.addEventListener("astro:after-swap", bindChips)
   </script>
 </BaseLayout>

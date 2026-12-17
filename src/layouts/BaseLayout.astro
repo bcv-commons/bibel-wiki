@@ -8,6 +8,7 @@ import { StandardSidebar } from "../components/nav/StandardSidebar"
 import { BiblePickerSheet } from "../components/BiblePickerSheet"
 import { StandardBottomBar } from "../components/nav/StandardBottomBar"
 import LanguageButton from "../components/LanguageButton"
+import LanguagePicker from "../components/LanguagePicker"
 import { loadAllTemplates, loadLocaleData } from "../lib/bw/template-utils"
 import { loadSitesConfig } from "../lib/data/sites-build"
 import type { SidebarTreeNode, BibleBookEntry } from "../components/nav/AppSidebar"
@@ -232,9 +233,19 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
       window.addEventListener("popstate", function (e) {
         if (window.__bwPopstate) window.__bwPopstate(e);
       });
+
+      // Buttons in plain markup that open the language selector; the request
+      // waits if the selector has not loaded yet (open-language-picker.ts).
+      document.addEventListener("click", function (e) {
+        if (!e.target.closest || !e.target.closest("[data-language-picker]")) return;
+        window.__bwPickerRequest = "reading";
+        window.dispatchEvent(new CustomEvent("open-language-picker"));
+      });
     </script>
   </head>
   <body class="min-h-screen">
+    {/* The one language selector. Outside the header, which some pages hide. */}
+    <LanguagePicker client:only="react" />
     {!landing && <MenuButton />}
     {!landing && <AppSidebar client:only="react" storyTree={storyTree} bibleBooks={bibleBooks} />}
     {!landing && <StandardSidebar client:only="react" />}

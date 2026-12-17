@@ -119,14 +119,22 @@ export async function shouldProbePkf(iso: string): Promise<boolean> {
   return (await loadLocalPkfSet()).has(iso)
 }
 
-let cache: PickerLanguage[] | null = null
+let cache: Promise<PickerLanguage[]> | null = null
 
 /**
  * Build the merged, enriched language list. Loads the ALL-langs catalog at
  * runtime and unions it with the static .pkf list. Cached after first call.
  */
-export async function buildPickerLanguages(): Promise<PickerLanguage[]> {
-  if (cache) return cache
+export function buildPickerLanguages(): Promise<PickerLanguage[]> {
+  return (cache ??= build())
+}
+
+async function build(): Promise<PickerLanguage[]> {
+  // All asked for at once; each step below waits for its own.
+  const allLangs = fetch("/ALL-langs-compact.json")
+  const nameCatalog = fetch(pkfUrl("/dbt/_app/language-names.json"))
+  const media = loadMediaIndex()
+  for (const p of [allLangs, nameCatalog, media, loadPkfManifest()]) p.catch(() => {})
 
   const byIso = new Map<string, PickerLanguage>()
 
@@ -136,7 +144,7 @@ export async function buildPickerLanguages(): Promise<PickerLanguage[]> {
   // catalog at all, and this seeds entries for every ALL-langs-known iso
   // regardless of whether it happened to have a usable name there.
   try {
-    const resp = await fetch("/ALL-langs-compact.json")
+    const resp = await allLangs
     const data = await resp.json()
     if (data.canons) {
       for (const categories of Object.values(data.canons) as any[]) {
@@ -183,7 +191,8 @@ export async function buildPickerLanguages(): Promise<PickerLanguage[]> {
   // resolution (still fetched for its audio/timing/codex fields below,
   // just no longer for names).
   try {
-    const resp = await fetch(pkfUrl("/dbt/_app/language-names.json"))
+    const resp = await nameCatalog
+    if (!resp.ok) cache = null // codes for names: try again next time
     if (resp.ok) {
       const catalog: LanguageNameCatalog = await resp.json()
       for (const iso of Object.keys(catalog.l)) {
@@ -205,6 +214,7 @@ export async function buildPickerLanguages(): Promise<PickerLanguage[]> {
       }
     }
   } catch (e) {
+    cache = null
     console.warn("Failed to load bibles' language-names catalog:", e)
   }
 
@@ -246,8 +256,7 @@ export async function buildPickerLanguages(): Promise<PickerLanguage[]> {
   // broader than) the .pkf list. OR'd with whatever step 3 already found —
   // a language can have SE audio, DBT audio, or both.
   try {
-    const media = await loadMediaIndex()
-    for (const [iso, avail] of media) {
+    for (const [iso, avail] of await media) {
       const entry = byIso.get(iso)
       const audio = !!(avail.nt?.audio || avail.ot?.audio)
       const timing = !!(avail.nt?.timing || avail.ot?.timing)
@@ -286,6 +295,5 @@ export async function buildPickerLanguages(): Promise<PickerLanguage[]> {
     byIso.set(d.code, { iso: d.code, name: n, vernacular: v, pkf: false, study: false, category: "draft", codex: (ot ? "o" : "") + (nt ? "n" : "") })
   }
 
-  cache = [...byIso.values()].sort((a, b) => (a.name || a.iso).localeCompare(b.name || b.iso))
-  return cache
+  return [...byIso.values()].sort((a, b) => (a.name || a.iso).localeCompare(b.name || b.iso))
 }

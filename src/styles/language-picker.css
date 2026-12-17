@@ -1,4 +1,5 @@
-/* Language picker — bottom sheet built on native <dialog>. */
+/* Language picker — built on native <dialog>: the whole screen on a phone,
+   so the search box stays put above the keyboard; a centred card otherwise. */
 
 /* Header trigger button */
 .lang-button {
@@ -36,14 +37,11 @@
   padding: 0;
   border: none;
   width: 100%;
-  max-width: 560px;
-  max-height: 85vh;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
   position: fixed;
-  left: 50%;
-  bottom: 0;
-  top: auto;
-  transform: translateX(-50%);
-  border-radius: 16px 16px 0 0;
+  inset: 0;
   background: #fff;
   color: rgb(0, 11, 99);
   /* This picker is a fixed light UI regardless of the page's own theme —
@@ -63,9 +61,9 @@
 }
 @media (min-width: 640px) {
   .lang-dialog {
-    bottom: auto;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    margin: auto;
+    max-width: 560px;
+    height: min(85vh, 760px);
     border-radius: 16px;
   }
 }
@@ -73,13 +71,12 @@
 .lang-sheet {
   display: flex;
   flex-direction: column;
-  max-height: 85vh;
+  height: 100%;
 }
 .lang-sheet-header {
-  position: sticky;
-  top: 0;
+  flex: none;
   background: #fff;
-  padding: 0.75rem 1rem 0.5rem;
+  padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 0.5rem;
   border-bottom: 1px solid rgba(0, 11, 99, 0.08);
 }
 .lang-sheet-titlebar {
@@ -107,7 +104,7 @@
   padding: 0.6rem 0.75rem;
   border: 1px solid rgba(0, 11, 99, 0.2);
   border-radius: 10px;
-  font-size: 0.95rem;
+  font-size: 1rem; /* 16px: below that an iPhone zooms the page in */
   outline: none;
 }
 .lang-search:focus {
@@ -143,13 +140,16 @@
 }
 
 .lang-list {
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 .lang-section-label {
   position: sticky;
   top: 0;
-  background: rgba(0, 11, 99, 0.04);
+  background: rgb(245, 246, 250);
   padding: 0.3rem 1rem;
   font-size: 0.7rem;
   font-weight: 700;
@@ -163,6 +163,9 @@
   gap: 0.6rem;
   width: 100%;
   min-height: 44px;
+  /* some 2,700 rows: draw only those in sight */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 45px;
   padding: 0.5rem 1rem;
   background: none;
   border: none;
@@ -172,8 +175,9 @@
   font: inherit;
   color: rgb(0, 11, 99);
 }
-.lang-row:hover {
-  background: rgba(0, 11, 99, 0.04);
+.lang-row:hover,
+.lang-row.highlighted {
+  background: rgba(0, 11, 99, 0.06);
 }
 .lang-row.selected {
   background: rgba(255, 215, 0, 0.18);
@@ -195,6 +199,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.lang-row-code {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  color: rgba(0, 11, 99, 0.4);
 }
 .lang-badge {
   flex-shrink: 0;

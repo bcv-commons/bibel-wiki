@@ -186,8 +186,7 @@ export async function loadLanguageNames() {
   languageNamesLoaded = true
   try {
     // bcv-commons/bibles' audio-only exclusion list (doc/audio-only.md) —
-    // this store feeds TEXT-language pickers (PrimaryLangSelector.svelte,
-    // ParallelLeftLangSelector.svelte), so a language with real audio but
+    // this store names TEXT languages, so a language with real audio but
     // zero real text anywhere (DBT, PKF, helloAO, or OBS) has no business
     // appearing in them. Published 2026-09-16 specifically to replace this
     // exact ALL-langs-compact.json category-name-guessing this used to do

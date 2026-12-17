@@ -1,13 +1,12 @@
 /**
  * Search + tiered sectioning for the language picker.
  *
- * Phase 1: dependency-free, diacritic-insensitive, multi-field ranked match
- * (vernacular endonym + English exonym + ISO code). MiniSearch + virtualization
- * are deferred to a later phase; this is correct and fast enough for ~2176 rows.
+ * The match itself (native name + English name + code, accents ignored) is
+ * language-match.ts.
  *
- * Empty query → tiered sections (Recent / this region / Suggested / .pkf /
+ * Empty query → tiered sections (this region / Recent / Suggested / .pkf /
  * Popular / All).
- * Non-empty query → a single ranked flat list, `.pkf` weighted up on ties.
+ * Non-empty query → a single ranked flat list.
  */
 
 import { useEffect, useMemo, useState } from "react"
@@ -15,12 +14,14 @@ import { currentLanguages } from "../data/site-resolve"
 import { loadSuggestions } from "./suggested-languages"
 import { useStore } from "@nanostores/react"
 import { buildPickerLanguages, type PickerLanguage } from "./language-list"
+import { searchLanguages } from "./language-match"
 import { PICKER_POPULAR_LANGUAGES } from "./popular-languages"
 import { $activeRegion } from "../../stores/region-store"
 import { regionConfigByCode, type Localized } from "../data/region-config"
 
 const RECENT_KEY = "bibel-wiki-recent-langs"
 const MAX_RECENTS = 5
+const POPULAR_SET = new Set<string>(PICKER_POPULAR_LANGUAGES)
 
 export interface LanguageSection {
   id: "recent" | "region" | "suggested" | "pkf" | "popular" | "all"
@@ -50,29 +51,10 @@ export function addRecentLang(code: string) {
   }
 }
 
-/** Diacritic-insensitive, lowercased normalization for matching. */
-function norm(s: string): string {
-  return s.normalize("NFD").replace(/\p{Mn}/gu, "").toLowerCase()
-}
-
-/** Match score for one language against a normalized query. Lower = better.
- *  Returns null when there is no match on any field. */
-function score(lang: PickerLanguage, q: string): number | null {
-  const fields = [lang.vernacular, lang.name, lang.iso]
-  let best: number | null = null
-  for (const f of fields) {
-    const nf = norm(f)
-    let s: number | null = null
-    if (nf === q) s = 0
-    else if (nf.startsWith(q)) s = 1
-    else if (nf.includes(q)) s = 2
-    if (s !== null && (best === null || s < best)) best = s
-  }
-  return best
-}
-
-export function useLanguageSearch() {
-  const [all, setAll] = useState<PickerLanguage[]>([])
+/** @param exclude a language to leave out of the list */
+export function useLanguageSearch(exclude: string | null = null) {
+  const [list, setList] = useState<PickerLanguage[]>([])
+  const all = useMemo(() => (exclude ? list.filter((l) => l.iso !== exclude) : list), [list, exclude])
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState("")
   const [activeFilter, setActiveFilter] = useState<string | null>(null)
@@ -83,7 +65,7 @@ export function useLanguageSearch() {
       if (!alive) return
       // A stories-only address offers only its template's languages.
       const only = currentLanguages()
-      setAll(only ? list.filter((l) => only.includes(l.iso)) : list)
+      setList(only ? list.filter((l) => only.includes(l.iso)) : list)
       setLoading(false)
     })
     return () => {
@@ -132,24 +114,11 @@ export function useLanguageSearch() {
   // Drop a stale filter if the region (and thus its groupings) changes.
   useEffect(() => { setActiveFilter(null) }, [activeRegion])
 
-  const passesFilter = (l: PickerLanguage) => !filterLangSet || filterLangSet.has(l.iso)
-
   // Non-empty query → single ranked flat list.
   const results = useMemo<PickerLanguage[] | null>(() => {
-    const q = norm(query.trim())
-    if (!q) return null
-    const scored: Array<{ lang: PickerLanguage; s: number }> = []
-    for (const lang of all) {
-      if (!passesFilter(lang)) continue
-      const s = score(lang, q)
-      if (s !== null) scored.push({ lang, s })
-    }
-    scored.sort((a, b) => {
-      if (a.s !== b.s) return a.s - b.s
-      if (a.lang.pkf !== b.lang.pkf) return a.lang.pkf ? -1 : 1 // .pkf up on ties
-      return a.lang.name.localeCompare(b.lang.name)
-    })
-    return scored.map((x) => x.lang)
+    if (!query.trim()) return null
+    const pool = filterLangSet ? all.filter((l) => filterLangSet.has(l.iso)) : all
+    return searchLanguages(pool, query, POPULAR_SET)
   }, [all, query, filterLangSet])
 
   // Empty query → tiered sections.
@@ -167,13 +136,13 @@ export function useLanguageSearch() {
     const recents = getRecentLangs()
       .map((c) => byIso.get(c))
       .filter((l): l is PickerLanguage => !!l)
-    if (recents.length) out.push({ id: "recent", items: recents })
-
     // This region's languages (when a region is active).
     if (regionLangSet.size) {
       const region = all.filter((l) => regionLangSet.has(l.iso))
       if (region.length) out.push({ id: "region", items: region })
     }
+
+    if (recents.length) out.push({ id: "recent", items: recents })
 
     // Suggested for this visitor, minus what "Recent" already shows.
     const suggestions = suggested
@@ -184,8 +153,7 @@ export function useLanguageSearch() {
     const pkf = all.filter((l) => l.pkf)
     if (pkf.length) out.push({ id: "pkf", items: pkf })
 
-    const popularSet = new Set<string>(PICKER_POPULAR_LANGUAGES as readonly string[])
-    const popular = all.filter((l) => popularSet.has(l.iso) && !l.pkf)
+    const popular = all.filter((l) => POPULAR_SET.has(l.iso) && !l.pkf)
     if (popular.length) out.push({ id: "popular", items: popular })
 
     out.push({ id: "all", items: all })
