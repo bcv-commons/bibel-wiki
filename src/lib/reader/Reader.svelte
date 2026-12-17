@@ -41,8 +41,7 @@
     import { resolveChapterAudioUrl, loadAudioChapterTiming, type ResolvedAudio } from '../bw/dbt-media';
     import { loadChapterTiming, verseAtTime, type TimingRow } from '../bw/pkf-timing';
     import { loadVernacularFontFace } from '../bw/vernacular-font';
-    import { sungPreview } from '../bw/singing-bible';
-    import { sungSources } from '../bw/sung';
+    import { sungPreview, sungSources } from '../bw/sung';
     import { $sungChapters as sungChapters, loadSungChapters } from '../bw/sung-cdn';
     import type { ChapterTiming } from '../bw/audio-timing';
     import { $sungPlaying as sungPlaying, playSung } from './singing-audio';

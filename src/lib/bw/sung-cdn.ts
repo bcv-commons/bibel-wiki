@@ -12,7 +12,7 @@ import { atom } from "nanostores"
 import { timingFromStarts, type ChapterTiming } from "./audio-timing"
 import { getTestament } from "./bible-utils"
 import { pkfUrl } from "./pkf-url"
-import type { SungEdition } from "./singing-bible"
+import type { SungEdition } from "./sung"
 
 export interface CdnSungEdition {
   iso: string
@@ -62,7 +62,7 @@ export async function loadSungChapters(iso: string): Promise<void> {
 
 export function cdnSungOptions(e: CdnSungEdition, iso: string, book: string, chapter: number): SungEdition | null {
   if (iso !== e.iso || !$sungChapters.get()[e.id]?.[book.toUpperCase()]?.includes(chapter)) return null
-  return { id: e.id, edition: e.edition, voices: [], styles: [] }
+  return { id: e.id, edition: e.edition }
 }
 
 const file = (book: string, chapter: number) => {

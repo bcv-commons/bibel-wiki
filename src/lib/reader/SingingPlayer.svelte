@@ -17,9 +17,8 @@
         resumePlayback,
         seekTo
     } from '../../stores/audio-store';
-    import { sungChoice, type SungChoice } from '../bw/singing-bible';
     import type { SungSource } from '../bw/sung';
-    import { $sungPlaying as sungPlaying, $sungFailed as sungFailed, playSung, sameSong, savedChoice, saveChoice } from './singing-audio';
+    import { $sungPlaying as sungPlaying, $sungFailed as sungFailed, playSung, sameSong } from './singing-audio';
 
     type Props = {
         source: SungSource;
@@ -28,23 +27,14 @@
         chapter: number;
         /** "John 3", in the reader's language. */
         title: string;
-        style?: string;
-        voice?: 'male' | 'female';
     };
-    let { source, iso, book, chapter, title, style, voice }: Props = $props();
+    let { source, iso, book, chapter, title }: Props = $props();
 
     const uiLang = currentUiLang();
     const tr = (k: string, name = '') => t(uiLang, 'reader.' + k).replace('{name}', name);
 
     let options = $derived(source.options(iso, book, chapter));
-    let picked = $state<{ iso: string; choice: SungChoice } | null>(null);
-    let choice = $derived.by(() => {
-        if (!options) return null;
-        if (picked?.iso === iso) return sungChoice(options, picked.choice);
-        const saved = savedChoice(iso, options);
-        return sungChoice(options, { style: style ?? saved.style, voice: voice ?? saved.voice });
-    });
-    let song = $derived(choice && { source: source.id, iso, book, chapter, ...choice });
+    let song = $derived(options && { source: source.id, iso, book, chapter });
 
     let here = $derived(sameSong($sungPlaying, song));
     let playing = $derived(here && $audioPlayState !== 'idle');
@@ -54,7 +44,7 @@
     /** Where the bar is being dragged to; the song moves when it is let go. */
     let dragged = $state<number | null>(null);
     let time = $derived(dragged ?? (here ? $audioPosition.time : 0));
-    let link = $derived(choice && source.pageUrl(iso, book, chapter, choice));
+    let link = $derived(source.pageUrl(iso, book, chapter));
 
     // The floating mini player gives way while this card shows the song.
     let card = $state<HTMLElement>();
@@ -81,19 +71,9 @@
         else if (here) resumePlayback();
         else playSung(song, title);
     }
-
-    function choose(change: Partial<SungChoice>) {
-        if (!choice) return;
-        const wasPlaying = playing;
-        const next = { ...choice, ...change };
-        picked = { iso, choice: next };
-        saveChoice(iso, next);
-        // Another recording, of another length: from its start.
-        if (wasPlaying) playSung({ source: source.id, iso, book, chapter, ...next }, title);
-    }
 </script>
 
-{#if options && choice}
+{#if options}
     <section class="sung {source.id}" bind:this={card} aria-label={tr('sungLabel', source.name)}>
         <img class="mark" src={source.mark} alt="" width="96" height="96" />
         <div class="head">
@@ -107,28 +87,8 @@
         </div>
         {#if link && source.site}
         <a class="logo" href={link} target="_blank" rel="noopener" aria-label={tr('sungOpen', source.site)} title={tr('sungOpen', source.site)}>
-            {#if source.logo}<img src={source.logo} alt={source.site} width="102" height="40" />{:else}{source.site}{/if}
+            {source.site}
         </a>
-        {/if}
-        {#if options.styles.length || options.voices.length}
-        <div class="picks">
-            {#if options.styles.length > 1}
-                <select aria-label={tr('sungStyle')} value={choice.style} onchange={(e) => choose({ style: e.currentTarget.value })}>
-                    {#each options.styles as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
-                </select>
-            {:else if options.styles.length}
-                <span class="only">{options.styles[0].name}</span>
-            {/if}
-            {#if options.voices.length > 1}
-                <select
-                    aria-label={tr('sungVoice')}
-                    value={choice.voice}
-                    onchange={(e) => choose({ voice: e.currentTarget.value as SungChoice['voice'] })}
-                >
-                    {#each options.voices as v (v)}<option value={v}>{tr(v === 'male' ? 'sungMale' : 'sungFemale')}</option>{/each}
-                </select>
-            {/if}
-        </div>
         {/if}
         <div class="bar" dir="ltr">
             <button type="button" class="play" onclick={toggle} aria-label={t(uiLang, playing ? 'audioPlayer.pause' : 'audioPlayer.play')} aria-busy={loading}>
@@ -172,7 +132,7 @@
         --tint: #00877d;
         --tint-deep: #006f66;
         display: grid;
-        grid-template: 'mark head logo' auto 'mark picks picks' auto 'mark bar bar' auto / 96px minmax(0, 1fr) auto;
+        grid-template: 'mark head logo' auto 'mark bar bar' auto / 96px minmax(0, 1fr) auto;
         column-gap: 16px;
         row-gap: 8px;
         align-items: center;
@@ -228,33 +188,6 @@
         font-size: 14px;
         font-weight: 600;
     }
-    .logo img {
-        display: block;
-        width: 102px;
-        height: 40px;
-        object-fit: contain;
-    }
-    .picks {
-        grid-area: picks;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-    select,
-    .only {
-        max-width: 100%;
-        padding: 5px 8px;
-        border: 1px solid #c9d3d2;
-        border-radius: 8px;
-        background: #fff;
-        color: inherit;
-        font: inherit;
-        font-size: 14px;
-    }
-    .only {
-        border-color: transparent;
-        padding-inline: 0;
-    }
     .bar {
         grid-area: bar;
         display: flex;
@@ -280,7 +213,6 @@
     }
     .play:focus-visible,
     .logo:focus-visible,
-    select:focus-visible,
     input:focus-visible {
         outline: 2px solid #2b2b2b;
         outline-offset: 2px;
@@ -349,7 +281,7 @@
     }
     @media (max-width: 480px) {
         .sung {
-            grid-template: 'mark head' auto 'logo picks' auto 'bar bar' auto / 64px minmax(0, 1fr);
+            grid-template: 'mark head' auto 'logo logo' auto 'bar bar' auto / 64px minmax(0, 1fr);
             column-gap: 12px;
             padding: 12px;
         }
@@ -361,10 +293,6 @@
             align-self: center;
             font-size: 13px;
             white-space: nowrap;
-        }
-        .logo img {
-            width: 64px;
-            height: 26px;
         }
     }
 </style>

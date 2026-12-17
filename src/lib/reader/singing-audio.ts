@@ -16,11 +16,10 @@ import {
   setContinuousHandlers,
   unlockAudio,
 } from "../../stores/audio-store"
-import { sungChoice, type SungChoice, type SungEdition } from "../bw/singing-bible"
 import { SUNG_SOURCES, type SungSource } from "../bw/sung"
 import { biblePath } from "./bible-url"
 
-export type SungChapter = SungChoice & { source: SungSource["id"]; iso: string; book: string; chapter: number }
+export type SungChapter = { source: SungSource["id"]; iso: string; book: string; chapter: number }
 
 /** The song that is loaded (playing or paused), or null. */
 export const $sungPlaying = atom<SungChapter | null>(null)
@@ -53,22 +52,21 @@ $audioPlayState.subscribe((state) => {
 })
 
 export const sameSong = (a: SungChapter | null, b: SungChapter | null) =>
-  !!a && !!b && a.source === b.source && a.iso === b.iso && a.book === b.book && a.chapter === b.chapter && a.style === b.style && a.voice === b.voice
+  !!a && !!b && a.source === b.source && a.iso === b.iso && a.book === b.book && a.chapter === b.chapter
 
 /** Play a chapter's song, from `at` seconds (default: its start, with the
  *  music before verse 1). Call it directly from a tap.
  *  `title`: the chapter's name in the reader's language. */
 export function playSung(song: SungChapter, title: string, at?: number) {
   const source = SUNG_SOURCES.find((s) => s.id === song.source)
-  const url = source?.audioUrl(song.iso, song.book, song.chapter, song)
+  const url = source?.audioUrl(song.iso, song.book, song.chapter)
   if (!source || !url) return
   // One thing at a time: the reader's own videos stop.
   document.querySelectorAll<HTMLVideoElement>("#reader-root video").forEach((v) => v.pause())
   setContinuousHandlers(null)
   setAudioUrlRefresher(null)
   unlockAudio()
-  // (Style and voice are in the id: another recording is another file.)
-  const id = `sung:${song.source}:${song.iso}:${song.voice}:${song.style}`
+  const id = `sung:${song.source}:${song.iso}`
   last = { id, song }
   playContinuous({
     kind: "sung",
@@ -87,26 +85,6 @@ export function playSung(song: SungChapter, title: string, at?: number) {
   startTimer = setTimeout(() => {
     if (sameSong($sungPlaying.get(), song) && $audioPlayState.get() !== "idle") failPlayback()
   }, START_WITHIN_MS)
-}
-
-// ---- The visitor's style and voice, per language ----
-
-const key = (iso: string) => `bw-sung-${iso}`
-
-export function savedChoice(iso: string, e: SungEdition): SungChoice {
-  try {
-    return sungChoice(e, JSON.parse(localStorage.getItem(key(iso)) ?? "null"))
-  } catch {
-    return sungChoice(e)
-  }
-}
-
-export function saveChoice(iso: string, c: SungChoice) {
-  try {
-    localStorage.setItem(key(iso), JSON.stringify(c))
-  } catch {
-    /* private mode */
-  }
 }
 
 // ---- Which player the visitor chose ----

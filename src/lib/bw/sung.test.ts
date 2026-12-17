@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { musicalAudioUrl, musicalPageUrl } from "./musical-bible"
-import { sungChoice } from "./singing-bible"
 import { SUNG_SOURCES, sungSources } from "./sung"
 
 describe("who sings the chapter", () => {
   const ids = (iso: string, book: string, ch: number) => sungSources(iso, book, ch, true).map((s) => s.id)
-  it("offers both in English, one elsewhere, none where it isn't sung", () => {
-    expect(ids("eng", "JHN", 3)).toEqual(["singing", "musical"])
-    expect(ids("spa", "JHN", 3)).toEqual(["singing"])
+  it("offers the Musical Bible in English, none where it isn't sung", () => {
+    expect(ids("eng", "JHN", 3)).toEqual(["musical"])
+    expect(ids("spa", "JHN", 3)).toEqual([])
     expect(ids("ron", "MAT", 3)).toEqual([])
     expect(ids("eng", "JHN", 22)).toEqual([])
   })
@@ -29,8 +28,8 @@ describe("the Musical Bible", () => {
     expect(musicalPageUrl("eng", "1JN", 4)).toBe("https://biblehub.com/audio/1_john/4?version=BSB&voice=musical")
     expect(musicalPageUrl("eng", "SNG", 1)).toBe("https://biblehub.com/audio/songs/1?version=BSB&voice=musical")
   })
-  it("has nothing to choose", () => {
-    const s = SUNG_SOURCES.find((x) => x.id === "musical")!
-    expect(sungChoice(s.options("eng", "JHN", 3)!, { style: "jazz", voice: "male" })).toEqual({ style: "", voice: "" })
+  it("offers nothing for unknown books and chapters", () => {
+    for (const [book, ch] of [["TOB", 1], ["JHN", 0], ["JHN", 22]] as const) expect(musicalAudioUrl("eng", book, ch)).toBeNull()
+    expect(musicalAudioUrl("eng", "MAL", 4)).not.toBeNull()
   })
 })

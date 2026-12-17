@@ -57,15 +57,13 @@ training). See the [bcv-commons overview](https://github.com/bcv-commons) for th
   Hebrew or Greek word behind it, its meanings from STEPBible's lexicon (in
   English) and how Bibles in the same language usually translate it. Needs a
   word alignment of the text (`src/lib/gilyon/wordcard.ts`).
-- **The chapter sung**: a player card below the text, from TheSinging.Bible
-  (English, Spanish, Romanian John; by agreement with them) or Bible Hub's
-  Musical Bible (English; public domain), with a switch where both have the
-  chapter (`src/lib/bw/sung.ts`). Each is off until its own setting is true:
-  `SINGING_BIBLE_ENABLED` in `src/lib/bw/singing-bible.ts`,
-  `MUSICAL_BIBLE_ENABLED` in `src/lib/bw/musical-bible.ts`; `?sung=1` on an
-  address shows both for that visit. Nothing is fetched from them before play
-  is pressed. `node scripts/check-singing-bible.mjs` compares our lists with
-  theirs.
+- **The chapter sung**: a player card below the text (`src/lib/bw/sung.ts`).
+  Finnish John (1938 text, CC0, AI-made, from our CDN), with the verse being
+  sung marked; and Bible Hub's Musical Bible (English; public domain), which
+  is off until `MUSICAL_BIBLE_ENABLED` in `src/lib/bw/musical-bible.ts` is
+  true: until then `?sung=1` on an address shows it for that visit. No song is
+  fetched before play is pressed. `node scripts/check-musical-bible.mjs`
+  compares our list with Bible Hub's.
 - **Draft texts**: Tanakh drafts from global-tanakh, each its own entry in
   the language picker. They are shown on a grey background under a warning,
   with the chapter's status, a button to review it on review.bibel.wiki,
@@ -136,7 +134,7 @@ Other data the reader reads in the browser:
 | Notes | `gilyon.org/collections/index.json` and the collections it lists | notes in the text (`src/lib/gilyon/`) |
 | Study notes | `raw.githubusercontent.com/BibleAquifer/AquiferOpenStudyNotes` (`<lang>/json/<NN>.content.json`, one file per book and language) | the Aquifer study notes, converted by Gilyon's adapter |
 | Cross-references, Tyndale study notes | `bible.helloao.org/api/d/open-cross-ref/<BOOK>/<chapter>.json`, `/api/c/tyndale/<BOOK>/<chapter>.json` | converted by Gilyon's adapter (`vendor/helloao.mjs`) |
-| Chapters sung | `audio.thesinging.bible/<edition>/<voice>/<age>/<style>/<NN-book>/<CCC>.mp3`, `openbible.com/audio/bsb_musical/BSB_<NN>_<Abc>_<CCC>_M.mp3` | played, never copied (`src/lib/reader/singing-audio.ts`) |
+| Chapters sung | `openbible.com/audio/bsb_musical/BSB_<NN>_<Abc>_<CCC>_M.mp3` | played, never copied (`src/lib/reader/singing-audio.ts`) |
 | Word meanings | `bible.helloao.org/api/d/stepbible-lexicon/lexicon/<number>.json`, `huggingface.co/datasets/bcv-commons/lexeme-alignments` (`iso=<iso>/top.json`) | the word card; the lexicon through Gilyon's adapter (`vendor/helloao.mjs`) |
 | Translation notes | `git.door43.org/unfoldingWord/en_tn` (latest release), with the Hebrew words from `Clear-Bible/macula-hebrew` and the Greek from `bcv-commons/greek-nt-clauses` | converted by Gilyon's adapter (`vendor/unfoldingword.mjs`) |
 | Speakers, hearers, people and places | `huggingface.co/datasets/bcv-commons/hebrew-speaker-layer` (`quotations.tsv`), `addressees` (`data/quotations/<BOOK>.jsonl`), `entity-mentions` (`data/mentions/<BOOK>.jsonl`, `data/entities.jsonl`) | who speaks which words, to whom, and who or what a word refers to, in all 39 Old Testament books (people and places also in the New Testament), converted by Gilyon's adapter (`src/lib/gilyon/vendor/bcv.mjs`) |

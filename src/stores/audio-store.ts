@@ -62,7 +62,7 @@ export function markAudioPage(storyKey: string) {
 }
 /** What started the audio: a story page (sections, focus panel), the Bible
  *  reader (whole chapters, played from start to end), or a chapter sung
- *  (TheSinging.Bible, lib/reader/singing-audio.ts). */
+ *  (lib/bw/sung.ts, lib/reader/singing-audio.ts). */
 export const $audioKind = atom<"story" | "reader" | "sung">("story")
 /** The `distinctId` of whole-chapter audio that could not be played; cleared
  *  when something plays again. */

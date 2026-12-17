@@ -5,19 +5,29 @@
  */
 import type { ChapterTiming } from "./audio-timing"
 import { MUSICAL_BIBLE_ENABLED, musicalAudioUrl, musicalOptions, musicalPageUrl } from "./musical-bible"
-import {
-  SINGING_BIBLE_ENABLED,
-  singingBibleUrl,
-  sungAudioUrl,
-  sungOptions,
-  sungPreview,
-  type SungChoice,
-  type SungEdition,
-} from "./singing-bible"
 import { FIN38_MUS, cdnSungAudioUrl, cdnSungOptions, loadCdnSungTiming } from "./sung-cdn"
 
+const PREVIEW_KEY = "bw-sung-preview"
+
+/** A visit that opened a page with `?sung=1`: shows every player. */
+export function sungPreview(): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    if (new URLSearchParams(window.location.search).get("sung") === "1") sessionStorage.setItem(PREVIEW_KEY, "1")
+    return sessionStorage.getItem(PREVIEW_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+export interface SungEdition {
+  id: string
+  /** The text that is sung: not always the one on screen. */
+  edition: string
+}
+
 export interface SungSource {
-  id: "singing" | "musical" | "FIN38_MUS"
+  id: "musical" | "FIN38_MUS"
   name: string
   /** Whose page the card links to, when there is one. */
   site?: string
@@ -25,30 +35,16 @@ export interface SungSource {
   ai?: boolean
   enabled: boolean
   mark: string
-  /** Their logo, where they let us show it; else the site's name in words. */
-  logo?: string
   /** For the mini player and the lock screen. */
   picture: string | null
   options(iso: string, book: string, chapter: number): SungEdition | null
-  audioUrl(iso: string, book: string, chapter: number, choice: SungChoice): string | null
-  pageUrl(iso: string, book: string, chapter: number, choice: SungChoice): string | null
+  audioUrl(iso: string, book: string, chapter: number): string | null
+  pageUrl(iso: string, book: string, chapter: number): string | null
   /** Where each verse is in the song, for the sources that have it. */
   timing?(iso: string, book: string, chapter: number): Promise<ChapterTiming | null>
 }
 
 export const SUNG_SOURCES: SungSource[] = [
-  {
-    id: "singing",
-    name: "TheSinging.Bible",
-    site: "TheSinging.Bible",
-    enabled: SINGING_BIBLE_ENABLED,
-    mark: "/img/thesinging-bible/icon.svg",
-    logo: "/img/thesinging-bible/logo-tm.svg",
-    picture: "/img/thesinging-bible/apple-touch-icon.png",
-    options: sungOptions,
-    audioUrl: sungAudioUrl,
-    pageUrl: singingBibleUrl,
-  },
   {
     id: "musical",
     name: "Musical Bible",
