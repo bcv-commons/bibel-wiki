@@ -3,6 +3,7 @@
  * chapter (../reader/SungChapter.svelte). Each has its own switch, its own
  * card and its own recordings; the first that has the chapter is the default.
  */
+import type { ChapterTiming } from "./audio-timing"
 import { MUSICAL_BIBLE_ENABLED, musicalAudioUrl, musicalOptions, musicalPageUrl } from "./musical-bible"
 import {
   SINGING_BIBLE_ENABLED,
@@ -13,12 +14,15 @@ import {
   type SungChoice,
   type SungEdition,
 } from "./singing-bible"
+import { FIN38_MUS, cdnSungAudioUrl, cdnSungOptions, loadCdnSungTiming } from "./sung-cdn"
 
 export interface SungSource {
-  id: "singing" | "musical"
+  id: "singing" | "musical" | "FIN38_MUS"
   name: string
-  /** Whose page the card links to. */
-  site: string
+  /** Whose page the card links to, when there is one. */
+  site?: string
+  /** Music and singing made by AI: the card says so. */
+  ai?: boolean
   enabled: boolean
   mark: string
   /** Their logo, where they let us show it; else the site's name in words. */
@@ -28,6 +32,8 @@ export interface SungSource {
   options(iso: string, book: string, chapter: number): SungEdition | null
   audioUrl(iso: string, book: string, chapter: number, choice: SungChoice): string | null
   pageUrl(iso: string, book: string, chapter: number, choice: SungChoice): string | null
+  /** Where each verse is in the song, for the sources that have it. */
+  timing?(iso: string, book: string, chapter: number): Promise<ChapterTiming | null>
 }
 
 export const SUNG_SOURCES: SungSource[] = [
@@ -53,6 +59,18 @@ export const SUNG_SOURCES: SungSource[] = [
     options: musicalOptions,
     audioUrl: musicalAudioUrl,
     pageUrl: musicalPageUrl,
+  },
+  {
+    id: "FIN38_MUS",
+    name: FIN38_MUS.name,
+    ai: true,
+    enabled: true,
+    mark: "/img/sung.svg",
+    picture: null,
+    options: (...chapter) => cdnSungOptions(FIN38_MUS, ...chapter),
+    audioUrl: (iso, book, chapter) => cdnSungAudioUrl(FIN38_MUS, iso, book, chapter),
+    pageUrl: () => null,
+    timing: (...chapter) => loadCdnSungTiming(FIN38_MUS, ...chapter),
   },
 ]
 

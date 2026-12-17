@@ -147,6 +147,7 @@ export const ar = {
     sungBy: "ترنيم:",
     sungLabel: "هذا الأصحاح مُرنَّمًا، من {name}",
     sungWordForWord: "مُرنَّم كلمة بكلمة",
+    sungAi: "الموسيقى والترنيم من إنتاج الذكاء الاصطناعي",
     sungStyle: "الأسلوب",
     sungVoice: "الصوت",
     sungMale: "رجل",

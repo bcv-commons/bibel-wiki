@@ -43,6 +43,9 @@
     import { loadVernacularFontFace } from '../bw/vernacular-font';
     import { sungPreview } from '../bw/singing-bible';
     import { sungSources } from '../bw/sung';
+    import { $sungChapters as sungChapters, loadSungChapters } from '../bw/sung-cdn';
+    import type { ChapterTiming } from '../bw/audio-timing';
+    import { $sungPlaying as sungPlaying, playSung } from './singing-audio';
     import SungChapter from './SungChapter.svelte';
     import { biblePath, isReaderPath, parseBiblePath } from './bible-url';
     import { t, localeCode } from '../bw/ui-locales';
@@ -433,14 +436,36 @@
     );
     /** Who has the chapter sung: their player is below the text. */
     const sungAll = sungPreview();
+    $effect(() => {
+        void currentChapter; // (asks again if the list could not be had)
+        loadSungChapters(iso);
+    });
     let sungHere = $derived(
-        mode === 'text' && !$parallelViewStore && currentBook ? sungSources(iso, currentBook.bookCode, currentChapter, sungAll) : []
+        $sungChapters && mode === 'text' && !$parallelViewStore && currentBook ? sungSources(iso, currentBook.bookCode, currentChapter, sungAll) : []
     );
     let sungEl = $state<HTMLElement>();
     function showSung() {
         sungEl?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         sungEl?.querySelector<HTMLElement>('button.play')?.focus({ preventScroll: true });
     }
+
+    /** The song that is loaded, when it is the chapter on screen; and where
+     *  its verses are, for the songs that have that. */
+    let sungSong = $derived(
+        $sungPlaying?.iso === iso && $sungPlaying.book === currentBook?.bookCode && $sungPlaying.chapter === currentChapter
+            ? $sungPlaying
+            : null
+    );
+    let sungVerses = $state.raw<ChapterTiming | null>(null);
+    $effect(() => {
+        const song = sungSong;
+        sungVerses = null;
+        if (!song) return;
+        let cancelled = false;
+        sungHere.find((s) => s.id === song.source)?.timing?.(song.iso, song.book, song.chapter)
+            .then((verses) => { if (!cancelled) sungVerses = verses; });
+        return () => { cancelled = true; };
+    });
 
     /** Name of the chapter that is playing, when it is another one. */
     let playingLabel = $derived.by(() => {
@@ -455,8 +480,14 @@
     $effect(() => {
         const t = $audioPosition.time;
         if (playingHere && rendered) handleAudioTimeUpdate(t);
+        else if (sungVerses && rendered) highlightPlayingVerse(verseAt(sungVerses, t));
         else highlightPlayingVerse(null);
     });
+
+    function verseAt(timing: ChapterTiming, t: number): number | null {
+        const verse = Object.entries(timing).find(([, [start, end]]) => t >= start && t < end)?.[0];
+        return verse == null ? null : parseInt(verse, 10);
+    }
 
     /** Where a verse starts in the chapter's audio (seconds), or null when
      *  the chapter has no timing for it. */
@@ -516,11 +547,7 @@
             return;
         }
         if (dbtTimingVerses) {
-            let match: number | null = null;
-            for (const [verse, [start, end]] of Object.entries(dbtTimingVerses)) {
-                if (t >= start && t < end) { match = parseInt(verse, 10); break; }
-            }
-            highlightPlayingVerse(Number.isFinite(match) ? match : null);
+            highlightPlayingVerse(verseAt(dbtTimingVerses, t));
         }
     }
 
@@ -1126,7 +1153,14 @@
         if (phrase) {
             if (!isKey && window.getSelection()?.toString()) return;
             if (!isKey && contentRoot && tapWord(phrase, contentRoot, e as MouseEvent)) return;
-            const at = verseStartTime(verseLabelStart(phrase.dataset.verse ?? ''));
+            const verse = verseLabelStart(phrase.dataset.verse ?? '');
+            // While the chapter's song is on, a verse is sung instead.
+            if (sungSong && sungVerses) {
+                const start = sungVerses[String(verse)]?.[0];
+                if (start != null) playSung(sungSong, `${bookLabel} ${chapterLabel}`, start);
+                return;
+            }
+            const at = verseStartTime(verse);
             if (at == null || chapterAudio.length === 0) return;
             audioInline = true;
             playChapterAudio(at);

@@ -55,9 +55,10 @@ $audioPlayState.subscribe((state) => {
 export const sameSong = (a: SungChapter | null, b: SungChapter | null) =>
   !!a && !!b && a.source === b.source && a.iso === b.iso && a.book === b.book && a.chapter === b.chapter && a.style === b.style && a.voice === b.voice
 
-/** Play a chapter's song from its start. Call it directly from a tap.
+/** Play a chapter's song, from `at` seconds (default: its start, with the
+ *  music before verse 1). Call it directly from a tap.
  *  `title`: the chapter's name in the reader's language. */
-export function playSung(song: SungChapter, title: string) {
+export function playSung(song: SungChapter, title: string, at?: number) {
   const source = SUNG_SOURCES.find((s) => s.id === song.source)
   const url = source?.audioUrl(song.iso, song.book, song.chapter, song)
   if (!source || !url) return
@@ -78,6 +79,7 @@ export function playSung(song: SungChapter, title: string) {
     title: `${title} · ${source.name}`,
     imageUrl: source.picture,
     audioUrl: url,
+    at,
     href: biblePath(song.iso, { book: song.book, chapter: song.chapter }),
   })
   $sungPlaying.set(song)

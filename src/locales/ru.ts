@@ -148,6 +148,7 @@ export const ru = {
     sungBy: "Поёт:",
     sungLabel: "Эта глава в пении, {name}",
     sungWordForWord: "Поётся слово в слово",
+    sungAi: "Музыка и пение созданы ИИ",
     sungStyle: "Стиль",
     sungVoice: "Голос",
     sungMale: "Мужской",

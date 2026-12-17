@@ -155,6 +155,7 @@ export const sw = {
     sungBy: "Imeimbwa na:",
     sungLabel: "Sura hii ikiimbwa, na {name}",
     sungWordForWord: "Imeimbwa neno kwa neno",
+    sungAi: "Muziki na uimbaji umetengenezwa na AI",
     sungStyle: "Mtindo",
     sungVoice: "Sauti",
     sungMale: "Ya kiume",

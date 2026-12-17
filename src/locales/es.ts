@@ -155,6 +155,7 @@ export const es = {
     sungBy: "Cantado por:",
     sungLabel: "Este capítulo cantado, por {name}",
     sungWordForWord: "Cantado palabra por palabra",
+    sungAi: "Música y canto creados con IA",
     sungStyle: "Estilo",
     sungVoice: "Voz",
     sungMale: "Masculina",

@@ -147,6 +147,7 @@ export const zh = {
     sungBy: "演唱：",
     sungLabel: "本章演唱版，由 {name} 提供",
     sungWordForWord: "逐字演唱",
+    sungAi: "音乐和演唱由人工智能生成",
     sungStyle: "风格",
     sungVoice: "声音",
     sungMale: "男声",

@@ -148,6 +148,7 @@ export const id = {
     sungBy: "Dinyanyikan oleh:",
     sungLabel: "Pasal ini dinyanyikan, oleh {name}",
     sungWordForWord: "Dinyanyikan kata demi kata",
+    sungAi: "Musik dan nyanyian dibuat oleh AI",
     sungStyle: "Gaya",
     sungVoice: "Suara",
     sungMale: "Pria",

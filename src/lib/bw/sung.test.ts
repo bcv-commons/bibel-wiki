@@ -12,7 +12,7 @@ describe("who sings the chapter", () => {
     expect(ids("eng", "JHN", 22)).toEqual([])
   })
   it("shows visitors only what is switched on", () => {
-    expect(sungSources("eng", "JHN", 3, false)).toEqual(SUNG_SOURCES.filter((s) => s.enabled))
+    expect(sungSources("eng", "JHN", 3, false)).toEqual(SUNG_SOURCES.filter((s) => s.enabled && s.options("eng", "JHN", 3)))
   })
 })
 

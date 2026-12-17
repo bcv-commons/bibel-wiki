@@ -98,11 +98,18 @@
         <img class="mark" src={source.mark} alt="" width="96" height="96" />
         <div class="head">
             <div class="title" dir="auto">{title}</div>
-            <div class="sub">{tr('sungWordForWord')} · <span dir="auto">{options.edition}</span></div>
+            {#if source.ai}
+                <div class="sub" dir="auto">{source.name}</div>
+                <div class="sub">{tr('sungAi')}</div>
+            {:else}
+                <div class="sub">{tr('sungWordForWord')} · <span dir="auto">{options.edition}</span></div>
+            {/if}
         </div>
+        {#if link && source.site}
         <a class="logo" href={link} target="_blank" rel="noopener" aria-label={tr('sungOpen', source.site)} title={tr('sungOpen', source.site)}>
             {#if source.logo}<img src={source.logo} alt={source.site} width="102" height="40" />{:else}{source.site}{/if}
         </a>
+        {/if}
         {#if options.styles.length || options.voices.length}
         <div class="picks">
             {#if options.styles.length > 1}

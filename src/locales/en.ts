@@ -155,6 +155,7 @@ export const en = {
     sungBy: "Sung by:",
     sungLabel: "This chapter sung, by {name}",
     sungWordForWord: "Sung word for word",
+    sungAi: "Music and singing made by AI",
     sungStyle: "Style",
     sungVoice: "Voice",
     sungMale: "Male",
