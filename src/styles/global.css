@@ -907,3 +907,13 @@ body.focus-mode .verse-focus-active {
   }
 }
 
+
+/* An address with one language has nothing to choose. */
+html[data-one-language] .lang-button {
+  display: none;
+}
+.story-sung-by {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}

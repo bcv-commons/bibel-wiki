@@ -51,6 +51,8 @@ import {
 import { preloadYouTubeApi } from "../lib/bw/youtube-player"
 import { t } from "../lib/bw/ui-locales"
 import { uiLangForRegion } from "../lib/data/region-config"
+import { currentSite } from "../lib/data/site-resolve"
+import { sungChapter, type SungSource } from "../lib/bw/sung"
 import { $activeRegion } from "../stores/region-store"
 import { parseMarkdownIntoSections } from "../lib/bw/markdown-parser"
 import { parseReference, splitReference, getTestament } from "../lib/bw/bible-utils"
@@ -141,6 +143,8 @@ export default function StoryReaderIsland({
   const [loading] = useState(false)
   const [error] = useState<string | null>(markdownContent ? null : "Story not found")
   const [audioWarning, setAudioWarning] = useState<string | null>(null)
+  /** Who sings this story, on an address whose stories are sung. */
+  const [sungBy, setSungBy] = useState<SungSource | null>(null)
   const [textWarning, setTextWarning] = useState<string | null>(null)
   const [audioLang, setAudioLang] = useState<string | null>(null)
   const [videoSceneEntries, setVideoSceneEntries] = useState<VerseEntry[] | null>(null)
@@ -509,6 +513,16 @@ export default function StoryReaderIsland({
         return false
       }
 
+      // An address whose stories are sung (config/sites.toml `sung`).
+      let singer: SungSource | null = null
+      if (currentSite()?.sung) {
+        for (const ref of refs) {
+          const [book, chapter] = ref.split(".")
+          singer ??= (await sungChapter(selectedLangs[0], book, Number(chapter)))?.source ?? null
+        }
+      }
+      setSungBy(singer)
+
       // Check if primary language has timed audio for required testaments
       const TIMING_CATS = ["with-timecode", "audio-with-timecode"]
       const primaryLangData = await loadLanguageData(selectedLangs[0])
@@ -523,6 +537,7 @@ export default function StoryReaderIsland({
       // full produced OBS audio would show "no timed audio" and disable
       // clicking entirely for OT stories, even though produced audio for
       // that story exists and would otherwise play fine.
+      if (singer) primaryHasTimedAudio = true
       if (!primaryHasTimedAudio) {
         primaryHasTimedAudio = await hasProducedAudio(selectedLangs[0])
       }
@@ -806,6 +821,12 @@ export default function StoryReaderIsland({
       if (audioLang) {
         await Promise.all(
           [...chapterRefs.entries()].map(async ([key, { book, chapter }]) => {
+            const sung = currentSite()?.sung ? await sungChapter(audioLang, book, chapter) : null
+            if (sung) {
+              audioUrlMap.set(key, sung.url)
+              chapterTimingByKey.set(key, sung.timing)
+              return
+            }
             const resolved = await resolveChapterAudioUrl(audioLang, book, chapter)
             audioUrlMap.set(key, resolved?.url ?? null)
             if ((resolved?.source === "dbt" || resolved?.source === "pkf") && resolved.editionId) {
@@ -973,7 +994,9 @@ export default function StoryReaderIsland({
         audioLang
           ? async (entry) =>
               entry.bookCode && entry.chapter
-                ? (await resolveChapterAudioUrl(audioLang, entry.bookCode, entry.chapter))?.url ?? null
+                ? ((currentSite()?.sung && (await sungChapter(audioLang, entry.bookCode, entry.chapter))?.url) ||
+                    (await resolveChapterAudioUrl(audioLang, entry.bookCode, entry.chapter))?.url) ??
+                  null
                 : null
           : null,
       )
@@ -1142,6 +1165,12 @@ export default function StoryReaderIsland({
         </div>
       )}
 
+      {sungBy && !videoInfo && !ytMode && (
+        <p className="story-sung-by" dir="auto">
+          ♪ {sungBy.name}
+          {sungBy.ai && <span> · {sungBy.aiNote ?? t(uiLang, "reader.sungAi")}</span>}
+        </p>
+      )}
       {audioWarning && !videoInfo && !ytMode && (
         <div className="mb-4 px-3 py-2 rounded-md bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 text-sm">
           {audioWarning}

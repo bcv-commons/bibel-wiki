@@ -10,7 +10,7 @@ import { StandardBottomBar } from "../components/nav/StandardBottomBar"
 import LanguageButton from "../components/LanguageButton"
 import LanguagePicker from "../components/LanguagePicker"
 import { loadAllTemplates, loadLocaleData } from "../lib/bw/template-utils"
-import { loadSitesConfig } from "../lib/data/sites-build"
+import { loadSitesConfig, siteThemesCSS } from "../lib/data/sites-build"
 import type { SidebarTreeNode, BibleBookEntry } from "../components/nav/AppSidebar"
 import books from "../lib/bw/bible-books"
 
@@ -51,6 +51,7 @@ const { title = "Bibel Wiki", landing = false, heroCredit, pageType, themeCSS } 
 // Build story tree for the sidebar (Templates → Categories → Stories)
 const templates = loadAllTemplates()
 const sitesConfig = loadSitesConfig()
+const siteThemes = siteThemesCSS()
 const storyTree: SidebarTreeNode[] = Object.entries(templates).map(([name, structure]) => {
   const eng = loadLocaleData(name, "eng")
   const spa = loadLocaleData(name, "spa")
@@ -131,11 +132,15 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
       //  - stories_only → data-template-lock (Simple mode, one template)
       //  - level → data-ui-level-lock, also written to localStorage, which
       //    the reader and ui-level-store.ts read directly
+      //  - theme → data-site-theme (config/site-themes/<theme>.css); one
+      //    language → data-one-language (no language button)
       //  - the templates it doesn't show are hidden (a style rule on
       //    [data-template]) and their pages left for the language's home
       var html = document.documentElement;
       delete html.dataset.templateLock;
       delete html.dataset.uiLevelLock;
+      delete html.dataset.siteTheme;
+      delete html.dataset.oneLanguage;
       try {
         var cfg = window.__BW_SITES;
         var host = window.location.hostname;
@@ -155,6 +160,9 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
         var allowed = site ? site.templates : cfg ? cfg.defaultTemplates : null;
         var only = site && site.storiesOnly ? site.templates[0] : null;
         if (only) html.dataset.templateLock = only;
+        if (site && site.theme) html.dataset.siteTheme = site.theme;
+        var oneLang = only && site.languages && site.languages.length === 1 ? site.languages[0] : null;
+        if (oneLang) html.dataset.oneLanguage = oneLang;
         if (site && site.level) {
           html.dataset.uiLevelLock = String(site.level);
           localStorage.setItem("bw-ui-level", String(site.level));
@@ -168,6 +176,8 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
           var pathIso = /^\/([a-z]{3}(?:-[a-z0-9]+)*)(?:\/|$)/.exec(path);
           if (pathIso && site && site.languages && site.languages.indexOf(pathIso[1]) < 0) {
             to = "/";
+          } else if (oneLang && (path === "/" || path.toLowerCase().indexOf("/l/" + only.toLowerCase()) === 0)) {
+            to = "/" + oneLang + "/" + only + (path === "/" ? "/" : path.slice(3 + only.length) || "/");
           } else if (known && lower.indexOf(m[2].toLowerCase()) < 0) {
             var iso = m[1] === "l" ? null : m[1];
             to = only ? (iso ? "/" + iso + "/" + only + "/" : "/l/" + only + "/") : (iso ? "/" + iso + "/" : "/");
@@ -410,6 +420,7 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
       import { $activeRegion, setRegion, resolveRegionCode, currentUiLang } from "../stores/region-store"
       import { regionForIso } from "../lib/data/regions"
       import { regionConfigByCode, uiLangForRegion } from "../lib/data/region-config"
+      import { currentSite } from "../lib/data/site-resolve"
       import { $lockedTemplate, initTemplateLock } from "../stores/template-lock-store"
       import { $lockedUiLevel, initUiLevelLock } from "../stores/ui-level-lock-store"
 
@@ -497,7 +508,7 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
         const activeRegion = $activeRegion.get()
         const cfg = activeRegion ? regionConfigByCode.get(activeRegion) : null
         const regionLang = uiLangForRegion(activeRegion)
-        const title = cfg?.title?.[regionLang] ?? cfg?.title?.en ?? "Bibel Wiki"
+        const title = cfg?.title?.[regionLang] ?? cfg?.title?.en ?? currentSite()?.title ?? "Bibel Wiki"
         headerTitleEl.textContent = title
         headerTitleEl.style.display = ""
       }
@@ -890,6 +901,7 @@ const bibleBooks: BibleBookEntry[] = books.map((b) => ({
       }
     </script>
     {themeCSS && <style set:html={themeCSS} />}
+    {siteThemes && <style set:html={siteThemes} />}
   </body>
 </html>
 

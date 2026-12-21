@@ -185,6 +185,7 @@ Everything a maintainer is expected to change is in `config/`:
 | File | What |
 |---|---|
 | `sites.toml` | what each web address shows |
+| `site-themes/<name>.css` | the look of one address (`theme` in `sites.toml`), e.g. `laulettu.css` |
 | `regions/*.toml` | regions: their languages, landing pages and subdomains |
 | `gilyon.toml` | notes: the default preset, the presets, close languages, collections read by an adapter, collections to hide |
 | `drafts.toml` | the draft repositories, and the review site's address |

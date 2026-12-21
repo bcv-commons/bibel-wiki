@@ -15,6 +15,13 @@
 #   stories_only true: only stories, no Bible reader; needs exactly one
 #                template, which the address opens on after a language is
 #                chosen (other paths, the Bible's included, redirect to it)
+#   languages    the languages offered (a stories-only address: its
+#                template's own, unless listed here); with one language the
+#                address opens on it and has no language button
+#   title        the name in the header, instead of "Bibel Wiki"
+#   theme        a look of its own: config/site-themes/<theme>.css
+#   sung         true: the stories play the chapter sung where there is a
+#                song (src/lib/bw/sung.ts), else the spoken Bible
 #   level        force an interface level (2 = the Bible reader with the
 #                Bible/Stories tabs) — the pwa. address
 #
@@ -66,6 +73,17 @@ stories_only = true
 hosts = ["john.bibel.wiki"]
 templates = ["John"]
 stories_only = true
+
+# ── Finnish: the Gospel of John, sung ───────────────────────────────────────
+
+[[site]]
+hosts = ["laulettu.bibel.wiki"]
+templates = ["John"]
+stories_only = true
+languages = ["fin"]
+title = "Raamattu laulettuna"
+theme = "laulettu"
+sung = true
 
 # ── The Bible reader only, no level switch ──────────────────────────────────
 

@@ -15,6 +15,12 @@ export interface SiteEntry {
   level?: 1 | 2 | 3
   /** Stories-only: the languages offered (the template's own). */
   languages?: string[]
+  /** The name in the header, instead of "Bibel Wiki". */
+  title?: string
+  /** A look of its own: config/site-themes/<theme>.css. */
+  theme?: string
+  /** Stories play the chapter sung (lib/bw/sung.ts) where there is a song. */
+  sung?: boolean
 }
 
 export interface SitesConfig {
@@ -49,7 +55,8 @@ export function isTemplateAllowed(allowed: string[], template: string): boolean 
 /**
  * Pure: where the visitor must go instead of `pathname`, or null to stay.
  * A template the address doesn't show → the language's home page; on a
- * stories-only address the Bible and the language page → its template.
+ * stories-only address the Bible and the language page → its template; with
+ * one language, the pages without a language → that language's.
  */
 export function siteRedirect(config: SitesConfig, site: SiteEntry | null, pathname: string): string | null {
   const allowed = allowedTemplatesFor(config, site)
@@ -63,6 +70,10 @@ export function siteRedirect(config: SitesConfig, site: SiteEntry | null, pathna
   }
   const iso = /^\/([a-z]{3}(?:-[a-z0-9]+)*)(?:\/|$)/.exec(pathname)?.[1]
   if (iso && site?.languages && !site.languages.includes(iso)) return "/"
+  if (only && site?.languages?.length === 1) {
+    const rest = pathname === "/" ? "" : new RegExp(`^/l/${only}(/.*)?$`, "i").exec(pathname)?.[1]
+    if (rest != null) return `/${site.languages[0]}/${only}${rest || "/"}`
+  }
   if (only) {
     const lang = /^\/([a-z]{3}(?:-[a-z0-9]+)*)(?:\/b(?:\/.*)?)?\/?$/.exec(pathname)
     if (lang) return `/${lang[1]}/${only}/`

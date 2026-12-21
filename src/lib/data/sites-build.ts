@@ -13,6 +13,19 @@ import type { SiteEntry, SitesConfig } from "./site-resolve"
 const ROOT = process.cwd()
 const TEMPLATES_DIR = path.join(ROOT, "src/data/content/templates")
 const REGIONS_DIR = path.join(ROOT, "config/regions")
+const THEMES_DIR = path.join(ROOT, "config/site-themes")
+
+/** config/site-themes/*.css, for every page: each file's rules are written
+ *  for its own address (`:root[data-site-theme="<name>"]`). */
+export function siteThemesCSS(): string {
+  if (!fs.existsSync(THEMES_DIR)) return ""
+  return fs
+    .readdirSync(THEMES_DIR)
+    .filter((f) => f.endsWith(".css"))
+    .sort()
+    .map((f) => fs.readFileSync(path.join(THEMES_DIR, f), "utf8"))
+    .join("\n")
+}
 
 interface RawSite {
   hosts?: string[]
@@ -21,6 +34,9 @@ interface RawSite {
   stories_only?: boolean
   level?: number
   languages?: string[]
+  title?: string
+  theme?: string
+  sung?: boolean
 }
 
 interface RawSites {
@@ -96,6 +112,14 @@ export function expandSites(
     const languages = s.languages ?? (s.stories_only ? languagesOf(list[0]) : [])
     if (languages.length) entry.languages = languages
     if (s.level === 1 || s.level === 2 || s.level === 3) entry.level = s.level
+    if (s.title) entry.title = s.title
+    if (s.theme) {
+      if (!fs.existsSync(path.join(THEMES_DIR, `${s.theme}.css`))) {
+        throw new Error(`config/sites.toml ${where}: no config/site-themes/${s.theme}.css`)
+      }
+      entry.theme = s.theme
+    }
+    if (s.sung) entry.sung = true
     sites.push(entry)
   }
   const pattern = raw.regions?.host
@@ -128,7 +152,8 @@ export function loadSitesConfig(): SitesConfig {
  * - An address with a region opens on the region's page (rewrite, so the
  *   address stays).
  * - A stories-only address: its language pages show its template; the
- *   Bible and the other templates redirect to it. `prerenderedIsos` are
+ *   Bible and the other templates redirect to it; with one language, the
+ *   address opens on that language's stories. `prerenderedIsos` are
  *   the languages with a page of their own in dist/ (config/prerender-isos.json),
  *   which need forced rules; other languages fall through unforced, so a
  *   real file of one path segment (/robots.txt) is still served.
@@ -141,6 +166,7 @@ export function siteRedirects(config: SitesConfig, prerenderedIsos: string[]): s
       const only = s.storiesOnly ? s.templates[0] : null
       lines.push("", `# ${host}`)
       if (s.region) lines.push(`${base}/  /r/${s.region}/  200!`)
+      else if (only && s.languages?.length === 1) lines.push(`${base}/  /${s.languages[0]}/${only}/  302!`)
       else if (only) lines.push(`${base}/  /l/${only}/  200!`)
       if (!only) continue
       for (const iso of prerenderedIsos) {

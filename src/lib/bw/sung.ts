@@ -5,7 +5,7 @@
  */
 import type { ChapterTiming } from "./audio-timing"
 import { MUSICAL_BIBLE_ENABLED, musicalAudioUrl, musicalOptions, musicalPageUrl } from "./musical-bible"
-import { FIN38_MUS, cdnSungAudioUrl, cdnSungOptions, loadCdnSungTiming } from "./sung-cdn"
+import { FIN38_MUS, cdnSungAudioUrl, cdnSungOptions, loadCdnSungTiming, loadSungChapters } from "./sung-cdn"
 
 const PREVIEW_KEY = "bw-sung-preview"
 
@@ -33,6 +33,8 @@ export interface SungSource {
   site?: string
   /** Music and singing made by AI: the card says so. */
   ai?: boolean
+  /** The same, in the language that is sung: for that language's own address. */
+  aiNote?: string
   enabled: boolean
   mark: string
   /** For the mini player and the lock screen. */
@@ -60,6 +62,7 @@ export const SUNG_SOURCES: SungSource[] = [
     id: "FIN38_MUS",
     name: FIN38_MUS.name,
     ai: true,
+    aiNote: "Laulut on tehty tekoälyn avulla.",
     enabled: true,
     mark: "/img/sung.svg",
     picture: null,
@@ -73,4 +76,21 @@ export const SUNG_SOURCES: SungSource[] = [
 /** The players that have this chapter and are switched on. */
 export function sungSources(iso: string, book: string, chapter: number, preview = sungPreview()): SungSource[] {
   return SUNG_SOURCES.filter((s) => (preview || s.enabled) && s.options(iso, book, chapter))
+}
+
+/** A chapter's song with its verse times, for the stories of an address
+ *  that sings (config/sites.toml `sung`): from the players every visitor
+ *  gets, the first that knows where the verses are. */
+export async function sungChapter(
+  iso: string,
+  book: string,
+  chapter: number,
+): Promise<{ source: SungSource; url: string; timing: ChapterTiming } | null> {
+  await loadSungChapters(iso)
+  for (const source of sungSources(iso, book, chapter, false)) {
+    const url = source.audioUrl(iso, book, chapter)
+    const timing = url && (await source.timing?.(iso, book, chapter))
+    if (url && timing) return { source, url, timing }
+  }
+  return null
 }

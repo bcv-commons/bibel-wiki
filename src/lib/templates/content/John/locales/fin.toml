@@ -1,0 +1,415 @@
+# Johanneksen evankeliumi - suomenkielinen lokalisointi
+# (Story titles as on the sung edition's own page; the rest translated here,
+# with the wording of the 1938 Bible.)
+
+title = "Johanneksen evankeliumi"
+longTitle = "Ilosanoma Johanneksen mukaan"
+description = "Jeesuksen rakastama opetuslapsi Johannes kertoo hänestä, joka oli alusta asti. Jeesuksen kautta Jumala antoi meille armon ja totuuden. Hänen kauttaan me tulemme Jumalan lapsiksi."
+
+[01]
+title = "Sana meidän keskellämme"
+description = "Luvut 1–12: Sanan lihaksi tulemisesta Jeesuksen tuloon Jerusalemiin"
+
+[01.01]
+title = "Alussa oli Sana"
+description = "Jumalan Sana tuli lihaksi ja asui meidän keskellämme. Johannes Kastaja todisti hänestä. Andreas kertoi Simon Pietarille, ja he seurasivat Jeesusta."
+
+[01.02]
+title = "Kaanan häät"
+description = "Jeesus muutti veden viiniksi häissä. Hän ajoi rahanvaihtajat ulos pyhäköstä. Hän sanoi: \"Hajottakaa tämä temppeli, niin minä pystytän sen.\""
+
+[01.03]
+title = "Jeesus ja Nikodeemus"
+description = "Jeesus sanoi Nikodeemukselle: \"Teidän täytyy syntyä uudesti. Joka uskoo Poikaan, sillä on iankaikkinen elämä.\" Johannes Kastaja sanoi: \"Hän on yli kaikkien.\""
+
+[01.04]
+title = "Nainen kaivolla"
+description = "Jeesus puhui samarialaisen naisen kanssa hänen miehistään. Nainen sanoi: \"Eihän se vain liene Kristus?\" Monet uskoivat. Jeesus paransi kuninkaan virkamiehen pojan."
+
+[01.05]
+title = "Betesdan lammikolla"
+description = "Jeesus paransi miehen Betesdan lammikolla. Hän sanoi: \"Poika tekee vain sitä, mitä näkee Isän tekevän. Minun tekoni ja Kirjoitukset todistavat minusta.\""
+
+[01.06]
+title = "Elämän leipä"
+description = "Jeesus ruokki viisituhatta miestä ja käveli järven yli. Hän sanoi: \"Minä olen elämän leipä. Minun lihani on totinen ruoka.\" Monet opetuslapset vetäytyivät pois."
+
+[01.07]
+title = "Lehtimajanjuhlilla"
+description = "Jeesus meni juhlille. Kansa kysyi: \"Onko tämä Kristus?\" Ylipapit yrittivät ottaa hänet kiinni. Hän huusi: \"Tulkoon minun tyköni ja juokoon.\""
+
+[01.08]
+title = "Maailman valkeus"
+description = "Jeesus ei tuominnut aviorikoksesta tavattua naista. Fariseukset kyselivät häneltä. Hän sanoi: \"Jos Jumala olisi teidän Isänne, niin te rakastaisitte minua.\""
+
+[01.09]
+title = "Sokeana syntynyt mies"
+description = "Jeesus paransi sokean miehen sapattina. Fariseukset kutsuivat miehen ja ajoivat hänet ulos. Jeesus sanoi: \"Minä olen tullut, että sokeat näkisivät.\""
+
+[01.10]
+title = "Hyvä paimen"
+description = "Jeesus sanoi: \"Minä olen hyvä paimen. Minä annan henkeni lammasten edestä.\" He kysyivät: \"Oletko sinä Kristus?\" Hän sanoi: \"Minun lampaani seuraavat minua.\""
+
+[01.11]
+title = "Lasaruksen herättäminen"
+description = "Lasarus kuoli. Jeesus meni haudalle ja sanoi: \"Lasarus, tule ulos.\" Lasarus tuli ulos. Ylipapit päättivät surmata Jeesuksen."
+
+[01.12]
+title = "Jeesus saapuu Jerusalemiin"
+description = "Jeesus ratsasti Jerusalemiin. Kansa huusi: \"Hoosianna!\" Hän sanoi: \"Ihmisen Poika pitää ylennettämän. Minä olen tullut pelastamaan maailman.\""
+
+[02]
+title = "Jeesus ja hänen opetuslapsensa"
+description = "Luvut 13–17: Viimeinen ateria, jäähyväispuheet ja Jeesuksen rukous"
+
+[02.13]
+title = "Jeesus pesee opetuslasten jalat"
+description = "Jeesus pesi opetuslasten jalat. Hän sanoi: \"Yksi teistä kavaltaa minut.\" Juudas lähti. Jeesus sanoi: \"Rakastakaa toisianne, niinkuin minä olen teitä rakastanut.\""
+
+[02.14]
+title = "Tie, totuus ja elämä"
+description = "\"Minä olen tie ja totuus ja elämä. Minä olen Isässä ja Isä on minussa. Hän antaa teille Pyhän Hengen. Älkää peljätkö.\""
+
+[02.15]
+title = "Totinen viinipuu"
+description = "\"Minä olen viinipuu, te olette oksat. Te olette minun ystäväni, jos teette, mitä minä käsken. Jos he ovat minua vainonneet, niin he teitäkin vainoavat.\""
+
+[02.16]
+title = "Lupaus Puolustajasta"
+description = "\"Henki näyttää maailmalle todeksi synnin. Hän johdattaa teidät kaikkeen totuuteen. Teidän murheenne muuttuu iloksi. Minä menen Isän tykö.\""
+
+[02.17]
+title = "Jeesuksen rukous"
+description = "Jeesus sanoi: \"Isä, minä olen ilmoittanut sinun nimesi niille, jotka sinä annoit minulle. Pyhitä heidät totuudessa. Olkoot kaikki, jotka uskovat minuun, yhtä.\""
+
+[03]
+title = "Risti ja ylösnousemus"
+description = "Luvut 18–21: Vangitseminen, ristiinnaulitseminen, ylösnousemus ja Pietarin uusi kutsu"
+
+[03.18]
+title = "Jeesus vangitaan"
+description = "Juudas kavalsi Jeesuksen ylipapeille. Pietari kielsi hänet. Hänet vietiin Pilatuksen eteen. Jeesus sanoi: \"Minun kuninkuuteni ei ole tästä maailmasta.\""
+
+[03.19]
+title = "Ristiinnaulitseminen"
+description = "Sotamiehet ottivat Jeesuksen ja ristiinnaulitsivat hänet. Hän sanoi: \"Se on täytetty.\" Hän antoi henkensä. Sotamies puhkaisi keihäällä hänen kylkensä."
+
+[03.20]
+title = "Ylösnousemus"
+description = "Maria meni haudalle ja näki sen tyhjäksi. Jeesus kohtasi hänet. Hän tuli ja seisoi opetuslasten keskellä. Tuomas sanoi: \"Minun Herrani ja minun Jumalani!\""
+
+[03.21]
+title = "Jeesus Tiberiaan järvellä"
+description = "Jeesus ilmestyi opetuslasten ollessa kalassa. Hän sanoi Pietarille: \"Rakastatko minua? Ruoki minun lampaitani.\" Rakastettu opetuslapsi on todistanut."
+
+[01.01.1]
+p_hd = "Sana tuli lihaksi"
+
+[01.01.19]
+p_hd = "Johannes Kastaja kieltää olevansa Messias"
+
+[01.01.29]
+p_hd = "Johannes todistaa Jeesuksesta"
+
+[01.01.35]
+p_hd = "Johanneksen opetuslapset seuraavat Jeesusta"
+
+[01.01.43]
+p_hd = "Jeesus kutsuu Filippuksen ja Natanaelin"
+
+[01.02.1]
+p_hd = "Jeesus muuttaa veden viiniksi"
+
+[01.02.13]
+p_hd = "Jeesus puhdistaa pyhäkön"
+
+[01.02.23]
+p_hd = "Jeesus tuntee ihmiset"
+
+[01.03.1]
+p_hd = "Jeesus opettaa Nikodeemusta"
+
+[01.03.22]
+p_hd = "Johannes todistaa jälleen Jeesuksesta"
+
+[01.04.1]
+p_hd = "Jeesus puhuu samarialaisen naisen kanssa"
+
+[01.04.27]
+p_hd = "Opetuslapset palaavat Jeesuksen luo"
+
+[01.04.39]
+p_hd = "Monet samarialaiset uskovat"
+
+[01.04.43]
+p_hd = "Jeesus parantaa virkamiehen pojan"
+
+[01.05.1]
+p_hd = "Parantuminen lammikolla"
+
+[01.05.16]
+p_hd = "Pojan valta"
+
+[01.05.19]
+p_hd = "Jeesus"
+
+[01.05.31]
+p_hd = "Todistukset Jeesuksesta"
+
+[01.06.1]
+p_hd = "Jeesus ruokkii viisituhatta"
+
+[01.06.16]
+p_hd = "Jeesus kävelee veden päällä"
+
+[01.06.22]
+p_hd = "Kansa etsii Jeesusta"
+
+[01.06.25]
+p_hd = "Jeesus, elämän leipä"
+
+[01.06.26]
+p_hd = "Jeesus Kristus – elämän leipä"
+
+[01.06.35]
+p_hd = "Joka uskoo, sillä on iankaikkinen elämä"
+
+[01.06.48]
+p_hd = "Joka syö tätä leipää, elää iankaikkisesti"
+
+[01.06.60]
+p_hd = "Monet opetuslapset jättävät Jeesuksen"
+
+[01.06.67]
+p_hd = "Pietari"
+
+[01.07.1]
+p_hd = "Jeesus menee lehtimajanjuhlille"
+
+[01.07.10]
+p_hd = "Jeesus lehtimajanjuhlilla Jerusalemissa"
+
+[01.07.14]
+p_hd = "Jeesus opettaa juhlilla"
+
+[01.07.25]
+p_hd = "Erimielisyys siitä, kuka Jeesus on"
+
+[01.07.37]
+p_hd = "Elävä vesi"
+
+[01.07.40]
+p_hd = "Onko Jeesus Messias?"
+
+[01.07.45]
+p_hd = "Juutalaisten johtajien epäusko"
+
+[01.08.1]
+p_hd = "Aviorikoksesta tavattu nainen – Jeesus ei tuomitse häntä"
+
+[01.08.12]
+p_hd = "Kiista Jeesuksen todistuksesta"
+
+[01.08.21]
+p_hd = "Kiista siitä, kuka Jeesus on"
+
+[01.08.31]
+p_hd = "Kiista siitä, kenen lapsia Jeesuksen vastustajat ovat"
+
+[01.08.37]
+p_hd = "Aabrahamin vai perkeleen lapsia?"
+
+[01.08.48]
+p_hd = "Mitä Jeesus sanoo itsestään"
+
+[01.09.1]
+p_hd = "Jeesus parantaa sokeana syntyneen miehen"
+
+[01.09.13]
+p_hd = "Fariseukset tutkivat parantumista"
+
+[01.09.24]
+p_hd = "Parannettu mies ajetaan ulos"
+
+[01.09.35]
+p_hd = "Hengellinen sokeus"
+
+[01.10.1]
+p_hd = "Hyvä paimen ja hänen lampaansa"
+
+[01.10.7]
+p_hd = "Jeesus Kristus – lammasten ovi"
+
+[01.10.11]
+p_hd = "Jeesus Kristus – hyvä paimen"
+
+[01.10.22]
+p_hd = "Kiista Jeesuksen sanoista jatkuu"
+
+[01.10.31]
+p_hd = "Syytös jumalanpilkasta"
+
+[01.11.1]
+p_hd = "Lasaruksen kuolema"
+
+[01.11.17]
+p_hd = "Jeesus lohduttaa Lasaruksen sisaria"
+
+[01.11.28]
+p_hd = "Jeesus itkee"
+
+[01.11.38]
+p_hd = "Jeesus herättää Lasaruksen kuolleista"
+
+[01.11.45]
+p_hd = "Juoni Jeesuksen surmaamiseksi"
+
+[01.12.1]
+p_hd = "Jeesus voidellaan Betaniassa"
+
+[01.12.12]
+p_hd = "Jeesus tulee Jerusalemiin kuninkaana"
+
+[01.12.20]
+p_hd = "Jeesus ennustaa kuolemansa"
+
+[01.12.27]
+p_hd = "Jeesus ilmoittaa kuolemastaan"
+
+[01.12.37]
+p_hd = "Usko ja epäusko juutalaisten keskuudessa"
+
+[01.12.42]
+p_hd = "Uskon ja epäuskon seuraukset"
+
+[02.13.1]
+p_hd = "Jeesus pesee opetuslastensa jalat"
+
+[02.13.12]
+p_hd = "Jalkojen pesu"
+
+[02.13.18]
+p_hd = "Jeesus ennustaa kavaltamisensa"
+
+[02.13.21]
+p_hd = "Kavaltaja ilmoitetaan"
+
+[02.13.31]
+p_hd = "Jeesus ennustaa Pietarin kieltämisen"
+
+[02.13.33]
+p_hd = "Uusi käsky"
+
+[02.13.36]
+p_hd = "Jeesus ilmoittaa, että Pietari kieltää hänet"
+
+[02.14.1]
+p_hd = "Jeesus lohduttaa opetuslapsiaan"
+
+[02.14.5]
+p_hd = "Jeesus, tie Isän tykö"
+
+[02.14.8]
+p_hd = "Joka näkee Pojan, näkee Isän"
+
+[02.14.15]
+p_hd = "Jeesus lupaa Pyhän Hengen"
+
+[02.14.25]
+p_hd = "Jeesus antaa rauhansa"
+
+[02.15.1]
+p_hd = "Viinipuu ja oksat"
+
+[02.15.9]
+p_hd = "Pysykää Jeesuksen rakkaudessa"
+
+[02.15.18]
+p_hd = "Maailma vihaa opetuslapsia"
+
+[02.15.26]
+p_hd = "Pyhän Hengen työ"
+
+[02.16.4]
+p_hd = "Pyhän Hengen työ"
+
+[02.16.16]
+p_hd = "Opetuslasten murhe muuttuu iloksi"
+
+[02.16.25]
+p_hd = "Jeesus on voittanut maailman"
+
+[02.17.1]
+p_hd = "Jeesus rukoilee kirkastamistaan"
+
+[02.17.6]
+p_hd = "Jeesus rukoilee opetuslastensa edestä"
+
+[02.17.20]
+p_hd = "Jeesus rukoilee kaikkien uskovien edestä"
+
+[03.18.1]
+p_hd = "Jeesus vangitaan"
+
+[03.18.12]
+p_hd = "Jeesus Hannaan edessä"
+
+[03.18.15]
+p_hd = "Pietari kieltää ensimmäisen kerran"
+
+[03.18.19]
+p_hd = "Ylimmäinen pappi kuulustelee Jeesusta"
+
+[03.18.25]
+p_hd = "Pietari kieltää toisen ja kolmannen kerran"
+
+[03.18.28]
+p_hd = "Jeesus Pilatuksen edessä"
+
+[03.18.38]
+p_hd = "Jeesus tuomitaan"
+
+[03.19.1]
+p_hd = "Jeesus tuomitaan ristiinnaulittavaksi"
+
+[03.19.6]
+p_hd = "Jeesus ei vastaa Pilatukselle"
+
+[03.19.16]
+p_hd = "Jeesus ristiinnaulitaan"
+
+[03.19.28]
+p_hd = "Jeesuksen kuolema"
+
+[03.19.31]
+p_hd = "Jeesuksen kylki lävistetään"
+
+[03.19.38]
+p_hd = "Jeesuksen hautaaminen"
+
+[03.20.1]
+p_hd = "Tyhjä hauta"
+
+[03.20.10]
+p_hd = "Jeesus ilmestyy Maria Magdaleenalle"
+
+[03.20.19]
+p_hd = "Jeesus ilmestyy opetuslapsilleen"
+
+[03.20.24]
+p_hd = "Jeesus ilmestyy Tuomaalle"
+
+[03.20.30]
+p_hd = "Johanneksen evankeliumin tarkoitus"
+
+[03.21.1]
+p_hd = "Jeesus ja ihmeellinen kalansaalis"
+
+[03.21.15]
+p_hd = "Jeesus asettaa Pietarin jälleen tehtäväänsä"
+
+[03.21.20]
+p_hd = "Pietari ja opetuslapsi, jota Jeesus rakasti"
+
+[03.21.24]
+p_hd = "Loppusanat"

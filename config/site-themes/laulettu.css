@@ -1,0 +1,53 @@
+/* laulettu.bibel.wiki — the look of this one address (config/sites.toml
+ * `theme = "laulettu"`). Warm paper, deep green, a gold accent; headings in
+ * a serif. Every rule starts with :root[data-site-theme="laulettu"], which
+ * also puts it ahead of the story collection's own theme. To fine-tune the
+ * look, change the values here; nothing else reads them. */
+:root[data-site-theme="laulettu"] {
+    --page-bg: #faf8f2;
+    --page-text: #163f3c;
+
+    --bg: #faf8f2;
+    --bg-surface: #ffffff;
+    --bg-surface-hover: #f4ead5;
+    --bg-panel: #103c3d;
+    --text: #163f3c;
+    --text-secondary: #566b64;
+    --text-muted: #8a968f;
+    --text-on-accent: #fff9eb;
+    --accent: #14605a;
+    --accent-hover: #103c3d;
+    --accent-light: #f4ead5;
+    --header-bg: #103c3d;
+    --border: #deddd3;
+    --border-strong: #cfcdbf;
+    --overlay: rgba(16, 60, 61, 0.55);
+    --shadow: rgba(23, 57, 53, 0.1);
+    --shadow-strong: rgba(23, 57, 53, 0.2);
+    --input-bg: #ffffff;
+    --input-border: #dadacf;
+    --fab-bg: #103c3d;
+    --chevron: #946126;
+    /* The text below a story's picture. */
+    --img-text: #163f3c;
+    --img-text-shadow: none;
+
+    /* This address's own: the gold of the play button and small labels. */
+    --site-gold: #f8cf87;
+    --site-gold-deep: #946126;
+    --site-heading-font: Georgia, "Times New Roman", serif;
+
+    color-scheme: light;
+}
+:root[data-site-theme="laulettu"] :is(h1, h2, h3),
+:root[data-site-theme="laulettu"] #header-title {
+    font-family: var(--site-heading-font);
+    font-weight: 400;
+}
+:root[data-site-theme="laulettu"] #header-title {
+    font-size: 1.35rem;
+    color: #fff9eb;
+}
+:root[data-site-theme="laulettu"] .story-sung-by {
+    color: var(--site-gold-deep);
+}

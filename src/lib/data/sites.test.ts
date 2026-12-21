@@ -11,6 +11,7 @@ const config = expandSites(
       { hosts: ["cas.bibel.wiki"], region: "cas", templates: ["John", "TGS", "OBS", "DBS", "cas-video"] },
       { hosts: ["CAS.injil.tv"], region: "cas", templates: ["cas-video"], stories_only: true },
       { hosts: ["pwa.bibel.wiki"], level: 2 },
+      { hosts: ["laulettu.bibel.wiki"], templates: ["John"], stories_only: true, languages: ["fin"], title: "Raamattu laulettuna", sung: true },
     ],
   },
   TEMPLATES,
@@ -28,7 +29,20 @@ describe("sites", () => {
     expect(pickSite(config, "pwa.bibel.wiki")?.level).toBe(2)
   })
 
+  it("opens a one-language address on that language's stories", () => {
+    const fin = pickSite(config, "laulettu.bibel.wiki")
+    expect(fin).toMatchObject({ languages: ["fin"], sung: true, title: "Raamattu laulettuna" })
+    expect(siteRedirect(config, fin, "/")).toBe("/fin/John/")
+    expect(siteRedirect(config, fin, "/l/John/01/03/")).toBe("/fin/John/01/03/")
+    expect(siteRedirect(config, fin, "/eng/John/")).toBe("/")
+    expect(siteRedirect(config, fin, "/fin/b/jhn/3")).toBe("/fin/John/")
+    expect(siteRedirect(config, fin, "/fin/John/01/03/")).toBeNull()
+    expect(siteRedirects(config, ["eng"])).toContain("https://laulettu.bibel.wiki/  /fin/John/  302!")
+    expect(siteRedirect(config, pickSite(config, "cas.injil.tv"), "/")).toBeNull()
+  })
+
   it("rejects mistakes", () => {
+    expect(() => expandSites({ site: [{ hosts: ["a.b"], theme: "nope" }] }, TEMPLATES, [])).toThrow(/site-themes\/nope/)
     expect(() => expandSites({ site: [{ hosts: ["a.b"], templates: ["Nope"] }] }, TEMPLATES, [])).toThrow(/Nope/)
     expect(() => expandSites({ site: [{ hosts: ["a.b"], templates: ["OBS", "John"], stories_only: true }] }, TEMPLATES, [])).toThrow(/exactly one/)
     expect(() => expandSites({ site: [{ hosts: ["a.b"], region: "zz" }] }, TEMPLATES, [])).toThrow(/zz/)
