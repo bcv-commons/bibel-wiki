@@ -316,9 +316,46 @@
     background: color-mix(in srgb, var(--gil-accent, #2f6fb0) 22%, transparent);
     border-radius: 0.2em;
 }
+/* The card stays at the foot of the screen, whatever is between its word
+   and the end of the verse (notes, a long verse): word and card are seen
+   together, and the arrows stay where the thumb is. */
+.reader-root .gil-card-word {
+    scroll-margin-top: 6em;
+    scroll-margin-bottom: calc(var(--gil-card-max, 42vh) + 2.5em);
+}
 .reader-root .gil-card {
-    position: relative;
-    padding-inline-end: 6.6em;
+    --gil-card-max: 42vh;
+    position: fixed;
+    z-index: 35;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 42rem;
+    max-height: var(--gil-card-max);
+    margin: 0 auto;
+    padding: 0.7em 1em calc(0.7em + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-size: 0.85em;
+    background: color-mix(in srgb, var(--gil-accent, #2f6fb0) 7%, var(--BackgroundColor, #fff));
+    border: 0;
+    border-top: 2px solid var(--gil-accent, #2f6fb0);
+    border-radius: 0.8em 0.8em 0 0;
+    box-shadow: 0 -10px 30px -12px rgba(0, 11, 99, 0.3);
+}
+/* (Only the first line makes room for the buttons.) */
+.reader-root .gil-card-body > :first-child {
+    padding-inline-end: 5.6em;
+}
+/* Above the bottom tab bar of the standard interface. */
+html[data-ui-level='2'] .reader-root .gil-card {
+    bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0.7em;
+}
+/* Room to bring the chapter's last verses above the card. */
+.reader-root #content.reader-body:has(.gil-card) {
+    padding-bottom: 50vh;
 }
 .reader-root .gil-card-entry + .gil-card-entry {
     margin-top: 0.5em;

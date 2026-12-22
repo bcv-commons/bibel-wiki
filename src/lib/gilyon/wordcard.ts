@@ -184,6 +184,7 @@ export function markWords(root: ParentNode, ctx: WordCardContext): void {
             wrapRange(layout, ranges[p].start, ranges[p].end, () => {
                 const el = document.createElement('span');
                 el.className = 'gil-tap';
+                el.dataset.at = `${verse}:${p}`;
                 return el;
             });
         }
@@ -199,7 +200,23 @@ export function unmarkWords(root: ParentNode): void {
  * is the word it is open for. False when the tap was not on a word with a
  * card (the reader then does what it does without one).
  */
-export function openWordCard(root: HTMLElement, phrase: HTMLElement, x: number, y: number, ctx: WordCardContext): boolean {
+export function openWordCard(
+    root: HTMLElement,
+    phrase: HTMLElement,
+    x: number,
+    y: number,
+    ctx: WordCardContext,
+    target?: Element | null
+): boolean {
+    // The tapped word's own mark says which word it is. (Asking the browser
+    // where in the text a point falls is not dependable on phones.)
+    const marked = target?.closest<HTMLElement>('.gil-tap[data-at]');
+    if (marked && root.contains(marked)) {
+        const [v, p] = marked.dataset.at!.split(':').map(Number);
+        if (root.querySelector<HTMLElement>('.gil-card')?.dataset.word === `${v}:${p}`) closeWordCard(root);
+        else showCard(root, v, p, ctx);
+        return true;
+    }
     const verse = Number.parseInt(phrase.dataset.verse ?? '', 10);
     const text = ctx.verseText(verse);
     const caret = caretAt(x, y);
@@ -223,12 +240,12 @@ export function stepWordCard(root: HTMLElement, dir: 1 | -1, ctx: WordCardContex
     if (!Number.isFinite(position)) return;
     const here = cardPositions(ctx.parts, verse);
     const next = here[here.indexOf(position) + dir];
-    if (next != null) return void showCard(root, verse, next, ctx, true);
+    if (next != null) return void showCard(root, verse, next, ctx);
     const verses = [...ctx.parts.verses.keys()].sort((a, b) => a - b);
     for (let i = verses.indexOf(verse) + dir; i >= 0 && i < verses.length; i += dir) {
         const there = cardPositions(ctx.parts, verses[i]);
         const p = dir > 0 ? there[0] : there[there.length - 1];
-        if (p != null && showCard(root, verses[i], p, ctx, true)) return;
+        if (p != null && showCard(root, verses[i], p, ctx)) return;
     }
 }
 
@@ -239,7 +256,7 @@ export async function wordEntries(lexemes: string[], iso: string): Promise<WordE
 }
 
 /** Open the card of a verse's word; false when the word is not in the page. */
-function showCard(root: HTMLElement, verse: number, position: number, ctx: WordCardContext, reveal = false): boolean {
+function showCard(root: HTMLElement, verse: number, position: number, ctx: WordCardContext): boolean {
     // (Taking the old card's word mark out changes the text nodes.)
     closeWordCard(root);
     const range = rangesOf(verse, ctx)?.[position];
@@ -265,7 +282,9 @@ function showCard(root: HTMLElement, verse: number, position: number, ctx: WordC
     )}<button type="button" class="gil-card-close" aria-label="${esc(ctx.labels.close)}">×</button></span>`;
     card.innerHTML = `${buttons}<div class="gil-card-body"><div>${esc(ctx.labels.loading)}</div></div>`;
     phrase.after(card);
-    if (reveal) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // The card is at the foot of the screen; its word stays in sight above
+    // it (the word's scroll margins, in gilyon.css, keep it clear of the card).
+    root.querySelector('.gil-card-word')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
     const greek = GREEK_NT.includes(ctx.book);
     void (async () => {

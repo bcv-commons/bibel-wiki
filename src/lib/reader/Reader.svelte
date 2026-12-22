@@ -840,7 +840,7 @@
     /** A tap on the text with the word card on; true when it was a word's. */
     function tapWord(phrase: HTMLElement, root: HTMLElement, e: MouseEvent): boolean {
         const ctx = wordContext(root);
-        return !!ctx && openWordCard(root, phrase, e.clientX, e.clientY, ctx);
+        return !!ctx && openWordCard(root, phrase, e.clientX, e.clientY, ctx, e.target as Element | null);
     }
 
     // The words that have a card are shown, each time the page's text is
