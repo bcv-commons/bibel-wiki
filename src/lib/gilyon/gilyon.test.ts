@@ -535,7 +535,7 @@ describe('the word card', () => {
         expect(e.glosses).toEqual(['first', '<best>']);
         expect(e.renderings).toHaveLength(5);
         expect(entryFrom('hbo:0871a', null, ['in'])).toBeNull();
-        const labels = { meanings: 'M', renderings: 'R', none: 'None', failed: '', loading: '', close: '' };
+        const labels = { meanings: 'M', renderings: 'R', none: 'None', failed: '', loading: '', close: '', prev: '', next: '' };
         expect(cardHtml([e], labels, 'deu')).toContain('first · &lt;best&gt;');
         expect(cardHtml([e], labels, 'deu')).toContain('STEPBible.org');
         expect(cardHtml([], labels, 'deu')).toBe('<div>None</div>');

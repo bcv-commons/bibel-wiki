@@ -53,10 +53,13 @@ training). See the [bcv-commons overview](https://github.com/bcv-commons) for th
   Free Use Bible API, in every choice but Reading; the Tyndale Open Study Notes too, off unless chosen in
   Custom (they are the original of the Aquifer notes). unfoldingWord's
   Translation Notes (English, for Translator) come from its latest release.
-- **Word meanings** (View menu, off unless turned on): tap a word for the
-  Hebrew or Greek word behind it, its meanings from STEPBible's lexicon (in
-  English) and how Bibles in the same language usually translate it. Needs a
-  word alignment of the text (`src/lib/gilyon/wordcard.ts`).
+- **Word meanings** (a button in the reader's top bar, off unless turned
+  on): the words that have one are underlined; tap a word for the Hebrew or
+  Greek word behind it, its meanings from STEPBible's lexicon (in English)
+  and how Bibles in the same language usually translate it, and step to the
+  word before or after it with the card's arrows. Needs a word alignment of
+  the text (`src/lib/gilyon/wordcard.ts`). The parallel view shows the same
+  in its word popover, without a switch.
 - **The chapter sung**: a player card below the text (`src/lib/bw/sung.ts`).
   Finnish John (1938 text, CC0, AI-made, from our CDN), with the verse being
   sung marked; and Bible Hub's Musical Bible (English; public domain), which

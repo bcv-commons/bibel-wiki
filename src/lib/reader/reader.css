@@ -55,6 +55,7 @@
  * the right control search, share, audio quick-toggle, font size, bookmark,
  * and settings. */
 .reader-topbar {
+    position: relative;
     background: var(--TitlesColor, #000B63);
     color: white;
     border-radius: 0;
@@ -634,4 +635,22 @@ html[data-ui-level="2"] .reader-audio-bottom {
 .reader-draft-note-body p {
     display: inline;
     margin: 0;
+}
+
+/* Word meanings: its button while the text on screen has none, and the
+ * line that says so (or what to do) just below the bar. */
+.reader-topbar .tb-icon.unavailable { opacity: 0.55; }
+.reader-topbar-note {
+    position: absolute;
+    top: 100%;
+    inset-inline-end: 0.5rem;
+    margin: 0.35rem 0 0;
+    padding: 0.3em 0.75em;
+    border-radius: 999px;
+    background: rgba(20, 20, 30, 0.85);
+    color: #fff;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    pointer-events: none;
+    z-index: 5;
 }

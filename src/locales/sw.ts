@@ -150,6 +150,8 @@ export const sw = {
     wordCardNone: "Kamusi haina neno hili.",
     wordCardFailed: "Neno halikuweza kupakiwa.",
     wordCardLoading: "Inapakia…",
+    wordCardPrev: "Neno lililotangulia",
+    wordCardNext: "Neno linalofuata",
     chapterFailed: "Maandishi ya sura hii hayakuweza kupakiwa.",
     chapterRetry: "Jaribu tena",
     sungBy: "Imeimbwa na:",

@@ -3,7 +3,8 @@ import { atom } from "nanostores"
 /**
  * The word card: tapping a word of the Bible text shows the Hebrew or Greek
  * word behind it (src/lib/gilyon/wordcard.ts). Off until the visitor turns
- * it on in the reader's View menu; kept in their browser.
+ * it on with its button in the reader's top bar; kept in their browser.
+ * (The parallel view shows the same in its own word popover, always.)
  */
 
 const STORAGE_KEY = "bw-word-card"

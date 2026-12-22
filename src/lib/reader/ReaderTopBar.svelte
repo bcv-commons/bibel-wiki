@@ -48,6 +48,7 @@
     import { $selectedLanguage as selectedLanguageStore } from '../../stores/language-store';
     import { displayName } from '../data/languageNames';
     import { draftFor } from '../bw/drafts';
+    import { $wordCard as wordCardStore, $wordCardHere as wordCardHere, setWordCard } from '../../stores/word-card-store';
 
     /** The code on the language button: a draft entry shows its language's
      *  (dan-x-tanakh → dan). */
@@ -59,6 +60,22 @@
 
     let leftLangLabel = $derived(
         $parallelLeftLangStore === 'original' ? tr('parallelOriginal') : displayName($parallelLeftLangStore)
+    );
+
+    // Word meanings (../gilyon/wordcard.ts): on and off here; what to do is
+    // said for a moment, and that a text has none for as long as it is on.
+    let wordHint = $state(false);
+    let hintTimer: ReturnType<typeof setTimeout> | undefined;
+    function toggleWords() {
+        const on = !$wordCardStore;
+        setWordCard(on);
+        clearTimeout(hintTimer);
+        wordHint = on;
+        if (on) hintTimer = setTimeout(() => (wordHint = false), 4000);
+    }
+    let wordsOn = $derived($wordCardStore && !parallelViewActive);
+    let wordNote = $derived(
+        !wordsOn ? null : $wordCardHere === false ? tr('wordCardNotHere') : wordHint && $wordCardHere ? tr('wordCardHint') : null
     );
 </script>
 
@@ -155,7 +172,26 @@
                     </svg>
                 </button>
             {/if}
+            {#if !parallelViewActive}
+                <button
+                    type="button"
+                    class="tb-icon reader-topbar-word-btn"
+                    class:active={wordsOn}
+                    class:unavailable={wordsOn && $wordCardHere === false}
+                    aria-pressed={wordsOn}
+                    aria-label={tr('wordCard')}
+                    title={tr('wordCard')}
+                    onclick={toggleWords}
+                >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 17 8.5 6 13 17M5.6 13.5h5.8" /><path d="M15 20.5h6M18 17.5V9M15.5 11.5 18 9l2.5 2.5" />
+                    </svg>
+                </button>
+            {/if}
             <ViewMenu />
         </div>
     </div>
+    {#if wordNote}
+        <p class="reader-topbar-note" role="status">{wordNote}</p>
+    {/if}
 </header>

@@ -318,7 +318,7 @@
 }
 .reader-root .gil-card {
     position: relative;
-    padding-inline-end: 2.4em;
+    padding-inline-end: 6.6em;
 }
 .reader-root .gil-card-entry + .gil-card-entry {
     margin-top: 0.5em;
@@ -341,10 +341,13 @@
     font-size: 0.8em;
     opacity: 0.65;
 }
-.reader-root .gil-card-close {
+.reader-root .gil-card-buttons {
     position: absolute;
     top: 0.1em;
     inset-inline-end: 0.2em;
+    display: flex;
+}
+.reader-root .gil-card-buttons button {
     width: 1.8em;
     height: 1.8em;
     font-size: 1.2em;
@@ -352,5 +355,16 @@
     color: inherit;
     background: none;
     border: 0;
+    border-radius: 0.3em;
+    cursor: pointer;
+}
+.reader-root .gil-card-buttons button:hover {
+    background: color-mix(in srgb, var(--gil-accent, #2f6fb0) 15%, transparent);
+}
+/* While the word cards are on: the words that have one. */
+.reader-root .gil-tap {
+    text-decoration: underline dotted color-mix(in srgb, currentColor 40%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.24em;
     cursor: pointer;
 }

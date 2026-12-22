@@ -26,6 +26,9 @@ export interface WordCardLabels {
     failed: string;
     loading: string;
     close: string;
+    /** "Previous word", "Next word". */
+    prev: string;
+    next: string;
 }
 
 export interface WordEntry {
@@ -152,6 +155,45 @@ export interface WordCardContext {
     phrasesOf: (verse: number) => HTMLElement[];
 }
 
+/** The positions of a verse's words that have a card, in order. */
+function cardPositions(parts: ChapterParts, verse: number): number[] {
+    const at = new Set<number>();
+    for (const v of parts.verses.get(verse) ?? [])
+        for (const [id] of v.source.tokens) for (const p of positionsOfWords(v, [id])) at.add(p);
+    return [...at].sort((a, b) => a - b);
+}
+
+/** Where a verse's words are in the page; null when the page's text is not
+ *  the text the alignment was checked on. */
+function rangesOf(verse: number, ctx: WordCardContext): Array<{ start: number; end: number }> | null {
+    const text = ctx.verseText(verse);
+    const phrases = ctx.phrasesOf(verse);
+    return text && phrases.length ? wordRanges(verseLayout(phrases), text) : null;
+}
+
+/** Show which words have a card (span.gil-tap), while the cards are on. */
+export function markWords(root: ParentNode, ctx: WordCardContext): void {
+    unmarkWords(root);
+    for (const verse of ctx.parts.verses.keys()) {
+        const ranges = rangesOf(verse, ctx);
+        if (!ranges) continue;
+        const layout = verseLayout(ctx.phrasesOf(verse));
+        // From the last word back: wrapping one leaves what is before it in place.
+        for (const p of cardPositions(ctx.parts, verse).reverse()) {
+            if (!ranges[p]) continue;
+            wrapRange(layout, ranges[p].start, ranges[p].end, () => {
+                const el = document.createElement('span');
+                el.className = 'gil-tap';
+                return el;
+            });
+        }
+    }
+}
+
+export function unmarkWords(root: ParentNode): void {
+    unwrap(root, 'span.gil-tap');
+}
+
 /**
  * A tap on the text: open the card of the word there, or close it when that
  * is the word it is open for. False when the tap was not on a word with a
@@ -168,46 +210,75 @@ export function openWordCard(root: HTMLElement, phrase: HTMLElement, x: number, 
     if (!ranges) return false;
     const at = layout.starts[node] + caret.offset;
     const position = ranges.findIndex((r) => at >= r.start && at <= r.end);
-    if (position < 0) return false;
-    const greek = GREEK_NT.includes(ctx.book);
-    const linked = (ctx.parts.verses.get(verse) ?? []).some((v) =>
-        v.source.tokens.some(([id]) => positionsOfWords(v, [id]).includes(position))
-    );
-    if (!linked) return false;
+    if (position < 0 || !cardPositions(ctx.parts, verse).includes(position)) return false;
+    if (root.querySelector<HTMLElement>('.gil-card')?.dataset.word === `${verse}:${position}`) closeWordCard(root);
+    else showCard(root, verse, position, ctx);
+    return true;
+}
 
-    const key = `${verse}:${position}`;
-    const same = root.querySelector<HTMLElement>('.gil-card')?.dataset.word === key;
+/** From the open card to the card of the word before (-1) or after (1) it,
+ *  on into the next verse that has one. */
+export function stepWordCard(root: HTMLElement, dir: 1 | -1, ctx: WordCardContext): void {
+    const [verse, position] = (root.querySelector<HTMLElement>('.gil-card')?.dataset.word ?? '').split(':').map(Number);
+    if (!Number.isFinite(position)) return;
+    const here = cardPositions(ctx.parts, verse);
+    const next = here[here.indexOf(position) + dir];
+    if (next != null) return void showCard(root, verse, next, ctx, true);
+    const verses = [...ctx.parts.verses.keys()].sort((a, b) => a - b);
+    for (let i = verses.indexOf(verse) + dir; i >= 0 && i < verses.length; i += dir) {
+        const there = cardPositions(ctx.parts, verses[i]);
+        const p = dir > 0 ? there[0] : there[there.length - 1];
+        if (p != null && showCard(root, verses[i], p, ctx, true)) return;
+    }
+}
+
+/** What the cards say of some lexemes ("hbo:7225"), in a Bible's language. */
+export async function wordEntries(lexemes: string[], iso: string): Promise<WordEntry[]> {
+    const [found, usual] = await Promise.all([Promise.all(lexemes.map(sensesOf)), lexemeRenderings(iso)]);
+    return lexemes.map((l, i) => entryFrom(l, found[i], usual?.get(l))).filter((e): e is WordEntry => !!e);
+}
+
+/** Open the card of a verse's word; false when the word is not in the page. */
+function showCard(root: HTMLElement, verse: number, position: number, ctx: WordCardContext, reveal = false): boolean {
     // (Taking the old card's word mark out changes the text nodes.)
     closeWordCard(root);
-    if (same) return true;
-    wrapRange(verseLayout(ctx.phrasesOf(verse)), ranges[position].start, ranges[position].end, () => {
+    const range = rangesOf(verse, ctx)?.[position];
+    if (!range) return false;
+    wrapRange(verseLayout(ctx.phrasesOf(verse)), range.start, range.end, () => {
         const el = document.createElement('span');
         el.className = 'gil-card-word';
         return el;
     });
+    const phrase = root.querySelector<HTMLElement>('.gil-card-word')?.closest<HTMLElement>('.seltxt');
+    if (!phrase) return false;
     const card = document.createElement('div');
     card.className = 'gil-panel gil-card';
-    card.dataset.word = key;
+    card.dataset.word = `${verse}:${position}`;
     card.setAttribute('role', 'status');
-    const close = `<button type="button" class="gil-card-close" aria-label="${esc(ctx.labels.close)}">×</button>`;
-    card.innerHTML = `${close}<div>${esc(ctx.labels.loading)}</div>`;
+    const rtl = getComputedStyle(phrase).direction === 'rtl';
+    const step = (dir: 'prev' | 'next', label: string, glyph: string) =>
+        `<button type="button" class="gil-card-step gil-card-${dir}" aria-label="${esc(label)}" title="${esc(label)}">${glyph}</button>`;
+    const buttons = `<span class="gil-card-buttons">${step('prev', ctx.labels.prev, rtl ? '›' : '‹')}${step(
+        'next',
+        ctx.labels.next,
+        rtl ? '‹' : '›'
+    )}<button type="button" class="gil-card-close" aria-label="${esc(ctx.labels.close)}">×</button></span>`;
+    card.innerHTML = `${buttons}<div class="gil-card-body"><div>${esc(ctx.labels.loading)}</div></div>`;
     phrase.after(card);
+    if (reveal) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
+    const greek = GREEK_NT.includes(ctx.book);
     void (async () => {
         let html: string;
         try {
-            const lexemes = await lexemesFor(ctx.parts, verse, position, ctx.book, greek);
-            const [found, usual] = await Promise.all([
-                Promise.all(lexemes.map(sensesOf)),
-                lexemeRenderings(ctx.iso)
-            ]);
-            const entries = lexemes.map((l, i) => entryFrom(l, found[i], usual?.get(l))).filter((e): e is WordEntry => !!e);
-            html = cardHtml(entries, ctx.labels, ctx.iso);
+            html = cardHtml(await wordEntries(await lexemesFor(ctx.parts, verse, position, ctx.book, greek), ctx.iso), ctx.labels, ctx.iso);
         } catch (e) {
             console.warn('[gilyon] word card: not read', e);
             html = `<div>${esc(ctx.labels.failed)}</div>`;
         }
-        if (card.isConnected) card.innerHTML = close + html;
+        // (The buttons stay as they are: one of them may have the focus.)
+        const body = card.querySelector('.gil-card-body');
+        if (card.isConnected && body) body.innerHTML = html;
     })();
     return true;
 }

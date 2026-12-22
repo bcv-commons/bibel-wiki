@@ -150,6 +150,8 @@ export const en = {
     wordCardNone: "The lexicon has no entry for this word.",
     wordCardFailed: "The word could not be loaded.",
     wordCardLoading: "Loading…",
+    wordCardPrev: "Previous word",
+    wordCardNext: "Next word",
     chapterFailed: "The text of this chapter could not be loaded.",
     chapterRetry: "Try again",
     sungBy: "Sung by:",

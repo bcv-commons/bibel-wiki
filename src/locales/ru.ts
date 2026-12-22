@@ -143,6 +143,8 @@ export const ru = {
     wordCardNone: "В словаре нет статьи для этого слова.",
     wordCardFailed: "Не удалось загрузить слово.",
     wordCardLoading: "Загрузка…",
+    wordCardPrev: "Предыдущее слово",
+    wordCardNext: "Следующее слово",
     chapterFailed: "Не удалось загрузить текст этой главы.",
     chapterRetry: "Попробовать снова",
     sungBy: "Поёт:",

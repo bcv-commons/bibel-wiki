@@ -50,7 +50,7 @@
     import { t, localeCode } from '../bw/ui-locales';
     import { loadChapterAnnotations, type ChapterAnnotations } from '../gilyon/load';
     import { anchorAnnotations, numbersOnScreen, partsOnScreen } from '../gilyon/anchor';
-    import { closeWordCard, openWordCard } from '../gilyon/wordcard';
+    import { closeWordCard, markWords, openWordCard, stepWordCard, unmarkWords, type WordCardContext } from '../gilyon/wordcard';
     import type { ChapterParts } from './partAlignments';
     import { $wordCard as wordCardStore, $wordCardHere as wordCardHere } from '../../stores/word-card-store';
     import { gilyonPrefs, gilyonCollections } from '../gilyon/prefs';
@@ -813,11 +813,12 @@
         };
     });
 
-    /** A tap on the text with the word card on; true when it was a word's. */
-    function tapWord(phrase: HTMLElement, root: HTMLElement, e: MouseEvent): boolean {
+    /** What the cards need of the chapter on screen; null while they are
+     *  off or it has no word alignment. */
+    function wordContext(root: ParentNode): WordCardContext | null {
         const w = wordParts;
-        if (!$wordCardStore || !w || w.book !== currentBook?.bookCode || w.chapter !== currentChapter) return false;
-        return openWordCard(root, phrase, e.clientX, e.clientY, {
+        if (!$wordCardStore || !w || w.book !== currentBook?.bookCode || w.chapter !== currentChapter) return null;
+        return {
             parts: w.parts,
             book: w.book,
             iso: draft?.language ?? iso,
@@ -827,12 +828,36 @@
                 none: tr('wordCardNone'),
                 failed: tr('wordCardFailed'),
                 loading: tr('wordCardLoading'),
-                close: tr('close')
+                close: tr('close'),
+                prev: tr('wordCardPrev'),
+                next: tr('wordCardNext')
             },
             verseText: (v) => gilyonContext.verseText?.(v) ?? null,
             phrasesOf: (v) => [...root.querySelectorAll<HTMLElement>(`.seltxt[data-verse="${v}"]`)]
-        });
+        };
     }
+
+    /** A tap on the text with the word card on; true when it was a word's. */
+    function tapWord(phrase: HTMLElement, root: HTMLElement, e: MouseEvent): boolean {
+        const ctx = wordContext(root);
+        return !!ctx && openWordCard(root, phrase, e.clientX, e.clientY, ctx);
+    }
+
+    // The words that have a card are shown, each time the page's text is
+    // drawn anew (its notes included).
+    $effect(() => {
+        void displayHtml;
+        void gilyon;
+        void wordParts;
+        const showing = mode === 'text' && !$parallelViewStore && !rendering;
+        tick().then(() => {
+            const root = document.getElementById('content');
+            if (!root) return;
+            const ctx = showing ? wordContext(root) : null;
+            if (ctx) markWords(root, ctx);
+            else unmarkWords(root);
+        });
+    });
 
     // Still used by the pinch-to-zoom gesture (doPinch, below) even though
     // the topbar's own A-/A+ buttons were removed — pinch-zoom isn't one of
@@ -1116,6 +1141,14 @@
         const contentRoot = document.getElementById('content');
         if (contentRoot && target.closest('.gil-card-close')) {
             closeWordCard(contentRoot);
+            return;
+        }
+        const step = contentRoot && target.closest('.gil-card-step');
+        if (contentRoot && step) {
+            const ctx = wordContext(contentRoot);
+            const dir = step.classList.contains('gil-card-next') ? 1 : -1;
+            if (ctx) stepWordCard(contentRoot, dir, ctx);
+            contentRoot.querySelector<HTMLElement>(dir > 0 ? '.gil-card-next' : '.gil-card-prev')?.focus({ preventScroll: true });
             return;
         }
         if (isKey ? target.closest('.gil-mark, .gil-panel, .gil-chapter, .gil-sources, .gil-inline') : contentRoot && handleGilyonClick(target, contentRoot, e))

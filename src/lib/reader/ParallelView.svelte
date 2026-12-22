@@ -12,7 +12,10 @@
      * discussion): plain verse-to-verse text on both sides, no rich
      * headings/poetry/footnotes rendering. Clicking an aligned (highlighted)
      * translation token shows the original-language word it's aligned to,
-     * in a small popover — see wordAlignment.ts's matchOriginalWordAtOrdinal.
+     * in a small popover — see wordAlignment.ts's matchOriginalWordAtOrdinal —
+     * with what that word means and how the Bibles of the token's language
+     * usually translate it (../gilyon/wordcard.ts). A Hebrew or Greek word
+     * of the original text opens the same.
      */
     import { onMount } from 'svelte';
     import { fetchShoreshChapter, groupWordsByVerse, verseOfWordId, type ShoreshWord } from './shoresh';
@@ -25,6 +28,8 @@
     import { $parallelLeftLang as parallelLeftLangStore } from '../../stores/parallel-left-lang-store';
     import type { ChapterVerse } from '../sofria';
     import { nameFor } from '../data/languageNames';
+    import { cardHtml, wordEntries } from '../gilyon/wordcard';
+    import { GREEK_NT } from '../gilyon/config';
     import {
         getChapterAlignment,
         alignVerseTokens,
@@ -171,17 +176,20 @@
         return hoveredKeys.includes(key) ? 'yellow' : null;
     }
 
-    // Popover shown when clicking an aligned token — just the matched
-    // original-language word itself (text only, no shoresh lexicon/grammar
-    // lookup yet; see wordAlignment.ts's module doc for why that's a
-    // separate, not-yet-built step). Resolved on demand per click, scoped
-    // to that one verse — independent of whether the left panel is even
-    // showing original text at all.
-    type ClickedOriginal = { text: string; isRtl: boolean; ref: string };
+    // Popover shown when clicking an aligned token: the matched
+    // original-language word, then its meanings and usual translations (the
+    // word card's own text, when the lexicon has the word). Resolved on
+    // demand per click, scoped to that one verse — independent of whether
+    // the left panel is even showing original text at all.
+    type ClickedOriginal = { text: string; isRtl: boolean; ref: string; card: string | null };
     let clickedOriginal = $state<ClickedOriginal | 'not-found' | null>(null);
     let clickAnchor = $state<{ x: number; y: number } | null>(null);
+    /** Counts the taps, so that an answer that comes late is not shown for another word. */
+    let clicks = 0;
 
-    async function handleTokenClick(key: number, event: MouseEvent) {
+    /** `lang`: the language of the panel that was tapped. */
+    async function handleTokenClick(key: number, event: MouseEvent, lang: string) {
+        const click = ++clicks;
         clickAnchor = { x: event.clientX, y: event.clientY };
         clickedOriginal = null;
 
@@ -201,13 +209,40 @@
             return;
         }
         const verseWords = words.filter((w) => verseOfWordId(w.id) === ref.verse);
-        const match = matchOriginalWordAtOrdinal(verseWords, lexemes, isFn ? ref.ordinal - FN_ORDINAL_BASE : ref.ordinal);
-        clickedOriginal = match
-            ? { text: match.text, isRtl: getTestament(book.code) === 'ot', ref: `${book.name} ${ref.chapter}:${ref.verse}` }
-            : 'not-found';
+        const ordinal = isFn ? ref.ordinal - FN_ORDINAL_BASE : ref.ordinal;
+        const match = matchOriginalWordAtOrdinal(verseWords, lexemes, ordinal);
+        if (!match) {
+            clickedOriginal = 'not-found';
+            return;
+        }
+        const shown: ClickedOriginal = {
+            text: match.text,
+            isRtl: getTestament(book.code) === 'ot',
+            ref: `${book.name} ${ref.chapter}:${ref.verse}`,
+            card: null
+        };
+        clickedOriginal = shown;
+        // The meanings come after the word, into the same popover if it is still open.
+        const prefix = GREEK_NT.includes(book.code) ? 'grc' : 'hbo';
+        const ids = [...new Set((lexemes[ordinal] ?? '').split(/[+|]/).filter(Boolean))].map((l) => `${prefix}:${l}`);
+        const entries = await wordEntries(ids, lang).catch(() => []);
+        if (click === clicks && clickedOriginal && entries.length) {
+            clickedOriginal = {
+                ...shown,
+                card: cardHtml(entries, { meanings: tr('wordCardMeanings'), renderings: tr('wordCardRenderings'), none: '', failed: '', loading: '', close: '', prev: '', next: '' }, lang)
+            };
+        }
+    }
+
+    /** A tap on a word of the original text: the same popover. */
+    function handleOriginalClick(word: ShoreshWord, event: MouseEvent) {
+        const ordinal = originalOrdinalMap?.get(word.id);
+        if (ordinal === undefined || bookId === null) return;
+        handleTokenClick(sourceKey(bookId, chapter, verseOfWordId(word.id), ordinal), event, iso);
     }
 
     function closeClickedOriginal() {
+        clicks++;
         clickedOriginal = null;
         clickAnchor = null;
     }
@@ -412,7 +447,8 @@
                                         ? [sourceKey(bookId, chapter, verseOfWordId(word.id), ordinal)]
                                         : null;
                             }}
-                            onmouseleave={() => (hoveredKeys = null)}>{word.text}</span
+                            onmouseleave={() => (hoveredKeys = null)}
+                            onclick={(e) => handleOriginalClick(word, e)}>{word.text}</span
                         >{' '}{/each}
                 </p>
             {/each}
@@ -426,7 +462,7 @@
                                 class:parallel-word-hover-blue={tokenColor(tok) === 'blue'}
                                 onmouseenter={() => (hoveredKeys = tok.wordIds)}
                                 onmouseleave={() => (hoveredKeys = null)}
-                                onclick={(e) => handleTokenClick(tok.wordIds![0], e)}>{tok.text}</span
+                                onclick={(e) => handleTokenClick(tok.wordIds![0], e, $parallelLeftLangStore)}>{tok.text}</span
                             >{:else}{tok.text}{/if}{/each}
                 </p>
             {/each}
@@ -451,7 +487,7 @@
                                 class:parallel-word-hover-blue={tokenColor(tok) === 'blue'}
                                 onmouseenter={() => (hoveredKeys = tok.wordIds)}
                                 onmouseleave={() => (hoveredKeys = null)}
-                                onclick={(e) => handleTokenClick(tok.wordIds![0], e)}>{tok.text}</span
+                                onclick={(e) => handleTokenClick(tok.wordIds![0], e, iso)}>{tok.text}</span
                             >{:else}{tok.text}{/if}{/each}
                 </p>
             {/each}
@@ -474,7 +510,8 @@
     <div class="parallel-original-backdrop" onclick={closeClickedOriginal}></div>
     <div
         class="parallel-original-popover"
-        style="left: {clickAnchor.x}px; top: {clickAnchor.y}px;"
+        class:below={clickAnchor.y < 280}
+        style="left: clamp(calc(min(40vw, 10em) + 8px), {clickAnchor.x}px, calc(100vw - min(40vw, 10em) - 8px)); top: {clickAnchor.y}px;"
         role="tooltip"
     >
         {#if clickedOriginal === 'not-found'}
@@ -484,6 +521,9 @@
             <span class="parallel-original-popover-word" dir={clickedOriginal.isRtl ? 'rtl' : 'ltr'}
                 >{clickedOriginal.text}</span
             >
+            {#if clickedOriginal.card}
+                <div class="parallel-original-popover-card">{@html clickedOriginal.card}</div>
+            {/if}
         {/if}
         <button type="button" class="parallel-original-popover-close" onclick={closeClickedOriginal} aria-label={tr('close')}
             >&times;</button
@@ -597,6 +637,10 @@
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
         border: 1px solid rgba(0, 11, 99, 0.15);
     }
+    /* Near the top of the screen there is no room above the word. */
+    .parallel-original-popover.below {
+        transform: translate(-50%, 1.2em);
+    }
     .parallel-original-popover-ref {
         font-size: 0.7em;
         opacity: 0.6;
@@ -604,6 +648,15 @@
     .parallel-original-popover-word {
         font-size: 1.3em;
         font-family: 'SBL BibLit', 'SBL Greek', 'Ezra SIL', 'Gentium Plus', system-ui, sans-serif;
+    }
+    .parallel-original-popover-card {
+        align-self: stretch;
+        margin-top: 0.3em;
+        padding-top: 0.4em;
+        border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+        font-size: 0.85em;
+        line-height: 1.4;
+        text-align: start;
     }
     .parallel-original-popover-empty {
         font-size: 0.85em;

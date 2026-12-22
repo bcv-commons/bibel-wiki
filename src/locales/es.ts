@@ -150,6 +150,8 @@ export const es = {
     wordCardNone: "El léxico no tiene una entrada para esta palabra.",
     wordCardFailed: "No se pudo cargar la palabra.",
     wordCardLoading: "Cargando…",
+    wordCardPrev: "Palabra anterior",
+    wordCardNext: "Palabra siguiente",
     chapterFailed: "No se pudo cargar el texto de este capítulo.",
     chapterRetry: "Intentar de nuevo",
     sungBy: "Cantado por:",
