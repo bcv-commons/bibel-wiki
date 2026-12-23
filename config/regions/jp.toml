@@ -1,0 +1,119 @@
+# Japan: regional entry point.   Subdomain: jp.bibel.wiki   ·   Path: /r/jp
+#
+# Single source of truth for the region (mirrors config/regions/cn.toml,
+# config/regions/zm.toml and the other files in this directory). Drives the
+# region landing page, the picker, and any sub-region subdomains.
+#
+# Scope: the languages indigenous to Japan, by ISO 639-3. Japanese (jpn), the
+# Ainu language (ain), and the Ryukyuan languages of the Amami and Okinawa
+# islands, Miyako, Yaeyama and Yonaguni. Japanese Sign Language (jsl) is left
+# out (no text-fileset model in this app, same treatment as ke.toml's xki and
+# za.toml's sfs). Korean, Chinese and Portuguese-speaking communities in Japan
+# are treated as diaspora and left out, the same way ke.toml leaves out
+# Punjabi/Tamil.
+#
+# What resolves today (checked 2026-12-15 against the per-language catalog
+# files on cdn.bibel.wiki: catalog/<i>/<iso>/edition-struct.json,
+# overlap.json and text-route.json). Licences are copied as the catalog's
+# edition-struct.json gives them:
+#
+#   jpn  e:jpnm      eBible.org, "フリーダム・バイブル" (Freedom Bible),
+#                    NT + OT, license "Public Domain", route sofria
+#   jpn  h:jpn_loc   helloAO, "新改訳新約聖書(1965年版)", NT,
+#                    license "https://ebible.org/Scriptures/details.php?id=jpn1965",
+#                    route helloao (bibles/data/version-crossref.json ties it
+#                    to DBT's N65 and eBible's jpn1965)
+#   jpn  s:JPNN65    Digital Bible Society (inScript), "New Japanese New
+#                    Testament", NT, license "Public Domain", route inscript;
+#                    overlap.json clusters it with h:jpn_loc as the same text
+#   ain  s:AINB97    Digital Bible Society (inScript), "Ainu Batchelor 1897",
+#                    NT, license "Public Domain", route inscript
+#
+# overlap.json's priority (pkf, helloao, dbt, openbible, ebible, ...) makes
+# h:jpn_loc the default NT and e:jpnm the default OT; e:jpnm also stays
+# selectable for the NT as a distinct translation (closest h:jpn_loc, score
+# 0.7098). No other Japanese edition in the catalog is fetchable: the other
+# jpn rows in version-crossref.json are DBT entries marked "dbt": false.
+#
+# The 11 Ryukyuan codes below have no catalog files yet (404 for
+# books.json and edition-struct.json); none is in config/pkf-langs.json.
+# Listed anyway, same as zm.toml's and za.toml's unresolved entries, in case a
+# source adds them later.
+
+code = "jp"
+name = { en = "Japan", ja = "日本" }
+title = { en = "Your Bible for Japan", ja = "日本のための聖書" }  # header title; hidden if unset
+defaultLanguage = "jpn"   # Japanese: national language, NT + OT (eBible
+                          # Freedom Bible; helloAO 1965 NT)
+uiLanguage = "ja"         # entering this region DEFAULTS the UI to Japanese
+                          # (src/locales/ja.ts)
+
+# Bridge/trade languages: Japanese for everyone in the region, English as the
+# app's universal fallback.
+tradeLanguages = ["jpn", "eng"]
+
+# Every indigenous language in this region (ISO 639-3). Only jpn and ain
+# resolve to real content today; see the scope note above.
+languages = [
+  "ain", "ams", "jpn", "kzg", "mvi", "okn", "ryn", "rys", "ryu", "tkn",
+  "xug", "yoi", "yox",
+]
+
+# ── Groupings ────────────────────────────────────────────────────────────────
+# Two kinds, by the `navigable` flag:
+#   navigable = false → a picker FILTER for language selection (no URL).
+#   navigable = true  → a sub-region SUBDOMAIN  jp.<slug>.bibel.wiki.
+#                       Never auto-enabled.
+
+# --- By language family (picker filter; active) ---
+[[grouping]]
+id = "family"
+navigable = false
+name = { en = "By language family", ja = "語族別" }
+
+  [[grouping.group]]
+  slug = "japanese"
+  name = { en = "Japanese", ja = "日本語" }
+  languages = ["jpn"]
+  [[grouping.group]]
+  slug = "amami-okinawan"
+  name = { en = "Amami-Okinawan", ja = "奄美・沖縄の言語" }
+  languages = ["ryn", "ams", "kzg", "tkn", "okn", "yox", "xug", "ryu"]
+  [[grouping.group]]
+  slug = "sakishima"
+  name = { en = "Sakishima", ja = "先島の言語" }
+  languages = ["mvi", "rys", "yoi"]
+  [[grouping.group]]
+  slug = "ainu"
+  name = { en = "Ainu", ja = "アイヌ語" }
+  languages = ["ain"]
+
+# ── Region landing page (/r/jp) ──────────────────────────────────────────────
+# TODO: heroImage. No photo sourced yet (see mx-hero.jpg / id-hero.jpg for
+# the pattern: a free-to-use Unsplash photo + heroCredit). Landing page falls
+# back to a plain accent-color background until one is added.
+#
+# Not marked unlisted: the default language (jpn) has NT + OT, though only 2
+# of the 13 listed languages resolve. Whether to list it on the homepage is
+# the maintainer's call.
+
+[landing]
+accentColor = "#BC002D"   # Japan flag red
+headline = { en = "The Bible in the languages of Japan", ja = "日本のことばで読む聖書" }
+subhead  = { en = "Read Scripture in the languages of Japan.", ja = "日本の言語で聖書を読むことができます。" }
+
+# ── Picker "this region" tier ────────────────────────────────────────────────
+
+[picker]
+tierLabel = { en = "Languages of Japan", ja = "日本の言語" }
+filterBy = "family"   # which grouping powers the picker filter chips
+
+# ── Study + SEO ──────────────────────────────────────────────────────────────
+# defaultStudyLanguage is "eng": jpn is not in the fixed study-mode gate list
+# (see src/lib/bw/study-languages.ts), the same gap cn.toml documents.
+
+[study]
+defaultStudyLanguage = "eng"
+
+[seo]
+host = "jp.bibel.wiki"

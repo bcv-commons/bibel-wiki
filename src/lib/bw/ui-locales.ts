@@ -10,8 +10,9 @@ import { ro } from "../../locales/ro"
 import { zh } from "../../locales/zh"
 import { id } from "../../locales/id"
 import { sw } from "../../locales/sw"
+import { ja } from "../../locales/ja"
 
-const locales: Record<string, any> = { en, fr, de, es, pt, ru, hi, ar, ro, zh, id, sw }
+const locales: Record<string, any> = { en, fr, de, es, pt, ru, hi, ar, ro, zh, id, sw, ja }
 const defaultLocale = "en"
 
 const localeMap: Record<string, string> = {
@@ -29,6 +30,7 @@ const localeMap: Record<string, string> = {
   ind: "id",
   swh: "sw",
   swa: "sw",
+  jpn: "ja",
   en: "en",
   fr: "fr",
   de: "de",
@@ -41,6 +43,7 @@ const localeMap: Record<string, string> = {
   zh: "zh",
   id: "id",
   sw: "sw",
+  ja: "ja",
 }
 
 function hasLocale(langCode: string): boolean {
